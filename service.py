@@ -1,7 +1,6 @@
 from mcp_use import MCPClient
 from mcp_use.adapters import LangChainAdapter
 
-from langchain_openai.chat_models import ChatOpenAI
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
 
@@ -11,18 +10,13 @@ from langgraph.graph.message import MessagesState
 from langgraph.graph import StateGraph, START, END
 
 from pydantic import BaseModel
-from typing import Literal
 
-from few_shot import chain
-
+from few_shot import chain, model
 
 from logging import getLogger, StreamHandler
 
 logger = getLogger(__name__)
 logger.addHandler(StreamHandler())
-
-
-llm = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.36:8000/v1", api_key="12345", streaming=True)
 
 @dataclass
 class MyState(MessagesState):
@@ -50,7 +44,7 @@ async def instance_agent_executor():
         ("human", "{input}"),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ])
-    agent = create_tool_calling_agent(llm=llm, tools=tools, prompt=prompt)
+    agent = create_tool_calling_agent(llm=model, tools=tools, prompt=prompt)
     agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
     return agent_executor
 
@@ -64,7 +58,7 @@ async def stream_chat(state: MyState):
                 yield {"messages": [token]}
                 
 async def call_model(state: MyState):
-    resp = llm.astream([
+    resp = model.astream([
         {"role": "system", "content": f"You're a helpful assistant to answer the question."},
         {"role": "user", "content": f"{state["question"]}"}
     ])
@@ -77,7 +71,6 @@ async def call_fewshot(state: MyState):
         yield {"messages": [chunk]}
 
 graph = (StateGraph(MyState)
-    # .add_node(stream_chat)
     .add_node("call_fewshot", call_fewshot)
     .add_node("call_mcp", stream_chat)
     .add_edge(START, "call_fewshot")
