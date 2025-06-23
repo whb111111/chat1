@@ -1,0 +1,13 @@
+blockchainmcp/# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+*.db
+*.log
+# Distribution / packaging
+dist/
+build/
+*.egg-info//__init__.cpython-312.pyc
+blockchainmcp/blockchain/__pycache__/__init__.cpython-312.pyc
+*.ini
