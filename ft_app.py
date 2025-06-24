@@ -1,0 +1,136 @@
+from typing import Optional
+
+from logging import getLogger, StreamHandler
+
+from web3.auto import w3
+from eth_account.messages import encode_defunct
+
+from fastapi import FastAPI, Request, status, HTTPException
+from fastapi.responses import JSONResponse, RedirectResponse
+
+import jwt
+import os
+import uuid
+
+from dotenv import load_dotenv
+
+import redis.asyncio as redis
+
+from contextlib import asynccontextmanager
+
+from chainlit.utils import mount_chainlit
+
+logger = getLogger(__name__)
+logger.addHandler(StreamHandler())
+
+def verify_signature_with_web3(address: str, message: str, signature: str):
+    try:
+        encoded_message = encode_defunct(text=message)
+        recovered_address = w3.eth.account.recover_message(encoded_message, signature=signature)
+        return recovered_address.lower() == address.lower()
+    except Exception as e:
+        logger.error(f"Signature verification failed: {e}")
+        return False
+
+load_dotenv()
+
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client: Optional[redis.Redis] = None
+
+@asynccontextmanager
+async def chainlit_lifespan(app: FastAPI):
+    global redis_client
+    redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+    try:
+        await redis_client.ping()
+        logger.info("Connected to Redis successfully.")
+    except redis.ConnectionError as e:
+        logger.error(f"Could not connect to Redis: {e}")
+        raise RuntimeError("Failed to connect to Redis during startup.")
+    yield
+    if redis_client:
+        await redis_client.close()
+        logger.info("Redis connection closed.")
+
+app = FastAPI(lifespan=chainlit_lifespan)
+
+CHALLENGE_REDIS_PREFIX = "metamask:challenge:"
+CHALLENGE_EXPIRY_SECONDS = 5 * 60
+
+JWT_BLACKLIST_REDIS_PREFIX = "jwt:blacklist:"
+JWT_BLACKLIST_EXPIRY_SECONDS = 3600
+
+@app.get("/auth/challenge")
+async def generate_challenge():
+    if not redis_client:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Redis not connected.")
+    challenge_id = str(uuid.uuid4())
+    challenge_message = "Signed message to authenticate with Chainlit."
+    await redis_client.setex(f"{CHALLENGE_REDIS_PREFIX}{challenge_id}", CHALLENGE_EXPIRY_SECONDS, challenge_message)
+    logger.info(f"Generated challenge ID: {challenge_id}")
+    return JSONResponse({
+            "challenge_id": challenge_id,
+            "challenge_message": challenge_message,
+        },status_code=status.HTTP_200_OK)
+
+@app.post("/auth/metamask")
+async def authenticate_metamask(request: Request):
+    try:
+        data = await request.json()
+        wallet_address = data.get("address")
+        signature = data.get("signature")
+        client_challenge_id = data.get("challenge_id")
+        client_challenge_message = data.get("challenge_message")
+
+        if not wallet_address or not signature:
+            logger.error("Missing x-wallet-address or x-wallet-signature headers")
+            return JSONResponse({"message": "Invalid authentication data."}, status_code=status.HTTP_400_BAD_REQUEST)
+        
+        if not client_challenge_id or not client_challenge_message:
+            return JSONResponse({"message": "Challenge ID or message missing."}, status_code=status.HTTP_400_BAD_REQUEST)
+        
+        stored_challenge_message = await redis_client.get(f"{CHALLENGE_REDIS_PREFIX}{client_challenge_id}")
+
+        if not stored_challenge_message:
+            return JSONResponse({"message": "Invalid or expired challenge ID."}, status_code=status.HTTP_401_UNAUTHORIZED)
+
+        if stored_challenge_message != client_challenge_message:
+            return JSONResponse({"message": "Challenge message mismatch."}, status_code=status.HTTP_401_UNAUTHORIZED)
+        
+        if not wallet_address or not signature:
+            return JSONResponse({"message": "Authentication failed: Invalid signature or wallet address."}, status_code=status.HTTP_401_UNAUTHORIZED)
+
+        if verify_signature_with_web3(wallet_address, client_challenge_message, signature):
+            auth_secret = os.environ.get("CHAINLIT_AUTH_SECRET")
+            if not auth_secret:
+                logger.error("CHAILIT_AUTH_SECRET not set.")
+                return JSONResponse({"message": "Server configration error: Authentication secret missing."}, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+            token_payload = {"sub": wallet_address, "wallet_type": "metamask"}
+            token = jwt.encode(token_payload, auth_secret, algorithm="HS256")
+        
+            logger.info(f"MetaMask user authenticated: {wallet_address}")
+            redirect_response = RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+
+            # Set the HTTP-only cookie
+            redirect_response.set_cookie(
+                key="cl_metamask_token",  # Name of your authentication cookie
+                value=token,
+                httponly=True,            # JavaScript cannot access this cookie (secure!)
+                secure=os.environ.get("ENV") == "production", # Only send over HTTPS in production
+                samesite="Lax",           # Or "Strict" for stronger CSRF protection; "None" needs secure=True
+                max_age=3600,             # Cookie expires in 1 hour
+                path="/"                  # Available across the entire domain
+            )
+            logger.info(f"User {wallet_address} authenticated successfully. Setting cookie and redirecting.")
+            return redirect_response
+        else:
+            logger.error(f"MetaMask authentication failed for {wallet_address}")
+            return JSONResponse({"message": "Signature verification failed."}, status_code=401)
+    except Exception as e:
+        return JSONResponse({"message": f"Internal server error: {e}"}, status_code=500)
+
+mount_chainlit(app=app, target="main.py", path="/")

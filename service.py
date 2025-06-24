@@ -29,7 +29,7 @@ class ChatInput(BaseModel):
 config = {
     "mcpServers": {
         "agent_search": {
-            "url": "http://120.133.37.233:38000/sse?agent_id=111551110000000000000045&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=1111111",
+            "url": "http://172.24.167.102:8000/sse?agent_id=111551110000000000000045&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=1111111",
             "transport": "sse"
         }
     }

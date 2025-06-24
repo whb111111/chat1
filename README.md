@@ -27,7 +27,7 @@ embeddings = HuggingFaceEmbeddings(
 ## Run
 - Activate your venv `. .venv/bin/activate`
 
-- Start Chainlit service `chainlit run main.py`
+- Start Chainlit service `uvicorn ft_app:app --host 0.0.0.0 --port 8080`
 
 - For advance usage and configuration refer to [Chainlit overview](https://docs.chainlit.io/get-started/overview)
 

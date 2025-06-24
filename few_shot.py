@@ -24,7 +24,7 @@ example_prompt = ChatPromptTemplate.from_messages(
 
 to_vectorize = [" ".join(example.values()) for example in examples]
 embeddings = HuggingFaceEmbeddings(
-    model_name="C:/Users/wkbys/Downloads/m3e-base",
+    model_name="/root/m3e-base",
     model_kwargs = {"device": "cpu"},
     encode_kwargs={"normalize_embeddings": True}
 )
