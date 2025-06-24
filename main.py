@@ -118,25 +118,22 @@ async def custom_logout(request: Request, response: Response):
         httponly=True,
         samesite="Lax"
     )
-    print("Authentication cookie deleted.")
+    logger.info("Authentication cookie deleted.")
 
 @cl.on_chat_start
-async def prepare():
-    user = cl.user_session.get("user")
-    if user:
-        if user.identifier == "Visitor":
-            await cl.Message(
-                content="Please connect your MetaMask wallet to begin. Click the button below.",
-                elements=[cl.CustomElement(name="ConnectMetaMask")]
-            ).send()    
-        else:
-            await cl.Message(f"Welcome back, {user.identifier}! Your wallet type is {user.metadata.get('wallet_type')}.").send()
-    
+async def prepare(): 
     agent_executor = await instance_agent_executor()
     cl.user_session.set("agent_executor", agent_executor)
 
 @cl.on_message
 async def start(m: cl.Message):
+    user = cl.user_session.get("user")
+    if user and user.identifier == "Visitor":
+        await cl.Message(
+            content="Please connect your MetaMask wallet to begin. Click the button below.",
+            elements=[cl.CustomElement(name="ConnectMetaMask")]
+        ).send()
+        return
     res = example_selector.select_examples({"input": m.content})
     output_selector = res[-1]["output"]
     if "创建工具表单" == output_selector:
