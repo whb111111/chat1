@@ -134,23 +134,23 @@ async def start(m: cl.Message):
             elements=[cl.CustomElement(name="ConnectMetaMask")]
         ).send()
         return
-    res = example_selector.select_examples({"input": m.content})
-    output_selector = res[-1]["output"]
-    if "创建工具表单" == output_selector:
-        el = cl.CustomElement(name="AgentProvision")
-        await cl.Message(content="Please provide your agent info:", elements=[el]).send()
-    elif "查询工具列表" == output_selector:
-        el = cl.CustomElement(name="AgentList", props=agent_list)
-        await cl.Message(content="Here is the agent list.", elements=[el]).send()
-    else:
-        agent_executor = cl.user_session.get("agent_executor")
-        state = MyState(question=m.content, agent_executor=agent_executor)
-        cb = cl.LangchainCallbackHandler()
-        final_answer = cl.Message(content="")
-        async for message, _ in graph.astream(state, stream_mode="messages", config=RunnableConfig(callbacks=[cb])):
-            if message.content:
-                await final_answer.stream_token(token=message.content)
-        await final_answer.send()
+    # res = example_selector.select_examples({"input": m.content})
+    # output_selector = res[-1]["output"]
+    # if "创建工具表单" == output_selector:
+    #     el = cl.CustomElement(name="AgentProvision")
+    #     await cl.Message(content="Please provide your agent info:", elements=[el]).send()
+    # elif "查询工具列表" == output_selector:
+    #     el = cl.CustomElement(name="AgentList", props=agent_list)
+    #     await cl.Message(content="Here is the agent list.", elements=[el]).send()
+    # else:
+    agent_executor = cl.user_session.get("agent_executor")
+    state = MyState(question=m.content, agent_executor=agent_executor)
+    cb = cl.LangchainCallbackHandler()
+    final_answer = cl.Message(content="")
+    async for message, _ in graph.astream(state, stream_mode="messages", config=RunnableConfig(callbacks=[cb])):
+        if message.content:
+            await final_answer.stream_token(token=message.content)
+    await final_answer.send()
 
 @cl.action_callback("provide")
 async def on_action(action: cl.Action):

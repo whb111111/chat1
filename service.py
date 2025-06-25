@@ -3,6 +3,7 @@ from mcp_use.adapters import LangChainAdapter
 
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain.memory import ConversationBufferMemory
 
 from dataclasses import dataclass
 
@@ -29,11 +30,14 @@ class ChatInput(BaseModel):
 config = {
     "mcpServers": {
         "agent_search": {
-            "url": "http://172.24.167.102:8000/sse?agent_id=111551110000000000000045&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=1111111",
+            "url": "http://localhost:8000/sse",
             "transport": "sse"
         }
     }
 }
+
+memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True, output_key="output")
+
 
 async def instance_agent_executor():
     client = MCPClient.from_dict(config)
@@ -42,10 +46,11 @@ async def instance_agent_executor():
     prompt = ChatPromptTemplate.from_messages([
         ("system", "You are a helpful assistant with access to powerful tools."),
         ("human", "{input}"),
+        MessagesPlaceholder(variable_name="chat_history"),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ])
     agent = create_tool_calling_agent(llm=model, tools=tools, prompt=prompt)
-    agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+    agent_executor = AgentExecutor(agent=agent, memory=memory, tools=tools, verbose=True)
     return agent_executor
 
 async def stream_chat(state: MyState):
@@ -73,8 +78,18 @@ async def call_fewshot(state: MyState):
 graph = (StateGraph(MyState)
     .add_node("call_fewshot", call_fewshot)
     .add_node("call_mcp", stream_chat)
-    .add_edge(START, "call_fewshot")
-    .add_edge("call_mcp", END)
+    .add_edge(START, "call_mcp")
+    .add_edge("call_fewshot", END)
     .compile())
 
 # graph.get_graph().draw_mermaid_png(output_file_path="graph.png")
+
+async def main():
+    agent_executor = await instance_agent_executor()
+    state = MyState(question="我想购买", agent_executor=agent_executor)
+    async for chunk, _ in graph.astream(input=state, stream_mode="messages"):
+        print(chunk)
+
+if __name__ == "__main__":
+    import asyncio
+    asyncio.run(main())

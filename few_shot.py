@@ -7,7 +7,7 @@ from langchain_core.example_selectors import SemanticSimilarityExampleSelector
 
 from langchain_core.output_parsers import StrOutputParser
 
-model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.36:8000/v1", api_key="12345")
+model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.35:8000/v1", api_key="12345")
 
 examples = [
     {"input": "如果用户需要查询、检索Agent或相关工具", "output": "查询工具列表"},
