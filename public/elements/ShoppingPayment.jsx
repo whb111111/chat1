@@ -3,15 +3,17 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const { qr_url } = props;
+  const { qr_url, status } = props;
 
   return (
     <Card className="w-[300px]"> {/* Add Tailwind CSS classes for styling */}
       <CardHeader>
-        <CardTitle>请扫描二维码完成支付</CardTitle>
+        <CardTitle>{status == "init" ? "请扫描二维码完成支付" : (status == "processing" ? "":"支付完成")}</CardTitle>
       </CardHeader>
       <CardContent>
-        <img src={qr_url} alt="Description of the image" className="w-full h-auto mb-4 rounded-md object-cover" />
+        {status == "init" ?
+        <img src={qr_url} alt="Description of the image" className="w-full h-auto mb-4 rounded-md object-cover" /> :
+        status == "processing"? <p>支付进行中，请稍后...</p> : <p>交易编号:320302020309203</p>}
       </CardContent>
       <CardFooter>
       </CardFooter>

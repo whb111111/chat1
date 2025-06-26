@@ -17,6 +17,7 @@ from service import store
 from logging import getLogger, StreamHandler
 
 import requests
+import asyncio
 
 logger = getLogger(__name__)
 logger.addHandler(StreamHandler())
@@ -255,7 +256,18 @@ async def on_click_checkout(action: cl.Action):
     res = requests.get(qr_url)
     if res.ok:
         data = res.json()
-        props = {"qr_url": data["qr_url"]}
-        await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
+        props = {"qr_url": data["qr_url"], "status": "init"}
+        handle = await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
+        await asyncio.sleep(3)
+        await handle.remove()
+
+        props["status"] = "processing"
+        handle = await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
+        await asyncio.sleep(2)
+        await handle.remove()
+        
+        props["status"] = "finish"
+        handle = await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
+        await handle.send()
     else:
         await cl.Message(content="二维码获取失败")
