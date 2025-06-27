@@ -225,9 +225,9 @@ async def start(m: cl.Message):
     # else:
     agent_executor = cl.user_session.get("agent_executor")
     state = MyState(question=m.content, agent_executor=agent_executor)
-    cb = cl.LangchainCallbackHandler()
+    # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
-    async for message, _ in graph.astream(state, stream_mode="messages", config=RunnableConfig(callbacks=[cb])):
+    async for message, _ in graph.astream(state, stream_mode="messages"):
         if message.content:
             await final_answer.stream_token(token=message.content)        
     await final_answer.send()
