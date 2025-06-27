@@ -3,8 +3,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 
 export default function ShoppingDetail() {
   // Destructure the new props for image and updated description
-  const { image_url, name, os, screen, memory, storage, weight } = props;
-
+  const { id, name, os, screen, memory, storage, weight } = props;
   return (
     <Card className="w-[100px]"> {/* Add Tailwind CSS classes for styling */}
       <CardHeader>

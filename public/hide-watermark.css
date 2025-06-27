@@ -1,0 +1,6 @@
+/* Remove the “Built with Chainlit” watermark */
+a.watermark,
+a.watermark * {
+  display: none !important;
+}
+

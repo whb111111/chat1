@@ -3,7 +3,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const { qr_url, status } = props;
+  const { qr_url, status, order_id } = props;
 
   return (
     <Card className="w-[300px]"> {/* Add Tailwind CSS classes for styling */}
@@ -13,7 +13,7 @@ export default function ShoppingPayment() {
       <CardContent>
         {status == "init" ?
         <img src={qr_url} alt="Description of the image" className="w-full h-auto mb-4 rounded-md object-cover" /> :
-        status == "processing"? <p>支付进行中，请稍后...</p> : <p>交易编号:320302020309203</p>}
+        status == "processing"? <p>支付进行中，请稍后...</p> : <p>交易编号:{order_id}</p>}
       </CardContent>
       <CardFooter>
       </CardFooter>

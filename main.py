@@ -12,7 +12,7 @@ from fastapi import Request, Response
 
 import http.cookies
 
-from service import store
+from service import store, memory
 
 from logging import getLogger, StreamHandler
 
@@ -49,7 +49,7 @@ ITEMS_DB: Dict[str, Dict] = {
         "price": 8999,
         "shop": "Yaqing",
         "thumbnail": "iphone16.jpg",
-        "image_url": f"http://127.0.0.1:8088/statics/imgs/iphone16.jpg",
+        "image_url": f"https://api.zen7.com/static/iphone16.jpg",
         "specs": {
             "os": "iOS 17",
             "screen": "6.1″ OLED",
@@ -66,7 +66,7 @@ ITEMS_DB: Dict[str, Dict] = {
         "price": 7499,
         "shop": "Yaqing",
         "thumbnail": "huawei.jpg",
-        "image_url": f"http://127.0.0.1:8088/statics/imgs/huawei.jpg",
+        "image_url": f"https://api.zen7.com/static/huawei.jpg",
         "specs": {
             "os": "HarmonyOS 4",
             "screen": "6.67″ OLED",
@@ -177,7 +177,7 @@ async def prepare():
     cl.user_session.set("agent_executor", agent_executor)
 
 
-element_mapping = {"S_ITEM": "ShoppingSearch", "G_ITEM": "ShoppingDetail", "C_ITEM": "ShoppingCheckout"}
+element_mapping = {"S_ITEM": "ShoppingMart", "G_ITEM": "ShoppingDetail", "C_ITEM": "ShoppingCheckout"}
 
 async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     if hint.find("|") == -1:
@@ -190,16 +190,19 @@ async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     element = element_mapping[command]
     logger.info(f"Resolved command: {command}, identifier: {identifier}, element: {element}")
     if command == "S_ITEM":
+        memory.clear()
         return element, ITEMS_DB[identifier]
     elif command == "G_ITEM":
         item_detail = {"name": ITEMS_DB[identifier]["name"], "image_url": ITEMS_DB[identifier]["image_url"]}
         item_detail.update(ITEMS_DB[identifier]["specs"])
         return element, item_detail
     elif command == "C_ITEM":
+        memory.clear()
         check_detail = {"id": identifier, "name": ITEMS_DB[identifier]["name"], 
                         "type": ITEMS_DB[identifier]["type"], "brand": ITEMS_DB[identifier]["brand"],
                         "price": ITEMS_DB[identifier]["price"]}
         return element, check_detail
+    
     return None, None
 
 @cl.on_message
@@ -247,27 +250,56 @@ async def on_click_item(action: cl.Action):
     logger.info(f"Received agent_id: {agent_id}")
     await cl.Message(content=f"Invoke agent: {agent_id} with config: {agent_detail[agent_id]}").send()
 
+
+@cl.action_callback("shopping_show_details")
+async def on_click_show_details(action: cl.Action):
+    logger.info(action.payload)
+    id = action.payload["id"]
+    props = {"id": id, "name": ITEMS_DB[id]["name"]}
+    props.update(ITEMS_DB[id]["specs"])
+    await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingDetail", props=props)]).send()
+    
 @cl.action_callback("shopping_checkout")
 async def on_click_checkout(action: cl.Action):
     logger.info(action.payload)
     id = action.payload["id"]
     id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
-    qr_url = f"http://sr007.com/checkout/item{id_index}"
-    res = requests.get(qr_url)
-    if res.ok:
-        data = res.json()
-        props = {"qr_url": data["qr_url"], "status": "init"}
-        handle = await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
-        await asyncio.sleep(3)
-        await handle.remove()
-
-        props["status"] = "processing"
-        handle = await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
-        await asyncio.sleep(2)
-        await handle.remove()
-        
-        props["status"] = "finish"
-        handle = await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
-        await handle.send()
-    else:
-        await cl.Message(content="二维码获取失败")
+    qr_url = f"https://sr007.com/checkout/item{id_index}"
+    try:
+        res = requests.get(qr_url)
+        if res.ok:
+            data = res.json()
+            props = {"qr_url": data["qr_url"], "status": "init"}
+            order_id = data["order_id"]
+            logger.info(f"Order id: {order_id}")
+            handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
+            await handle_0.send()
+            handle_1 = cl.Message(content="")
+            while True:
+                res_pay = requests.get(f"https://sr007.com/get_order_payment/{order_id}")
+                if res_pay and res_pay.ok:
+                    data_pay = res_pay.json()
+                    payment_status = data_pay["payment_status"]
+                    logger.info(f"Payment status: {payment_status}")
+                    if payment_status == "SUCCESS":
+                        await handle_0.remove()
+                        props["status"] = "finish"
+                        props["order_id"] = order_id
+                        handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+                        await handle_1.send()
+                        break
+                    elif payment_status == "FAILED":
+                        await handle_0.remove()
+                        props["status"] = "failed"
+                        handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+                        await handle_1.send()
+                else:
+                    await handle_0.remove()
+                    props["status"] = "failed"
+                    handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+                    await handle_1.send()
+                    break
+                await asyncio.sleep(2)
+    except:
+        await cl.Message(content="二维码获取失败").send()
+        logger.error(f"Failed to get QR code")
