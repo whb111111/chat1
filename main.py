@@ -177,7 +177,7 @@ async def prepare():
     cl.user_session.set("agent_executor", agent_executor)
 
 
-element_mapping = {"S_ITEM": "ShoppingMart", "G_ITEM": "ShoppingDetail", "C_ITEM": "ShoppingCheckout"}
+element_mapping = {"S_ITEM": "ShoppingMart"}
 
 async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     if hint.find("|") == -1:
@@ -191,18 +191,9 @@ async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     logger.info(f"Resolved command: {command}, identifier: {identifier}, element: {element}")
     if command == "S_ITEM":
         memory.clear()
-        return element, ITEMS_DB[identifier]
-    elif command == "G_ITEM":
-        item_detail = {"name": ITEMS_DB[identifier]["name"], "image_url": ITEMS_DB[identifier]["image_url"]}
-        item_detail.update(ITEMS_DB[identifier]["specs"])
-        return element, item_detail
-    elif command == "C_ITEM":
-        memory.clear()
-        check_detail = {"id": identifier, "name": ITEMS_DB[identifier]["name"], 
-                        "type": ITEMS_DB[identifier]["type"], "brand": ITEMS_DB[identifier]["brand"],
-                        "price": ITEMS_DB[identifier]["price"]}
-        return element, check_detail
-    
+        item_show = ITEMS_DB[identifier]
+        item_show.update(ITEMS_DB[identifier]["specs"])
+        return element, item_show
     return None, None
 
 @cl.on_message
@@ -251,17 +242,17 @@ async def on_click_item(action: cl.Action):
     await cl.Message(content=f"Invoke agent: {agent_id} with config: {agent_detail[agent_id]}").send()
 
 
-@cl.action_callback("shopping_show_details")
+@cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):
-    logger.info(action.payload)
+    logger.info(f"Payload of shopping_confirm: {action.payload}")
     id = action.payload["id"]
-    props = {"id": id, "name": ITEMS_DB[id]["name"]}
-    props.update(ITEMS_DB[id]["specs"])
-    await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingDetail", props=props)]).send()
+    props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"]}
+    logger.info(f"Props of shopping")
+    await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()
     
 @cl.action_callback("shopping_checkout")
 async def on_click_checkout(action: cl.Action):
-    logger.info(action.payload)
+    logger.info(f"Payload of shopping_checkout: {action.payload}")
     id = action.payload["id"]
     id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
     qr_url = f"https://sr007.com/checkout/item{id_index}"
@@ -272,10 +263,12 @@ async def on_click_checkout(action: cl.Action):
             props = {"qr_url": data["qr_url"], "status": "init"}
             order_id = data["order_id"]
             logger.info(f"Order id: {order_id}")
+            logger.info(f"Status: {props["status"]}, Props: {props}")
             handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
             await handle_0.send()
             handle_1 = cl.Message(content="")
-            while True:
+            retries = 60
+            while retries > 0:
                 res_pay = requests.get(f"https://sr007.com/get_order_payment/{order_id}")
                 if res_pay and res_pay.ok:
                     data_pay = res_pay.json()
@@ -283,23 +276,35 @@ async def on_click_checkout(action: cl.Action):
                     logger.info(f"Payment status: {payment_status}")
                     if payment_status == "SUCCESS":
                         await handle_0.remove()
-                        props["status"] = "finish"
-                        props["order_id"] = order_id
+                        props = {"status": "finish", "order_id": order_id}
+                        logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
                         await handle_1.send()
                         break
                     elif payment_status == "FAILED":
                         await handle_0.remove()
-                        props["status"] = "failed"
+                        props = {"status": "failed"}
+                        logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
                         await handle_1.send()
+                        break
                 else:
                     await handle_0.remove()
-                    props["status"] = "failed"
+                    props = {"status": "failed"}
+                    logger.info(f"Status: {props["status"]}, Props: {props}")
                     handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
                     await handle_1.send()
                     break
                 await asyncio.sleep(2)
+                retries -= 1
+                logger.info(f"Wait for {retries} time(s)")
+        if retries <= 0:
+            await handle_0.remove()
+            props = {"status": "canceled"}
+            logger.info(f"Status: {props["status"]}, Props: {props}")
+            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+            await handle_1.send()
+            logger.info(f"Transaction for order: {order_id} is canceled")
     except:
         await cl.Message(content="二维码获取失败").send()
         logger.error(f"Failed to get QR code")
