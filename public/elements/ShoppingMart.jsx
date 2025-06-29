@@ -18,24 +18,24 @@ export default function ShoppingMart() {
       </CardHeader>
       <CardContent>
         <img src={image_url} alt="Description of the image" className="w-full h-auto mb-4 rounded-md object-cover" />
-        <p>基本信息：</p>
+        <p>Basic Information：</p>
         <hr />
-        <p><Label>型号：</Label><span>{type}</span></p>
-        <p><Label>品牌：</Label><span>{brand}</span></p>
-        <p><Label>价格：</Label><span style={{"color": "red"}}>￥{price}</span></p>
+        <p><Label>Model：</Label><span>{type}</span></p>
+        <p><Label>Brand：</Label><span>{brand}</span></p>
+        <p><Label>Price：</Label><span style={{"color": "red"}}>￥{price}</span></p>
         <br />
-        <p>详细参数：</p>
+        <p>Detail Information：</p>
         <hr />
-        <p><Label>操作系统：</Label><span>{os}</span></p>
-        <p><Label>屏幕尺寸：</Label><span>{screen}</span></p>
-        <p><Label>内存：</Label><span>{memory}</span></p>
-        <p><Label>存储：</Label><span>{storage}</span></p>
-        <p><Label>重量：</Label><span>{weight}</span></p>
+        <p><Label>OS：</Label><span>{os}</span></p>
+        <p><Label>Screen Size：</Label><span>{screen}</span></p>
+        <p><Label>Memory：</Label><span>{memory}</span></p>
+        <p><Label>Storage：</Label><span>{storage}</span></p>
+        <p><Label>Weight：</Label><span>{weight}</span></p>
         <br/>
-        <Button onClick={event=>handleConfirm(event, id)}>购买</Button>
+        <Button onClick={event=>handleConfirm(event, id)}>Buy</Button>
       </CardContent>
       <CardFooter>
-        <p><Label>商家：</Label>{shop}</p>
+        <p><Label>Merchant：</Label>{shop}</p>
       </CardFooter>
     
     </Card>

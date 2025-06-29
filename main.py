@@ -44,7 +44,7 @@ ITEMS_DB: Dict[str, Dict] = {
     "ip14p-256": {
         "id": "ip14p-256",
         "brand": "Apple",
-        "name": "iPhone 14 Pro 256 GB",
+        "name": "iPhone 14 Pro 256",
         "type": "mobile phone",
         "price": 8999,
         "shop": "Yaqing",
@@ -61,7 +61,7 @@ ITEMS_DB: Dict[str, Dict] = {
     "hwp60-512": {
         "id": "hwp60-512",
         "brand": "Huawei",
-        "name": "华为 P60 Pro 512 GB",
+        "name": "huawei p60 512",
         "type": "mobile phone",
         "price": 7499,
         "shop": "Yaqing",

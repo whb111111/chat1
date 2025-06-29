@@ -34,30 +34,30 @@ export default function ShoppingConfirm() {
   return (
     <Card className="w-[300px]"> {/* Add Tailwind CSS classes for styling */}
       <CardHeader>
-        <CardTitle>确认购买信息</CardTitle>
+        <CardTitle>Please confirm the purchase information</CardTitle>
       </CardHeader>
       <CardContent>
         <CardDescription>
-        <Label>商品名称:</Label><span>{name}</span><br />
-        <Label>数量:</Label><span>1</span><br />
-        <Label>金额:</Label><span style={{"color": "red"}}>￥{price}</span><br />
+        <Label>Product Name:</Label><span>{name}</span><br />
+        <Label>Quantity:</Label><span>1</span><br />
+        <Label>Amount:</Label><span style={{"color": "red"}}>${price}</span><br />
         </CardDescription>
         <br />
         <br />
         <CardDescription>
-        <Label>收件人信息：</Label>
+        <Label>Recipient information：</Label>
         <hr />
-        <Label>姓名:</Label>
+        <Label>Name:</Label>
         <Input id="txtName" value={txtName} onChange={handleName} />
         <br/>
-        <Label>地址:</Label>
+        <Label>Address:</Label>
         <Input id="txtAddress" value={txtAddress} onChange={handleAddress} />
         <br/>
-        <Label>联系电话:</Label>
+        <Label>Mobile Phone:</Label>
         <Input id="txtMobile" value={txtMobile} onChange={handleMobile} />
         <br/>
         </CardDescription>
-        <Button className={isVisible ? "": "hidden"} onClick={event=>handleCheckout(event, id)}>确认支付</Button>
+        <Button className={isVisible ? "": "hidden"} onClick={event=>handleCheckout(event, id)}>Confirm payment</Button>
       </CardContent>
       <CardFooter>
       </CardFooter>
