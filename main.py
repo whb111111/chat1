@@ -7,12 +7,14 @@ from langchain.memory import ConversationBufferWindowMemory
 from typing import Optional, Dict
 import jwt
 import os
+import json
 
 from fastapi import Request, Response
 
 import http.cookies
 
 from service import store
+from helper import MCPConfigHelper
 
 from logging import getLogger, StreamHandler
 
@@ -187,6 +189,44 @@ async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
         return element, item_show
     return None, None
 
+def parse_agent_data(data_string: str):
+    agents = []
+    # Split the data by "---" to get individual agent blocks
+    skip_len = data_string.find(":")
+    agent_blocks = data_string[skip_len + 1:].strip().split("---")
+
+    for block in agent_blocks:
+        if not block.strip():
+            continue
+
+        agent_info = {}
+        lines = block.strip().split('\n')
+        for line in lines:
+            line = line.strip()
+            if ": " in line:
+                key, value = line.split(": ", 1)
+                agent_info[key] = value
+        # Manually parse the "Config" field as it might contain escaped JSON
+        if "Config" in agent_info:
+            try:
+                # Replace escaped quotes to make it a valid JSON string
+                config_str = agent_info["Config"].replace('\\"', '"')
+                # Load the config string as a JSON object
+                agent_info["Config"] = json.loads(config_str)
+            except json.JSONDecodeError as e:
+                pass # Keep as string if decoding fails
+        agents.append(agent_info)
+        
+    return agents
+
+def convert_keys_to_dash(obj):
+    if isinstance(obj, dict):
+        return {k.lower().replace(" ", "_"): convert_keys_to_dash(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_keys_to_dash(elem) for elem in obj]
+    else:
+        return obj
+
 @cl.on_chat_start
 async def start_chat():
     user = cl.user_session.get("user")
@@ -205,7 +245,8 @@ async def start(m: cl.Message):
     user_id = user.identifier
     question = m.content
     memory = user_memories[user_id]
-    agent_executor = await instance_agent_executor(question, memory, user_id)
+    prefered_agent = MCPConfigHelper.get_prefered_agent(question)
+    agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
     state = MyState(question=question, agent_executor=agent_executor)
     # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
@@ -215,9 +256,18 @@ async def start(m: cl.Message):
     await final_answer.send()
     global store
     if len(store) > 0:
-        element, props = await resolve_shopping_props(store.pop())
-        if element and props:
+        agent_id = prefered_agent[0]
+        logger.info(f"Resolve for prefered agent: {agent_id}")
+        if agent_id == "agent_5a6f7b55af144aef":
+            element, props = await resolve_shopping_props(store.pop())
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif agent_id == "agent_53132bb0d39f4fcd":
+            await final_answer.remove()
+            element = "AgentDetail"
+            data = parse_agent_data(store.pop())
+            for props in convert_keys_to_dash(data):
+                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        user_memories[user.identifier] = ConversationBufferWindowMemory(return_messages=True, k=2)
 
 @cl.action_callback("provide")
 async def on_action(action: cl.Action):
@@ -297,5 +347,5 @@ async def on_click_checkout(action: cl.Action):
             await handle_1.send()
             logger.info(f"Transaction for order: {order_id} is canceled")
     except:
-        await cl.Message(content="二维码获取失败").send()
+        await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code")

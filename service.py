@@ -33,8 +33,7 @@ model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.35:80
 
 store = []
 
-async def instance_agent_executor(question: str, memory: ConversationBufferWindowMemory, user_id: str):
-    prefered_agent = MCPConfigHelper.get_prefered_agent(question)
+async def instance_agent_executor(prefered_agent: list[str], memory: ConversationBufferWindowMemory, user_id: str):
     client_config = MCPConfigHelper.get_client_config(prefered_agent, user_id)
     client = MCPClient.from_dict(client_config)
     adapter = LangChainAdapter()
