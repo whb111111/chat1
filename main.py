@@ -2,7 +2,7 @@ import chainlit as cl
 
 from service import graph, instance_agent_executor, MyState
 from langchain.schema.runnable.config import RunnableConfig
-from few_shot import example_selector
+from langchain.memory import ConversationBufferWindowMemory
 
 from typing import Optional, Dict
 import jwt
@@ -12,7 +12,7 @@ from fastapi import Request, Response
 
 import http.cookies
 
-from service import store, memory
+from service import store
 
 from logging import getLogger, StreamHandler
 
@@ -77,10 +77,8 @@ ITEMS_DB: Dict[str, Dict] = {
     }
 }
 
-
-
-
 JWT_BLACKLIST = set()
+user_memories = {}
 
 @cl.header_auth_callback
 async def header_auth_callback(headers: Dict[str, str]) -> Optional[cl.User]:
@@ -171,12 +169,6 @@ async def custom_logout(request: Request, response: Response):
     )
     logger.info("Authentication cookie deleted.")
 
-@cl.on_chat_start
-async def prepare(): 
-    agent_executor = await instance_agent_executor()
-    cl.user_session.set("agent_executor", agent_executor)
-
-
 element_mapping = {"S_ITEM": "ShoppingMart"}
 
 async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
@@ -190,11 +182,16 @@ async def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     element = element_mapping[command]
     logger.info(f"Resolved command: {command}, identifier: {identifier}, element: {element}")
     if command == "S_ITEM":
-        memory.clear()
         item_show = ITEMS_DB[identifier]
         item_show.update(ITEMS_DB[identifier]["specs"])
         return element, item_show
     return None, None
+
+@cl.on_chat_start
+async def start_chat():
+    user = cl.user_session.get("user")
+    if user and user.identifier:
+        user_memories[user.identifier] = ConversationBufferWindowMemory(return_messages=True, k=2)
 
 @cl.on_message
 async def start(m: cl.Message):
@@ -205,17 +202,11 @@ async def start(m: cl.Message):
             elements=[cl.CustomElement(name="ConnectMetaMask")]
         ).send()
         return
-    # res = example_selector.select_examples({"input": m.content})
-    # output_selector = res[-1]["output"]
-    # if "创建工具表单" == output_selector:
-    #     el = cl.CustomElement(name="AgentProvision")
-    #     await cl.Message(content="Please provide your agent info:", elements=[el]).send()
-    # elif "查询工具列表" == output_selector:
-    #     el = cl.CustomElement(name="AgentList", props=agent_list)
-    #     await cl.Message(content="Here is the agent list.", elements=[el]).send()
-    # else:
-    agent_executor = cl.user_session.get("agent_executor")
-    state = MyState(question=m.content, agent_executor=agent_executor)
+    user_id = user.identifier
+    question = m.content
+    memory = user_memories[user_id]
+    agent_executor = await instance_agent_executor(question, memory, user_id)
+    state = MyState(question=question, agent_executor=agent_executor)
     # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
     async for message, _ in graph.astream(state, stream_mode="messages"):

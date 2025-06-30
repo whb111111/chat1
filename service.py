@@ -10,9 +10,11 @@ from dataclasses import dataclass
 from langgraph.graph.message import MessagesState
 from langgraph.graph import StateGraph, START, END
 
+from langchain_openai import ChatOpenAI
+
 from pydantic import BaseModel
 
-from few_shot import chain, model
+from helper import MCPConfigHelper
 
 from logging import getLogger, StreamHandler
 
@@ -27,21 +29,14 @@ class MyState(MessagesState):
 class ChatInput(BaseModel):
     input: str
 
-config = {
-    "mcpServers": {
-        "agent_search": {
-            "url": "http://127.0.0.1:8000/sse",
-            "transport": "sse"
-        }
-    }
-}
-
-memory = ConversationBufferWindowMemory(return_messages=True, k=2)
+model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.35:8000/v1", api_key="12345")
 
 store = []
 
-async def instance_agent_executor():
-    client = MCPClient.from_dict(config)
+async def instance_agent_executor(question: str, memory: ConversationBufferWindowMemory, user_id: str):
+    prefered_agent = MCPConfigHelper.get_prefered_agent(question)
+    client_config = MCPConfigHelper.get_client_config(prefered_agent, user_id)
+    client = MCPClient.from_dict(client_config)
     adapter = LangChainAdapter()
     tools = await adapter.create_tools(client)
     prompt = ChatPromptTemplate.from_messages([
@@ -66,14 +61,8 @@ async def stream_chat(state: MyState):
             tool_output = event['data'].get('output')
             store.append(tool_output)
             print(f"Tool output was: {tool_output}")
-                            
-async def call_fewshot(state: MyState):
-    resp = chain.astream({"input": state["question"]})    
-    async for chunk in resp:
-        yield {"messages": [chunk]}
-
+                        
 graph = (StateGraph(MyState)
-    .add_node("call_fewshot", call_fewshot)
     .add_node("call_mcp", stream_chat)
     .add_edge(START, "call_mcp")
     .add_edge("call_mcp", END)
@@ -82,8 +71,11 @@ graph = (StateGraph(MyState)
 # graph.get_graph().draw_mermaid_png(output_file_path="graph.png")
 
 async def main():
-    agent_executor = await instance_agent_executor()
-    state = MyState(question="我想购买iphone", agent_executor=agent_executor)
+    question = "我想买一部手机"
+    memory = ConversationBufferWindowMemory(return_messages=True, k=2)
+    user_id = "user1"
+    agent_executor = await instance_agent_executor(question, memory, user_id)
+    state = MyState(question=question, agent_executor=agent_executor)
     async for chunk, _ in graph.astream(input=state, stream_mode="messages"):
         if chunk.content:
             print(chunk.content, end="")
