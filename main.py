@@ -251,10 +251,12 @@ async def start(m: cl.Message):
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
         if tool_name == "search_items":
+            await user_memories[user_id].aclear()
             element, props = resolve_shopping_props(tool_output)
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
+            await user_memories[user_id].aclear()
             element = "AgentDetail"
             data = parse_agent_data(tool_output)
             for props in convert_keys_to_dash(data):
