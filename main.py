@@ -234,8 +234,10 @@ async def start(m: cl.Message):
     memory = user_memories[user_id]
     prefered_agent = MCPConfigHelper.get_prefered_agent(question)
     agent_executor = cl.user_session.get("default_agent_executor")
-    if len(prefered_agent) > 0 and (prefered_agent[0] not in default_agent_id):
-        agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
+    if len(prefered_agent) > 0:
+        await user_memories[user_id].aclear()
+        if prefered_agent[0] not in default_agent_id:
+            agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
     state = MyState(question=question, agent_executor=agent_executor)
     # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
@@ -260,20 +262,6 @@ async def start(m: cl.Message):
             data = parse_agent_data(tool_output)
             for props in convert_keys_to_dash(data):
                 await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-
-@cl.action_callback("provide")
-async def on_action(action: cl.Action):
-    logger.info(action.payload)
-    await cl.Message(content=action.payload).send()
-    await action.remove()
-
-@cl.action_callback("fetch")
-async def on_click_item(action: cl.Action):
-    agent = action.payload
-    agent_id = agent["id"]
-    logger.info(f"Received agent_id: {agent_id}")
-    await cl.Message(content=f"Invoke agent: {agent_id} with config: {agent_detail[agent_id]}").send()
-
 
 @cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):

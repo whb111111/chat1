@@ -16,6 +16,9 @@ from pydantic import BaseModel
 
 from helper import MCPConfigHelper
 
+import os
+from dotenv import load_dotenv
+
 from logging import getLogger, StreamHandler
 
 logger = getLogger(__name__)
@@ -29,7 +32,11 @@ class MyState(MessagesState):
 class ChatInput(BaseModel):
     input: str
 
-model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.35:8000/v1", api_key="12345")
+model_name = os.getenv("MODEL_NAME")
+model_base_url = os.getenv("MODEL_BASE_URL")
+model_api_key = os.getenv("MODEL_API_KEY")
+
+model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
 
 store = []
 
