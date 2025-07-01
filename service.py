@@ -44,18 +44,19 @@ model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_
 store = []
 
 default_agent_id = ["agent_5a6f7b55af144aef", "agent_53132bb0d39f4fcd", "agent_9c0159df797f4ccf"]
+
 mcp_config = {
     "mcpServers": {
-        "agents_search": {
-            "url": f"http://ec2-184-73-129-180.compute-1.amazonaws.com:8010/sse?agent_id=agent_53132bb0d39f4fcd&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=admin",
+        "shopping_agent": {
+            "url": "http://127.0.0.1:8011/sse",
             "transport": "sse"
         },
-        "shopping_agent": {
-            "url": f"http://ec2-184-73-129-180.compute-1.amazonaws.com:8010/sse?agent_id=agent_5a6f7b55af144aef&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=admin",
+        "agents_search": {
+            "url": "http://127.0.0.1:8012/sse",
             "transport": "sse"
         },
         "mail_agent": {
-            "url": f"http://ec2-184-73-129-180.compute-1.amazonaws.com:8010/sse?agent_id=agent_9c0159df797f4ccf&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=admin",
+            "url": "https://actions.zapier.com/mcp/sk-ak-aag1R14FR0PiivVCsddlnLlYnh/sse",
             "transport": "sse"
         }
     }
