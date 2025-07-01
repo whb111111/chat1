@@ -5,7 +5,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useState } from "react"
-import { Clock, User, Tag, ThumbsUp, Share2, MessageCircle, Heart, ChevronDown, ChevronUp, Twitter, Facebook } from "lucide-react"
+import { Clock, User, Tag, ThumbsUp, Share2, MessageCircle, Heart, ChevronDown, ChevronUp, Twitter, Facebook, Wallet } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -53,21 +53,12 @@ export default function AgentDetailCard() {
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-3">
             <Avatar className="h-8 w-8">
-              <AvatarImage src="https://chat.zen7.com/avatars/zen7" alt={props.name} />
-              <AvatarFallback>{props.name?.charAt(0) || "A"}</AvatarFallback>
+              <AvatarFallback>{props.agent_name?.charAt(0) || "A"}</AvatarFallback>
             </Avatar>
             <div className="flex items-center gap-2">
               <CardTitle className="text-base font-medium">
-                {props.name || 'Unnamed Agent'}
+                {props.agent_name || 'Unnamed Agent'}
               </CardTitle>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 px-2 text-xs"
-                onClick={() => setIsFollowing(prev => !prev)}
-              >
-                {isFollowing ? "已关注" : "关注"}
-              </Button>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -144,31 +135,29 @@ export default function AgentDetailCard() {
             <div className="pt-4">
               {activeTab === "details" && (
                 <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 opacity-70" />
-                    <span>{props.address || ''}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 opacity-70" />
-                    <span>{props.owner_address || ''}</span>
+                  <div className="flex flex-col items-start gap-1 col-span-2">
+                    <div className="flex items-center gap-2">
+                      <User className="h-4 w-4 opacity-70" />
+                      <span>{props.agent_id || ''}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Wallet className="h-4 w-4 opacity-70" />
+                      <span>{props.owner_address || ''}</span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 col-span-2">
                     <Tag className="h-4 w-4 opacity-70" />
-                    <span>{props.tools || ''}</span>
-                  </div> 
-                  <h4 className="text-sm font-medium"></h4>
-                  <p className="text-sm text-muted-foreground">
-                    {props.config || ''}
-                  </p>
+                    <span>{props.agent_desc || ''}</span>
+                  </div>
                 </div>
               )}
               {activeTab === "config" && (
                 <div className="space-y-4">
                   <Textarea
                     placeholder="config..."
-                    className="w-full"
+                    className="w-full text-xs"
                     rows={2}
-                    value={props.config}
+                    value={props.agent_config}
                     onChange={(e) => setCommentText(e.target.value)}
                   />
                   <Button size="sm" onClick={() => setShowCommentDialog(true)}>Copy</Button>
@@ -177,46 +166,45 @@ export default function AgentDetailCard() {
               {activeTab === "comments" && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium">评论 (0)</h4>
-                    <div className="text-sm text-muted-foreground">暂无评论</div>
+                    <h4 className="text-sm font-medium">Comments (0)</h4>
+                    <div className="text-sm text-muted-foreground">No comments yet</div>
                   </div>
                   <Textarea
-                    placeholder="添加评论..."
-                    className="w-full"
+                    placeholder="Add a comment..."
+                    className="w-full text-xs"
                     rows={2}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                   />
-                  <Button size="sm" onClick={() => setShowCommentDialog(true)}>发表评论</Button>
-                  
-                  {/* 发表评论对话框 */}
+                  <Button size="sm" onClick={() => setShowCommentDialog(true)}>Submit Comment</Button>
+                  {/* Comment dialog */}
                   <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
                     <DialogContent className="sm:max-w-md">
                       <DialogHeader>
-                        <DialogTitle>确认发表评论</DialogTitle>
+                        <DialogTitle>Confirm to submit comment</DialogTitle>
                       </DialogHeader>
                       <div className="py-4">
-                        <p className="text-sm text-muted-foreground mb-2">您确定要发表以下评论吗？</p>
+                        <p className="text-sm text-muted-foreground mb-2">Are you sure to submit the following comment?</p>
                         <div className="bg-secondary p-3 rounded-md text-sm">
-                          {commentText || "评论内容为空"}
+                          {commentText || "No comment content"}
                         </div>
                       </div>
                       <DialogFooter className="sm:justify-between">
                         <DialogClose asChild>
                           <Button type="button" variant="secondary">
-                            取消
+                            Cancel
                           </Button>
                         </DialogClose>
                         <Button 
                           type="button"
                           onClick={() => {
-                            // 这里可以添加提交评论的逻辑
-                            alert("评论已提交：" + commentText);
+                            // Add submit comment logic here
+                            alert("Comment submitted: " + commentText);
                             setCommentText("");
                             setShowCommentDialog(false);
                           }}
                         >
-                          确认发表
+                          Confirm
                         </Button>
                       </DialogFooter>
                     </DialogContent>                  </Dialog>
@@ -232,14 +220,14 @@ export default function AgentDetailCard() {
       <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>分享到社交媒体</DialogTitle>
+            <DialogTitle>Share to Social Media</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Textarea 
               value={shareText} 
               onChange={(e) => setShareText(e.target.value)}
-              className="mb-4"
-              placeholder="写点什么..."
+              className="mb-4 text-xs"
+              placeholder="Write something..."
             />
             <div className="flex justify-center gap-4">
               <Button onClick={() => handleShare('twitter')} className="flex items-center gap-2 bg-[#1DA1F2] hover:bg-[#1a94e0]">
@@ -255,7 +243,7 @@ export default function AgentDetailCard() {
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="secondary">
-                取消
+                Cancel
               </Button>
             </DialogClose>
           </DialogFooter>
