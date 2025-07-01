@@ -14,7 +14,7 @@ from fastapi import Request, Response
 import http.cookies
 
 from service import store, default_agent_id
-from helper import MCPConfigHelper
+# from helper import MCPConfigHelper
 
 from logging import getLogger, StreamHandler
 
@@ -229,17 +229,14 @@ async def start(m: cl.Message):
             elements=[cl.CustomElement(name="ConnectMetaMask")]
         ).send()
         return
-    user_id = user.identifier
+    # user_id = user.identifier
     question = m.content
-
-    if question == "confirm":
-        await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props={})])
-
-    memory = user_memories[user_id]
-    prefered_agent = MCPConfigHelper.get_prefered_agent(question)
+    
+    # memory = user_memories[user_id]
+    # prefered_agent = MCPConfigHelper.get_prefered_agent(question)
     agent_executor = cl.user_session.get("default_agent_executor")
-    if len(prefered_agent) > 0 and prefered_agent[0] not in default_agent_id:
-            agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
+    # if len(prefered_agent) > 0 and prefered_agent[0] not in default_agent_id:
+    #         agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
     state = MyState(question=question, agent_executor=agent_executor)
     # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
@@ -248,9 +245,7 @@ async def start(m: cl.Message):
             await final_answer.stream_token(token=message.content)        
     await final_answer.send()
     global store
-    if len(store) > 0 and len(prefered_agent) > 0:
-        agent_id = prefered_agent[0]
-        logger.info(f"Resolve for prefered agent: {agent_id}")
+    if len(store) > 0:
         tool_info = store.pop()
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]

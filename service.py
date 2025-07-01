@@ -14,7 +14,7 @@ from langchain_openai import ChatOpenAI
 
 from pydantic import BaseModel
 
-from helper import MCPConfigHelper
+# from helper import MCPConfigHelper
 
 import os
 from dotenv import load_dotenv
@@ -36,15 +36,34 @@ model_name = os.getenv("MODEL_NAME")
 model_base_url = os.getenv("MODEL_BASE_URL")
 model_api_key = os.getenv("MODEL_API_KEY")
 
+proxy_base_url = os.getenv("PROXY_BASE_URL")
+proxy_key = os.getenv("PROXY_KEY")
+
 model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
 
 store = []
 
 default_agent_id = ["agent_5a6f7b55af144aef", "agent_53132bb0d39f4fcd", "agent_9c0159df797f4ccf"]
+mcp_config = {
+    "mcpServers": {
+        "agents_search": {
+            "url": f"http://ec2-184-73-129-180.compute-1.amazonaws.com:8010/sse?agent_id=agent_53132bb0d39f4fcd&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=admin",
+            "transport": "sse"
+        },
+        "shopping_agent": {
+            "url": f"http://ec2-184-73-129-180.compute-1.amazonaws.com:8010/sse?agent_id=agent_5a6f7b55af144aef&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=admin",
+            "transport": "sse"
+        },
+        "mail_agent": {
+            "url": f"http://ec2-184-73-129-180.compute-1.amazonaws.com:8010/sse?agent_id=agent_9c0159df797f4ccf&proxy_key=a8a34704-d22f-466e-91aa-f9851b16817b&user_id=admin",
+            "transport": "sse"
+        }
+    }
+}
 
 async def instance_agent_executor(prefered_agent: list[str], memory: ConversationBufferWindowMemory, user_id: str):
-    client_config = MCPConfigHelper.get_client_config(prefered_agent, user_id)
-    client = MCPClient.from_dict(client_config)
+    # client_config = MCPConfigHelper.get_client_config(prefered_agent, user_id)
+    client = MCPClient.from_dict(mcp_config)
     adapter = LangChainAdapter()
     tools = await adapter.create_tools(client)
     prompt = ChatPromptTemplate.from_messages([
