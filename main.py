@@ -216,7 +216,7 @@ async def start_chat():
     user = cl.user_session.get("user")
     if user and user.identifier:
         user_id = user.identifier
-        user_memories[user_id] = ConversationBufferWindowMemory(return_messages=True, k=2)
+        user_memories[user_id] = ConversationBufferWindowMemory(return_messages=True, k=3)
         default_agent_executor = await instance_agent_executor(default_agent_id, user_memories[user_id], user_id)
         cl.user_session.set("default_agent_executor", default_agent_executor)
     
@@ -231,12 +231,14 @@ async def start(m: cl.Message):
         return
     user_id = user.identifier
     question = m.content
+
+    if question == "confirm":
+        await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props={})])
+
     memory = user_memories[user_id]
     prefered_agent = MCPConfigHelper.get_prefered_agent(question)
     agent_executor = cl.user_session.get("default_agent_executor")
-    if len(prefered_agent) > 0:
-        await user_memories[user_id].aclear()
-        if prefered_agent[0] not in default_agent_id:
+    if len(prefered_agent) > 0 and prefered_agent[0] not in default_agent_id:
             agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
     state = MyState(question=question, agent_executor=agent_executor)
     # cb = cl.LangchainCallbackHandler()
@@ -247,7 +249,6 @@ async def start(m: cl.Message):
     await final_answer.send()
     global store
     if len(store) > 0 and len(prefered_agent) > 0:
-        await user_memories[user_id].aclear()
         agent_id = prefered_agent[0]
         logger.info(f"Resolve for prefered agent: {agent_id}")
         tool_info = store.pop()
