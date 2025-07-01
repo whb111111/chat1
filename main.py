@@ -229,11 +229,12 @@ async def start(m: cl.Message):
             elements=[cl.CustomElement(name="ConnectMetaMask")]
         ).send()
         return
-    # user_id = user.identifier
+    user_id = user.identifier
     question = m.content
     
     # memory = user_memories[user_id]
     # prefered_agent = MCPConfigHelper.get_prefered_agent(question)
+
     agent_executor = cl.user_session.get("default_agent_executor")
     # if len(prefered_agent) > 0 and prefered_agent[0] not in default_agent_id:
     #         agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
@@ -271,13 +272,16 @@ async def on_click_show_details(action: cl.Action):
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
     id = action.payload["id"]
+    username = action.payload["username"]
+    address = action.payload["address"]
+    mobile = action.payload["mobile"]
     id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
     qr_url = f"https://sr007.com/checkout/item{id_index}"
     try:
         res = requests.get(qr_url)
         if res.ok:
             data = res.json()
-            props = {"qr_url": data["qr_url"], "status": "init"}
+            props = {"qr_url": data["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
             order_id = data["order_id"]
             logger.info(f"Order id: {order_id}")
             logger.info(f"Status: {props["status"]}, Props: {props}")
@@ -293,7 +297,10 @@ async def on_click_checkout(action: cl.Action):
                     logger.info(f"Payment status: {payment_status}")
                     if payment_status == "SUCCESS":
                         await handle_0.remove()
-                        props = {"status": "finish", "order_id": order_id}
+                        
+                        props = {"status": "finish", "order_id": order_id, 
+                                 "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
+                                 "username": username, "address": address, "mobile": mobile}
                         logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
                         await handle_1.send()
