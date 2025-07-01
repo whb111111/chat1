@@ -245,16 +245,19 @@ async def start(m: cl.Message):
     await final_answer.send()
     global store
     if len(store) > 0 and len(prefered_agent) > 0:
-        user_memories[user_id].clear()
+        await user_memories[user_id].aclear()
         agent_id = prefered_agent[0]
         logger.info(f"Resolve for prefered agent: {agent_id}")
-        if agent_id == "agent_5a6f7b55af144aef":
-            element, props = resolve_shopping_props(store.pop())
+        tool_info = store.pop()
+        tool_name = tool_info["name"]
+        tool_output = tool_info["output"]
+        if tool_name == "search_items":
+            element, props = resolve_shopping_props(tool_output)
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif agent_id == "agent_53132bb0d39f4fcd":
+        elif tool_name == "list_all_agents":
             await final_answer.remove()
             element = "AgentDetail"
-            data = parse_agent_data(store.pop())
+            data = parse_agent_data(tool_output)
             for props in convert_keys_to_dash(data):
                 await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
 

@@ -59,8 +59,10 @@ async def stream_chat(state: MyState):
             if token:
                 yield {"messages": [token]}
         elif event_type == "on_tool_end":
+            tool_name = event.get("name")
             tool_output = event['data'].get('output')
-            store.append(tool_output)
+            store.append({"name": tool_name, "output": tool_output})
+            print(f"Tool name was: {tool_name}")
             print(f"Tool output was: {tool_output}")
                         
 graph = (StateGraph(MyState)
