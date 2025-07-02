@@ -266,7 +266,7 @@ async def start(m: cl.Message):
 async def on_click_show_details(action: cl.Action):
     logger.info(f"Payload of shopping_confirm: {action.payload}")
     id = action.payload["id"]
-    props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"]}
+    props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], "image_url": ITEMS_DB[id]["image_url"]}
     logger.info(f"Props of shopping")
     await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()
     
@@ -302,6 +302,7 @@ async def on_click_checkout(action: cl.Action):
                         
                         props = {"status": "finish", "order_id": order_id, 
                                  "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
+                                 "image_url": ITEMS_DB[id]["image_url"],
                                  "username": username, "address": address, "mobile": mobile}
                         logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]

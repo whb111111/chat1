@@ -4,17 +4,17 @@ import { Label } from '@/components/ui/label';
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const { qr_url, status, order_id, name, price, username, address, mobile} = props;
+  const { qr_url, status, order_id, name, price, username, address, mobile, image_url} = props;
   function resolve_status_response(p_status) {
     switch(p_status) {
       case "init":
         return {"title": "Please scan the QR code to complete the payment.", "response": (<div className="flex justify-center"><img src={qr_url} alt="QR for payment" className="w-[50px] h-auto mb-4 rounded-md object-cover" /></div>)}
       case "finish":
-        return {"title": "Payment completed", "response": (<p>Order No.{order_id}</p>)};
+        return {"title": "Payment completed", "response": (<p className="font-bold">Order No.&nbsp;<Label>{order_id}</Label></p>)};
       case "canceled":
-        return {"title": "Payment canceled", "response": (<p>Operation timed out, transaction canceled.</p>)};
+        return {"title": "Payment canceled", "response": (<p className="font-bold">Operation timed out, transaction canceled.</p>)};
       case "failed":
-        return {"title": "Payment failed", "response": (<p>Unknown error, transaction failed.</p>)};
+        return {"title": "Payment failed", "response": (<p className="font-bold">Unknown error, transaction failed.</p>)};
     }
   }
   current_response = resolve_status_response(status);
@@ -31,19 +31,24 @@ export default function ShoppingPayment() {
         <br />
         {status == "finish" && (
         <CardDescription>
-          <Label>Product Name:</Label><span>{name}</span><br />
-          <Label>Quantity:</Label><span>1</span><br />
-          <Label>Amount:</Label><span style={{"color": "red"}}>${price}</span><br />
+          <img
+              src={image_url}
+              alt={name ? `${name} thumbnail` : "Product thumbnail"}
+              className="w-16 h-16 object-cover rounded-md float-left mr-3 mb-2" // Adjust size and add float/margin
+          />
+          <Label>Product Name:</Label>&nbsp;<span>{name}</span><br />
+          <Label>Quantity:</Label>&nbsp;<span>1</span><br />
+          <Label>Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
           <br />
-          <Label>Recipient information：</Label>
+          <Label className="font-bold">Recipient information:</Label>
           <hr />
-          <Label>Name:</Label>
+          <Label>Name:</Label>&nbsp;
           <p>{username}</p>
           <br/>
-          <Label>Address:</Label>
+          <Label>Address:</Label>&nbsp;
           <p>{address}</p>
           <br/>
-          <Label>Mobile Phone:</Label>
+          <Label>Mobile Phone:</Label>&nbsp;
           <p>{mobile}</p>
           <br/>
         </CardDescription>

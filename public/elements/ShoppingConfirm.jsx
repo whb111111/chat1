@@ -17,12 +17,14 @@ import {
 // This typically comes from Chainlit's runtime environment
 
 export default function ShoppingConfirm() {
-  const { id, name, price } = props;
+  const { id, image_url, name, price } = props;
 
   const [ txtName, setName ] = useState('');
   const [ txtAddress, setAddress ] = useState('');
   const [ txtMobile, setMobile ] = useState('');
   const [ isVisible, setVisible ] = useState(true);
+  const [ isConfirm, setConfirm ] = useState(false);
+
   const [ selectedValue, setSelectedValue ] = useState('');
   const [ selectedLabel, setSelectedLabel ] = useState('');
   const [ isAddNew, setAddNew ] = useState(false);
@@ -59,7 +61,7 @@ export default function ShoppingConfirm() {
 
   const handleCheckout = (event, itemId) => {
     setVisible(false);
-   
+    setConfirm(true);
     callAction({
         name: "shopping_checkout",
         payload: {
@@ -148,14 +150,21 @@ export default function ShoppingConfirm() {
       </CardHeader>
       <CardContent>
         <CardDescription>
-          <Label>Product Name:</Label><span>{name}</span><br />
-          <Label>Quantity:</Label><span>1</span><br />
-          <Label>Amount:</Label><span style={{"color": "red"}}>${price}</span><br />
+           <img
+              src={image_url}
+              alt={name ? `${name} thumbnail` : "Product thumbnail"}
+              className="w-16 h-16 object-cover rounded-md float-left mr-3 mb-2" // Adjust size and add float/margin
+          />
+          <div className="float-left overflow-hidden">
+            <Label>Product Name:</Label>&nbsp;<span>{name}</span><br />
+            <Label>Quantity:</Label>&nbsp;<span>1</span><br />
+            <Label>Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
+          </div>
         </CardDescription>
         <CardDescription>
-          {!isAddNew && (
+          {!(isAddNew || isConfirm) && (
             <>
-              <Label>Choose Recipient address or create one:</Label>
+              <Label className="font-bold">Choose Recipient address or create one:</Label>&nbsp;&nbsp;
               <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline">
@@ -190,15 +199,15 @@ export default function ShoppingConfirm() {
           {isAddNew && (
             <>
               <hr />
-              <Label htmlFor="txtName">Name:</Label>
+              <Label htmlFor="txtName">Name:</Label>&nbsp;
               <Input id="txtName" value={txtName} onChange={handleName} required /> {/* Add required attribute */}
               {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
               <br/>
-              <Label htmlFor="txtAddress">Address:</Label>
+              <Label htmlFor="txtAddress">Address:</Label>&nbsp;
               <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
               {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
               <br/>
-              <Label htmlFor="txtMobile">Mobile Phone:</Label>
+              <Label htmlFor="txtMobile">Mobile Phone:</Label>&nbsp;
               <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
               {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
               <br/>
@@ -210,19 +219,18 @@ export default function ShoppingConfirm() {
 
           {!isAddNew && (
             <>
-              <Label>Recipient information：</Label>
+              <Label className="font-bold">Recipient information:</Label>
               <hr />
               {selectedAddressDetails ? (
                 <>
-                  <Label>Name:</Label>
+                  <Label>Name:</Label>&nbsp;
                   <p>{selectedAddressDetails.username}</p>
                   <br/>
-                  <Label>Address:</Label>
+                  <Label>Address:</Label>&nbsp;
                   <p>{selectedAddressDetails.address}</p>
                   <br/>
-                  <Label>Mobile Phone:</Label>
+                  <Label>Mobile Phone:</Label>&nbsp;
                   <p>{selectedAddressDetails.mobile}</p>
-                  <br/>
                 </>
               ) : (
                 <p>No address selected. Please choose one from the dropdown or add a new one.</p>
