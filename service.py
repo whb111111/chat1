@@ -36,10 +36,17 @@ model_name = os.getenv("MODEL_NAME")
 model_base_url = os.getenv("MODEL_BASE_URL")
 model_api_key = os.getenv("MODEL_API_KEY")
 
+openai_model_name = os.getenv("OPENAI_MODEL_NAME")
+openai_model_base_url = os.getenv("OPENAI_MODEL_BASE_URL")
+openai_model_api_key = os.getenv("OPENAI_MODEL_API_KEY")
+
 proxy_base_url = os.getenv("PROXY_BASE_URL")
 proxy_key = os.getenv("PROXY_KEY")
 
 model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
+
+deepseek_model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
+openai_model = ChatOpenAI(model=openai_model_name, base_url=openai_model_base_url, api_key=openai_model_api_key)
 
 store = []
 
@@ -56,13 +63,13 @@ mcp_config = {
             "transport": "sse"
         },
         "mail_agent": {
-            "url": "https://actions.zapier.com/mcp/sk-ak-aag1R14FR0PiivVCsddlnLlYnh/sse",
+            "url": "http://127.0.0.1:8013/sse",
             "transport": "sse"
         }
     }
 }
 
-async def instance_agent_executor(prefered_agent: list[str], memory: ConversationBufferWindowMemory, user_id: str):
+async def instance_agent_executor(prefered_agent: list[str], chat_profile: dict, memory: ConversationBufferWindowMemory, user_id: str):
     # client_config = MCPConfigHelper.get_client_config(prefered_agent, user_id)
     client = MCPClient.from_dict(mcp_config)
     adapter = LangChainAdapter()
@@ -73,6 +80,14 @@ async def instance_agent_executor(prefered_agent: list[str], memory: Conversatio
         MessagesPlaceholder(variable_name="history"),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ])
+
+    if chat_profile and chat_profile == "deepseek":
+        model = deepseek_model
+    elif chat_profile and chat_profile == "openai":
+        model = openai_model
+
+    print(f"Using model: {model.model_name} with profile: {chat_profile}")
+
     agent = create_tool_calling_agent(llm=model, tools=tools, prompt=prompt)
     agent_executor = AgentExecutor(agent=agent, memory=memory, tools=tools, verbose=True)
     return agent_executor

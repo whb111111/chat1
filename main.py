@@ -214,10 +214,12 @@ def convert_keys_to_dash(obj):
 @cl.on_chat_start
 async def start_chat():
     user = cl.user_session.get("user")
+    chat_profile = cl.user_session.get("chat_profile")
+    print(f"Chat profile: {chat_profile}")
     if user and user.identifier:
         user_id = user.identifier
         user_memories[user_id] = ConversationBufferWindowMemory(return_messages=True, k=3)
-        default_agent_executor = await instance_agent_executor(default_agent_id, user_memories[user_id], user_id)
+        default_agent_executor = await instance_agent_executor(default_agent_id, chat_profile, user_memories[user_id], user_id)
         cl.user_session.set("default_agent_executor", default_agent_executor)
     
 @cl.on_message
@@ -335,3 +337,17 @@ async def on_click_checkout(action: cl.Action):
     except:
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code")
+
+@cl.set_chat_profiles  
+async def chat_profile():  
+    return [  
+        cl.ChatProfile(  
+            name="deepseek",  
+            markdown_description="chat by deepseek chat",
+            default=True  
+        ),  
+        cl.ChatProfile(  
+            name="openai",  
+            markdown_description="chat by OpenAI GPT-4",
+        )  
+    ]
