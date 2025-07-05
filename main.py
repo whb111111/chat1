@@ -343,11 +343,11 @@ async def chat_profile():
     return [  
         cl.ChatProfile(  
             name="deepseek",  
-            markdown_description="chat by deepseek chat",
+            markdown_description="Chat with the DeepSeek model.",
             default=True  
         ),  
         cl.ChatProfile(  
             name="openai",  
-            markdown_description="chat by OpenAI GPT-4",
+            markdown_description="Chat with the OpenAI GPT-4 model.",
         )  
     ]
