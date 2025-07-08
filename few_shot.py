@@ -1,4 +1,8 @@
-from langchain_openai import ChatOpenAI
+from log import logger
+
+from service import model
+from helper import embeddings
+
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.prompts import ChatPromptTemplate, FewShotChatMessagePromptTemplate
 from langchain_chroma import Chroma
@@ -7,12 +11,12 @@ from langchain_core.example_selectors import SemanticSimilarityExampleSelector
 
 from langchain_core.output_parsers import StrOutputParser
 
-model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.35:8000/v1", api_key="12345")
+# model = ChatOpenAI(model="Qwen2.5-72B-Instruct", base_url="http://61.49.53.35:8000/v1", api_key="12345")
 
 examples = [
-    {"input": "如果用户需要查询、检索Agent或相关工具", "output": "查询工具列表"},
-    {"input": "如果用户要创建、提交Agent或相关工具", "output": "创建工具表单"},
-    {"input": "如果以上都不是", "output": "继续对话"},
+    {"input": "If users need to query or search for Agents or related tools.", "output": "List of query tools"},
+    {"input": "If the user wants to create and submit an agent or related tools.", "output": "Create tool form"},
+    {"input": "If none of the above", "output": "Continue the conversation"},
 ]
 
 example_prompt = ChatPromptTemplate.from_messages(
@@ -23,11 +27,7 @@ example_prompt = ChatPromptTemplate.from_messages(
 )
 
 to_vectorize = [" ".join(example.values()) for example in examples]
-embeddings = HuggingFaceEmbeddings(
-    model_name="/root/m3e-base",
-    model_kwargs = {"device": "cpu"},
-    encode_kwargs={"normalize_embeddings": True}
-)
+
 vectorstore = Chroma.from_texts(to_vectorize, embeddings, metadatas=examples)
 
 example_selector = SemanticSimilarityExampleSelector(
@@ -42,7 +42,7 @@ few_shot_prompt = FewShotChatMessagePromptTemplate(
 
 final_prompt = ChatPromptTemplate.from_messages(
     [
-        ("system", "根据提问内容, 选取合适的操作。如果结论是:继续对话，请直接输出具体内容，否则只输出操作内容"),
+        ("system", "According to the content of the question, select the appropriate action. If the conclusion is: continue the conversation, please directly output the specific content; otherwise, output only the action."),
         few_shot_prompt,
         ("human", "{input}")
     ]
@@ -53,7 +53,7 @@ parser = StrOutputParser()
 chain = final_prompt | model | parser
 
 async def main():
-    async for chunk in chain.astream({"input": "聊一下区块链技术"}):
+    async for chunk in chain.astream({"input": "Let's talk about blockchain technology."}):
         print(chunk)
 
 if __name__ == "__main__":
