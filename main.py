@@ -207,9 +207,11 @@ def convert_keys_to_dash(obj):
 @cl.on_chat_start
 async def start_chat():
     user = cl.user_session.get("user")
+    chat_profile = cl.user_session.get("chat_profile")
+    logger.info(f"Chat profile: {chat_profile}")
     if user and user.identifier:
         user_id = user.identifier
-        default_graph = await get_graph(user_id=user_id)
+        default_graph = await get_graph(user_id=user_id, chat_profile=chat_profile)
         cl.user_session.set("default_graph", default_graph)
         default_config = {"configurable": {"session_id": user_id}}
         cl.user_session.set("default_config", default_config)
@@ -328,3 +330,17 @@ async def on_click_checkout(action: cl.Action):
     except:
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code")
+
+@cl.set_chat_profiles  
+async def chat_profile():  
+    return [  
+        cl.ChatProfile(  
+            name="deepseek",  
+            markdown_description="Chat with the DeepSeek model.",
+            default=True  
+        ),  
+        cl.ChatProfile(  
+            name="openai",  
+            markdown_description="Chat with the OpenAI GPT-4 model.",
+        )  
+    ]
