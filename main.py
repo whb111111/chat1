@@ -1,8 +1,6 @@
-import chainlit as cl
+from log import logger
 
-from service import graph, instance_agent_executor, MyState
-from langchain.schema.runnable.config import RunnableConfig
-from langchain.memory import ConversationBufferWindowMemory
+import chainlit as cl
 
 from typing import Optional, Dict
 import jwt
@@ -13,16 +11,11 @@ from fastapi import Request, Response
 
 import http.cookies
 
-from service import store, default_agent_id
+from service import MyState, tool_call_store, get_graph
 # from helper import MCPConfigHelper
-
-from logging import getLogger, StreamHandler
 
 import requests
 import asyncio
-
-logger = getLogger(__name__)
-logger.addHandler(StreamHandler())
 
 # ────────────────── 本地“数据库” ──────────────────
 ITEMS_DB: Dict[str, Dict] = {
@@ -216,9 +209,10 @@ async def start_chat():
     user = cl.user_session.get("user")
     if user and user.identifier:
         user_id = user.identifier
-        user_memories[user_id] = ConversationBufferWindowMemory(return_messages=True, k=3)
-        default_agent_executor = await instance_agent_executor(default_agent_id, user_memories[user_id], user_id)
-        cl.user_session.set("default_agent_executor", default_agent_executor)
+        default_graph = await get_graph(user_id=user_id)
+        cl.user_session.set("default_graph", default_graph)
+        default_config = {"configurable": {"session_id": user_id}}
+        cl.user_session.set("default_config", default_config)
     
 @cl.on_message
 async def start(m: cl.Message):
@@ -235,28 +229,27 @@ async def start(m: cl.Message):
     # memory = user_memories[user_id]
     # prefered_agent = MCPConfigHelper.get_prefered_agent(question)
 
-    agent_executor = cl.user_session.get("default_agent_executor")
+    graph = cl.user_session.get("default_graph")
+    config = cl.user_session.get("default_config")
     # if len(prefered_agent) > 0 and prefered_agent[0] not in default_agent_id:
     #         agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
-    state = MyState(question=question, agent_executor=agent_executor)
+    state = MyState(input=question)
     # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
-    async for message, _ in graph.astream(state, stream_mode="messages"):
+    async for message, _ in graph.astream(state, config=config, stream_mode="messages"):
         if message.content:
-            await final_answer.stream_token(token=message.content)        
+            await final_answer.stream_token(token=message.content)
     await final_answer.send()
-    global store
-    if len(store) > 0:
-        tool_info = store.pop()
+    logger.info(f"tool call store: {tool_call_store[user_id]}")
+    if len(tool_call_store[user_id]) > 0:
+        tool_info = tool_call_store[user_id].pop()
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
         if tool_name == "search_items":
-            await user_memories[user_id].aclear()
             element, props = resolve_shopping_props(tool_output)
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
-            await user_memories[user_id].aclear()
             element = "AgentDetail"
             data = parse_agent_data(tool_output)
             for props in convert_keys_to_dash(data):

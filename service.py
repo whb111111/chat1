@@ -1,9 +1,14 @@
+from log  import logger
+
 from mcp_use import MCPClient
 from mcp_use.adapters import LangChainAdapter
 
 from langchain.agents import AgentExecutor, create_tool_calling_agent
+
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain.memory import ConversationBufferWindowMemory
+
+from langchain_core.runnables.history import RunnableWithMessageHistory
+from langchain_core.chat_history import BaseChatMessageHistory, InMemoryChatMessageHistory
 
 from dataclasses import dataclass
 
@@ -19,15 +24,15 @@ from pydantic import BaseModel
 import os
 from dotenv import load_dotenv
 
-from logging import getLogger, StreamHandler
+from functools import partial
+from typing import (
+    Annotated
+)
+from langchain_core.messages import (
+    AnyMessage
+)
 
-logger = getLogger(__name__)
-logger.addHandler(StreamHandler())
-
-@dataclass
-class MyState(MessagesState):
-    question: str
-    agent_executor: AgentExecutor
+load_dotenv()
 
 class ChatInput(BaseModel):
     input: str
@@ -36,14 +41,25 @@ model_name = os.getenv("MODEL_NAME")
 model_base_url = os.getenv("MODEL_BASE_URL")
 model_api_key = os.getenv("MODEL_API_KEY")
 
+logger.info(f"model name: {model_name}, base_url: {model_base_url}")
+
 proxy_base_url = os.getenv("PROXY_BASE_URL")
 proxy_key = os.getenv("PROXY_KEY")
 
 model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
 
-store = []
+class CustomConversationConfig:
+    tool_name: str
+    round: int
 
-default_agent_id = ["agent_5a6f7b55af144aef", "agent_53132bb0d39f4fcd", "agent_9c0159df797f4ccf"]
+@dataclass
+class MyState(MessagesState):
+    input: str
+    
+tool_call_store: dict[str, list] = {}
+
+session_store: dict[str, BaseChatMessageHistory] = {}
+input_store: dict[str, str] = {}
 
 mcp_config = {
     "mcpServers": {
@@ -56,61 +72,110 @@ mcp_config = {
             "transport": "sse"
         },
         "mail_agent": {
-            "url": "https://actions.zapier.com/mcp/sk-ak-aag1R14FR0PiivVCsddlnLlYnh/sse",
+            "url": "http://127.0.0.1:8013/sse",
             "transport": "sse"
         }
     }
 }
 
-async def instance_agent_executor(prefered_agent: list[str], memory: ConversationBufferWindowMemory, user_id: str):
+def get_session_history(user_id: str) -> BaseChatMessageHistory:
+    if user_id not in session_store:
+        session_store[user_id] = InMemoryChatMessageHistory()
+    return session_store[user_id]
+ 
+async def instance_agent_executor(user_id: str):
     # client_config = MCPConfigHelper.get_client_config(prefered_agent, user_id)
     client = MCPClient.from_dict(mcp_config)
     adapter = LangChainAdapter()
     tools = await adapter.create_tools(client)
+    
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "作为一名专家，请根据提问内容做出合适的应答内容"),
+        ("system", "As an expert, please provide an appropriate response based on the content of the question."),
         ("human", "{input}"),
-        MessagesPlaceholder(variable_name="history"),
+        ("user", "{messages}"),
+        MessagesPlaceholder(variable_name="chat_history"),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ])
+
+    if user_id not in tool_call_store:
+        tool_call_store[user_id] = []
+
     agent = create_tool_calling_agent(llm=model, tools=tools, prompt=prompt)
-    agent_executor = AgentExecutor(agent=agent, memory=memory, tools=tools, verbose=True)
+    agent_executor = RunnableWithMessageHistory(
+        AgentExecutor(agent=agent, tools=tools, verbose=True),
+        get_session_history,
+        input_messages_key="input",
+        history_messages_key="chat_history"
+    )
     return agent_executor
 
-async def stream_chat(state: MyState):
-    async for event in state["agent_executor"].astream_events({"input": state["question"]}):
+async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecutor):
+    input_store[user_id] = state["input"]
+    async for event in agent_executor.astream_events(input=state):
         event_type = event.get("event")
         data = event.get("data", {})
         if event_type == "on_chat_model_stream":
             token = data.get("chunk", {}).content
             if token:
                 yield {"messages": [token]}
+        elif event_type == "on_prompt_start":
+            if data["input"]["intermediate_steps"]:
+                logger.info(f"Found **TOOL_CALL** in data")
+                data["input"]["chat_history"] = []
+                session_store[user_id] = InMemoryChatMessageHistory()
         elif event_type == "on_tool_end":
             tool_name = event.get("name")
             tool_output = event['data'].get('output')
-            store.append({"name": tool_name, "output": tool_output})
-            print(f"Tool name was: {tool_name}")
-            print(f"Tool output was: {tool_output}")
-                        
-graph = (StateGraph(MyState)
-    .add_node("call_mcp", stream_chat)
-    .add_edge(START, "call_mcp")
-    .add_edge("call_mcp", END)
-    .compile())
-
+            tool_call_store[user_id].append({"name": tool_name, "output": tool_output})
+            logger.info(f"Tool name was: {tool_name}")
+            logger.info(f"Tool output was: {tool_output}")
+        
+async def get_graph(user_id: str):
+    agent_executor = await instance_agent_executor(user_id)
+    graph = (StateGraph(state_schema=MyState)
+             .add_node("call_mcp", partial(stream_chat, user_id=user_id, agent_executor=agent_executor))
+             .add_edge(START, "call_mcp")
+             .add_edge("call_mcp", END)
+             .compile())
+    return graph
+    
 # graph.get_graph().draw_mermaid_png(output_file_path="graph.png")
 
+
 async def main():
-    question = "我想买一部手机"
-    memory = ConversationBufferWindowMemory(return_messages=True, k=2)
     user_id = "user1"
-    agent_executor = await instance_agent_executor(question, memory, user_id)
-    state = MyState(question=question, agent_executor=agent_executor)
-    async for chunk, _ in graph.astream(input=state, stream_mode="messages"):
+    config = {"configurable": {"session_id": "user1"}}
+    state = MyState(input="I want to make a scrambled egges with tomatoes slices.")
+    graph = await get_graph(user_id=user_id)
+    async for chunk, _ in graph.astream(input=state, config=config, stream_mode="messages"):
         if chunk.content:
             print(chunk.content, end="")
-    print(store)
+
+    state = MyState(input="I want to buy a iphone")
+    async for chunk, _ in graph.astream(input=state, config=config, stream_mode="messages"):
+        if chunk.content:
+            print(chunk.content, end="")
+
+    state = MyState(input="Any idea about salutation?")
+    async for chunk, _ in graph.astream(input=state, config=config, stream_mode="messages"):
+        if chunk.content:
+            print(chunk.content, end="")
+    
+    state = MyState(input="What we were talking about?")
+    async for chunk, _ in graph.astream(input=state, config=config, stream_mode="messages"):
+        if chunk.content:
+            print(chunk.content, end="")
+
+
+    logger.info(tool_call_store)
 
 if __name__ == "__main__":
     import asyncio
     asyncio.run(main())
+    # query = "Hello"
+    # messages = [
+    #     SystemMessage(content="You are a helpful assistant."),
+    #     HumanMessage(content=query)
+    # ]
+    # res = model.invoke(messages)
+    # print(res)

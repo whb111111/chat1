@@ -1,6 +1,6 @@
-from typing import Optional
+from log import logger
 
-from logging import getLogger, StreamHandler
+from typing import Optional
 
 from web3.auto import w3
 from eth_account.messages import encode_defunct
@@ -19,9 +19,6 @@ import redis.asyncio as redis
 from contextlib import asynccontextmanager
 
 from chainlit.utils import mount_chainlit
-
-logger = getLogger(__name__)
-logger.addHandler(StreamHandler())
 
 def verify_signature_with_web3(address: str, message: str, signature: str):
     try:

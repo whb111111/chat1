@@ -1,3 +1,5 @@
+from log import logger
+
 from pydantic import BaseModel
 import requests
 
@@ -7,13 +9,6 @@ from langchain_core.example_selectors import SemanticSimilarityExampleSelector
 
 import os
 from dotenv import load_dotenv
-
-import logging
-from logging import getLogger, StreamHandler
-
-logger = getLogger(__name__)
-logger.setLevel(logging.DEBUG)
-logger.addHandler(StreamHandler())
 
 load_dotenv()
 
