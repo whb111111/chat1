@@ -59,13 +59,29 @@ export default function ShoppingConfirm() {
     setErrors(prev => ({ ...prev, mobile: '' })); // Clear error when typing
   }
 
-  const handleCheckout = (event, itemId) => {
+  const handleWeChatCheckout = (event, itemId) => {
     setVisible(false);
     setConfirm(true);
     callAction({
         name: "shopping_checkout",
         payload: {
           id: itemId,
+          payment_type: "wechat",
+          username: selectedAddressDetails.username,
+          address: selectedAddressDetails.address,
+          mobile: selectedAddressDetails.mobile
+        }
+      });
+  };
+
+  const handleAliPayCheckout = (event, itemId) => {
+    setVisible(false);
+    setConfirm(true);
+    callAction({
+        name: "shopping_checkout",
+        payload: {
+          id: itemId,
+          payment_type: "alipay",
           username: selectedAddressDetails.username,
           address: selectedAddressDetails.address,
           mobile: selectedAddressDetails.mobile
@@ -240,7 +256,15 @@ export default function ShoppingConfirm() {
         </CardDescription>
       </CardContent>
       <CardFooter>
-        <Button className={isVisible ? "": "hidden"} onClick={(event) => handleCheckout(event, id)}>Confirm payment</Button>
+        {isVisible ? (
+          <>
+          <img src="public/images/wechat-pay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
+          <Button variant="link"  onClick={(event) => handleWeChatCheckout(event, id)}>Wechat Pay</Button>
+          &nbsp;&nbsp;
+          <img src="public/images/alipay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
+          <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleAliPayCheckout(event, id)}>Alipay</Button>
+          </>
+        ): ""}
       </CardFooter>
     </Card>
   );

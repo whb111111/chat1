@@ -269,16 +269,24 @@ async def on_click_show_details(action: cl.Action):
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
     id = action.payload["id"]
+    payment_type = action.payload["payment_type"]
     username = action.payload["username"]
     address = action.payload["address"]
     mobile = action.payload["mobile"]
     id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
-    qr_url = f"https://sr007.com/checkout/item{id_index}"
+
+    pay_prefix_url = ""
+    if payment_type == "alipay":
+        pay_prefix_url = "http://120.133.37.233:28080"
+    if payment_type == "wechat":
+        pay_prefix_url = "https://sr007.com"
+
+    pay_url = f"{pay_prefix_url}/checkout/item{id_index}"
     try:
-        res = requests.get(qr_url)
+        res = requests.get(pay_url)
         if res.ok:
             data = res.json()
-            props = {"qr_url": data["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
+            props = {"payment_type": payment_type, "qr_url": data["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
             order_id = data["order_id"]
             logger.info(f"Order id: {order_id}")
             logger.info(f"Status: {props["status"]}, Props: {props}")
@@ -287,7 +295,7 @@ async def on_click_checkout(action: cl.Action):
             handle_1 = cl.Message(content="")
             retries = 60
             while retries > 0:
-                res_pay = requests.get(f"https://sr007.com/get_order_payment/{order_id}")
+                res_pay = requests.get(f"{pay_prefix_url}/get_order_payment/{order_id}")
                 if res_pay and res_pay.ok:
                     data_pay = res_pay.json()
                     payment_status = data_pay["payment_status"]
@@ -295,10 +303,10 @@ async def on_click_checkout(action: cl.Action):
                     if payment_status == "SUCCESS":
                         await handle_0.remove()
                         
-                        props = {"status": "finish", "order_id": order_id, 
-                                 "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
-                                 "image_url": ITEMS_DB[id]["image_url"],
-                                 "username": username, "address": address, "mobile": mobile}
+                        props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
+                                "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
+                                "image_url": ITEMS_DB[id]["image_url"],
+                                "username": username, "address": address, "mobile": mobile}
                         logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
                         await handle_1.send()
@@ -327,9 +335,9 @@ async def on_click_checkout(action: cl.Action):
             handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
             await handle_1.send()
             logger.info(f"Transaction for order: {order_id} is canceled")
-    except:
+    except Exception as e:
         await cl.Message(content="Failed to get QR code.").send()
-        logger.error(f"Failed to get QR code")
+        logger.error(f"Failed to get QR code: {e}")
 
 @cl.set_chat_profiles  
 async def chat_profile():  

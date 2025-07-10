@@ -4,13 +4,24 @@ import { Label } from '@/components/ui/label';
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const { qr_url, status, order_id, name, price, username, address, mobile, image_url} = props;
+  const {payment_type, qr_url, status, order_id, name, price, username, address, mobile, image_url} = props;
   function resolve_status_response(p_status) {
     switch(p_status) {
       case "init":
-        return {"title": "Please scan the QR code to complete the payment.", "response": (<div className="flex justify-center"><img src={qr_url} alt="QR for payment" className="w-[50px] h-auto mb-4 rounded-md object-cover" /></div>)}
+        return {"title": "Please scan the QR code to complete the payment.", "response": (
+          <div className="flex justify-center">
+          {payment_type == "alipay" ? (
+            <iframe height="210px" width="auto" src={qr_url} ></iframe>
+          ) : payment_type == "wechat" ? (
+          <img src={qr_url} alt="QR for payment" className="w-[50px] h-auto mb-4 rounded-md object-cover" />
+          ) : ""}
+          </div>
+        )}
       case "finish":
-        return {"title": "Payment completed", "response": (<p className="font-bold">Order No.&nbsp;<Label>{order_id}</Label></p>)};
+        return {"title": "Payment completed", "response": (<>
+        <p className="font-bold">Order No.&nbsp;<Label>{order_id}</Label></p>
+        <p className="font-bold">Payment &nbsp;<Label>{payment_type}</Label></p>
+        </>)};
       case "canceled":
         return {"title": "Payment canceled", "response": (<p className="font-bold">Operation timed out, transaction canceled.</p>)};
       case "failed":
