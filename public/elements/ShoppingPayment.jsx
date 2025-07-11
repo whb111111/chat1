@@ -11,7 +11,7 @@ export default function ShoppingPayment() {
         return {"title": "Please scan the QR code to complete the payment.", "response": (
           <div className="flex justify-center">
           {payment_type == "alipay" ? (
-            <iframe height="210px" width="auto" src={qr_url} ></iframe>
+            <iframe height="210px" width="210px" src={qr_url} ></iframe>
           ) : payment_type == "wechat" ? (
           <img src={qr_url} alt="QR for payment" className="w-[50px] h-auto mb-4 rounded-md object-cover" />
           ) : ""}
