@@ -1,4 +1,3 @@
-
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react'; // Import React for React.Fragment, etc., and useState/useEffect directly
@@ -13,8 +12,77 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import axios from "axios";
+import { withPaymentInterceptor, decodeXPaymentResponse } from "x402-axios";
+import { createWalletClient, custom, publicActions } from "viem";
+import { base } from "viem/chains";
+
 // Make sure you have window.chainlit available for callAction
 // This typically comes from Chainlit's runtime environment
+
+// X402MetaMaskClient类
+class X402MetaMaskClient {
+  walletClient = null;
+  httpClient = null;
+  address = null;
+
+  async initialize() {
+    this.walletClient = await this.createMetaMaskWallet();
+    this.address = this.walletClient.account.address;
+    const axiosInstance = axios.create({
+      baseURL: "http://120.133.37.233:26379",
+      timeout: 30000,
+    });
+    this.httpClient = withPaymentInterceptor(axiosInstance, this.walletClient);
+  }
+
+  async createMetaMaskWallet() {
+    if (!(window).ethereum) {
+      throw new Error("请安装 MetaMask 钱包");
+    }
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+    await this.switchToBaseNetwork();
+    const baseClient = createWalletClient({
+      chain: base,
+      transport: custom(window.ethereum),
+    }).extend(publicActions);
+    const accounts = await baseClient.getAddresses();
+    if (!accounts || accounts.length === 0) {
+      throw new Error("未找到连接的账户");
+    }
+    return createWalletClient({
+      chain: base,
+      transport: custom(window.ethereum),
+      account: accounts[0],
+    }).extend(publicActions);
+  }
+
+  async switchToBaseNetwork() {
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: "0x14A34" }],
+      });
+    } catch (switchError) {
+      if (switchError.code === 4902) {
+        await window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: "0x14A34",
+            chainName: "Base Sepolia",
+            nativeCurrency: {
+              name: "Ethereum",
+              symbol: "ETH",
+              decimals: 18,
+            },
+            rpcUrls: ["https://sepolia.base.org"],
+            blockExplorerUrls: ["https://sepolia.basescan.org"],
+          }],
+        });
+      }
+    }
+  }
+}
 
 export default function ShoppingConfirm() {
   const { id, image_url, name, price } = props;
@@ -89,6 +157,7 @@ export default function ShoppingConfirm() {
       });
   };
 
+
   const handleSelect = (itemValue, itemLabel) => {
     setSelectedValue(itemValue);
     setSelectedLabel(itemLabel);
@@ -158,6 +227,37 @@ export default function ShoppingConfirm() {
   };
 
   const selectedAddressDetails = addresses.find(address => address.id === selectedValue);
+
+
+  // USDC支付和商品查询相关状态
+  const [usdcLoading, setUSDCLoading] = useState(false);
+  const [usdcError, setUSDCError] = useState(null);
+  const [usdcWeatherData, setUSDCWeatherData] = useState(null);
+  const [usdcPaymentInfo, setUSDCPaymentInfo] = useState(null);
+
+  // USDC支付并查询商品信息
+  const fetchUSDCWeather = async () => {
+    setUSDCError(null);
+    setUSDCLoading(true);
+    setUSDCWeatherData(null);
+    setUSDCPaymentInfo(null);
+    try {
+      // 初始化钱包
+      const c = new X402MetaMaskClient();
+      await c.initialize();
+      // 请求购买商品并支付
+      const response = await c.httpClient.get("/item1");
+      setUSDCWeatherData(response.data);
+      if (response.headers["x-payment-response"]) {
+        const paymentResponse = decodeXPaymentResponse(response.headers["x-payment-response"]);
+        setUSDCPaymentInfo(paymentResponse);
+      }
+    } catch (err) {
+      setUSDCError(err.message || "USDC支付或商品购买失败");
+    } finally {
+      setUSDCLoading(false);
+    }
+  };
 
   return (
     <Card className="w-[300px]">
@@ -263,9 +363,33 @@ export default function ShoppingConfirm() {
           &nbsp;&nbsp;
           <img src="public/images/alipay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
           <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleAliPayCheckout(event, id)}>Alipay</Button>
+          &nbsp;&nbsp;
+          <img src="public/images/usdc-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
+          <Button variant="link" className={isVisible ? "": "hidden"} onClick={fetchUSDCWeather} disabled={usdcLoading}>USDC</Button>
           </>
         ): ""}
       </CardFooter>
+      {/* USDC支付和商品信息结果展示 */}
+      {usdcError && <p className="text-red-500">{usdcError}</p>}
+      {usdcWeatherData && (
+        <div className="mt-4 p-4 border rounded-lg w-full">
+          <h3 className="font-bold text-center mb-2">Product Information</h3>
+          <pre className="whitespace-pre-wrap overflow-auto">
+            {JSON.stringify(usdcWeatherData, null, 2)}
+          </pre>
+        </div>
+      )}
+      {usdcPaymentInfo && (
+        <div className="mt-4 p-4 border border-green-200 rounded-lg w-full bg-green-50">
+          <h3 className="font-bold text-center mb-2">支付信息</h3>
+          <div className="text-sm">
+            <p>支付状态: {usdcPaymentInfo.success ? "成功" : "失败"}</p>
+            <p>交易哈希: {usdcPaymentInfo.transaction}</p>
+            <p>网络: {usdcPaymentInfo.network}</p>
+            <p>付款方地址: {usdcPaymentInfo.payer}</p>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
