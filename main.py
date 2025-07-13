@@ -277,9 +277,8 @@ async def on_click_checkout(action: cl.Action):
         status = action.payload["status"]
         props = {}
         if status == "finish":
-            payment_info = action.payload["payment_info"]
-            props = {"payment_type": payment_type, "qr_url": data["qr_url"], 
-                    "status": status, "payment_info": payment_info,
+            # payment_info = action.payload["payment_info"]
+            props = {"payment_type": payment_type, "qr_url": data["qr_url"], "status": status,
                     "username": username, "address": address, "mobile": mobile}
         elif status == "failed":
             err_message = action.payload["err_message"]

@@ -22,13 +22,6 @@ export default function ShoppingPayment() {
         <>
         <p className="font-bold">Order No.:&nbsp;<Label>{order_id}</Label></p>
         <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
-        {payment_type == "usdc" ? (
-          <>
-            <p className="font-bold">Transaction:&nbsp;<Label>{props.payment_info.transaction}</Label></p>
-            <p className="font-bold">Network:&nbsp;<Label>{props.payment_info.network}</Label></p>
-            <p className="font-bold">Payer:&nbsp;<Label>{props.payment_info.payer}</Label></p>
-          </>
-        ):""}
         </>)};
       case "canceled":
         return {"title": "Payment canceled", "response": (<p className="font-bold">Operation timed out, transaction canceled.</p>)};

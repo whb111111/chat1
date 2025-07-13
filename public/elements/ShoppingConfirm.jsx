@@ -246,7 +246,6 @@ export default function ShoppingConfirm() {
             id: itemId,
             payment_type: "usdc",
             status: "finish",
-            payment_info: paymentResponse,
             username: selectedAddressDetails.username,
             address: selectedAddressDetails.address,
             mobile: selectedAddressDetails.mobile
