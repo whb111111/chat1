@@ -236,10 +236,8 @@ export default function ShoppingConfirm() {
       await c.initialize();
       // 请求购买商品并支付
       const response = await c.httpClient.get("/item"+ id_index);
-      console.log(response.data);
-      if (response.headers["x-payment-response"]) {
-        const paymentResponse = decodeXPaymentResponse(response.headers["x-payment-response"]);
-        console.log(paymentResponse)
+      console.log(response);
+      if (response.status == 200) {
         callAction({
           name: "shopping_checkout",
           payload: {
@@ -252,6 +250,11 @@ export default function ShoppingConfirm() {
           }
         });
       }
+      if (response.headers["x-payment-response"]) {
+        const paymentResponse = decodeXPaymentResponse(response.headers["x-payment-response"]);
+        console.log(paymentResponse); 
+      }
+      
     } catch (err) {
       console.error("err:" + err)
       callAction({

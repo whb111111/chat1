@@ -20,8 +20,15 @@ export default function ShoppingPayment() {
       case "finish":
         return {"title": "Payment completed", "response": (
         <>
-        <p className="font-bold">Order No.:&nbsp;<Label>{order_id}</Label></p>
-        <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+        {payment_type == "usdc" ? (
+          <>
+            <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+          </>
+        ):(
+          <>
+            <p className="font-bold">Order No.:&nbsp;<Label>{order_id}</Label></p>
+            <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+          </>)}
         </>)};
       case "canceled":
         return {"title": "Payment canceled", "response": (<p className="font-bold">Operation timed out, transaction canceled.</p>)};
