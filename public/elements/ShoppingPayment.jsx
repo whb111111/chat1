@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const {payment_type, qr_url, status, order_id, name, price, username, address, mobile, image_url} = props;
+  const {payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url} = props;
   function resolve_status_response(p_status) {
     switch(p_status) {
       case "init":
@@ -18,14 +18,22 @@ export default function ShoppingPayment() {
           </div>
         )}
       case "finish":
-        return {"title": "Payment completed", "response": (<>
-        <p className="font-bold">Order No.&nbsp;<Label>{order_id}</Label></p>
-        <p className="font-bold">Payment &nbsp;<Label>{payment_type}</Label></p>
+        return {"title": "Payment completed", "response": (
+        <>
+        <p className="font-bold">Order No.:&nbsp;<Label>{order_id}</Label></p>
+        <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+        {payment_type == "usdc" ? (
+          <>
+            <p className="font-bold">Transaction:&nbsp;<Label>{props.payment_info.transaction}</Label></p>
+            <p className="font-bold">Network:&nbsp;<Label>{props.payment_info.network}</Label></p>
+            <p className="font-bold">Payer:&nbsp;<Label>{props.payment_info.payer}</Label></p>
+          </>
+        ):""}
         </>)};
       case "canceled":
         return {"title": "Payment canceled", "response": (<p className="font-bold">Operation timed out, transaction canceled.</p>)};
       case "failed":
-        return {"title": "Payment failed", "response": (<p className="font-bold">Unknown error, transaction failed.</p>)};
+        return {"title": "Payment failed", "response": (<p className="font-bold">{err_message || "Unknown error, transaction failed." }</p>)};
     }
   }
   current_response = resolve_status_response(status);

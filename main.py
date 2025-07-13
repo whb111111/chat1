@@ -261,7 +261,9 @@ async def start(m: cl.Message):
 async def on_click_show_details(action: cl.Action):
     logger.info(f"Payload of shopping_confirm: {action.payload}")
     id = action.payload["id"]
-    props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], "image_url": ITEMS_DB[id]["image_url"]}
+    id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
+    props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
+             "image_url": ITEMS_DB[id]["image_url"], "id_index": id_index}
     logger.info(f"Props of shopping")
     await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()
     
@@ -270,7 +272,22 @@ async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
     id = action.payload["id"]
     payment_type = action.payload["payment_type"]
-    username = action.payload["username"]
+
+    if payment_type == "usdc" and "status" in action.payload:
+        status = action.payload["status"]
+        props = {}
+        if status == "finish":
+            payment_info = action.payload["payment_info"]
+            props = {"payment_type": payment_type, "qr_url": data["qr_url"], 
+                    "status": status, "payment_info": payment_info,
+                    "username": username, "address": address, "mobile": mobile}
+        elif status == "failed":
+            err_message = action.payload["err_message"]
+            props = {"payment_type": payment_type, "status": status, "err_message": err_message }
+        await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
+        return
+    
+    username = action.payload["username"]   
     address = action.payload["address"]
     mobile = action.payload["mobile"]
     id_index = ["ip14p-256", "hwp60-512"].index(id) + 1

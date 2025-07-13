@@ -85,7 +85,7 @@ class X402MetaMaskClient {
 }
 
 export default function ShoppingConfirm() {
-  const { id, image_url, name, price } = props;
+  const { id, image_url, name, price, id_index } = props;
 
   const [ txtName, setName ] = useState('');
   const [ txtAddress, setAddress ] = useState('');
@@ -228,34 +228,45 @@ export default function ShoppingConfirm() {
 
   const selectedAddressDetails = addresses.find(address => address.id === selectedValue);
 
-
-  // USDC支付和商品查询相关状态
-  const [usdcLoading, setUSDCLoading] = useState(false);
-  const [usdcError, setUSDCError] = useState(null);
-  const [usdcWeatherData, setUSDCWeatherData] = useState(null);
-  const [usdcPaymentInfo, setUSDCPaymentInfo] = useState(null);
-
   // USDC支付并查询商品信息
-  const fetchUSDCWeather = async () => {
-    setUSDCError(null);
-    setUSDCLoading(true);
-    setUSDCWeatherData(null);
-    setUSDCPaymentInfo(null);
+  const handleUSDCCheckout = async (event, itemId) => {
     try {
       // 初始化钱包
       const c = new X402MetaMaskClient();
       await c.initialize();
       // 请求购买商品并支付
-      const response = await c.httpClient.get("/item1");
-      setUSDCWeatherData(response.data);
+      const response = await c.httpClient.get("/item"+ id_index);
+      console.log(response.data);
       if (response.headers["x-payment-response"]) {
         const paymentResponse = decodeXPaymentResponse(response.headers["x-payment-response"]);
-        setUSDCPaymentInfo(paymentResponse);
+        console.log(paymentResponse)
+        callAction({
+          name: "shopping_checkout",
+          payload: {
+            id: itemId,
+            payment_type: "usdc",
+            status: "finish",
+            payment_info: paymentResponse,
+            username: selectedAddressDetails.username,
+            address: selectedAddressDetails.address,
+            mobile: selectedAddressDetails.mobile
+          }
+        });
       }
     } catch (err) {
-      setUSDCError(err.message || "USDC支付或商品购买失败");
+      console.error("err:" + err)
+      callAction({
+          name: "shopping_checkout",
+          payload: {
+            id: itemId,
+            payment_type: "usdc",
+            status: "failed",
+            err_message: err.message
+          }
+        });
     } finally {
-      setUSDCLoading(false);
+      setVisible(false);
+      setConfirm(true);
     }
   };
 
@@ -365,31 +376,10 @@ export default function ShoppingConfirm() {
           <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleAliPayCheckout(event, id)}>Alipay</Button>
           &nbsp;&nbsp;
           <img src="public/images/usdc-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
-          <Button variant="link" className={isVisible ? "": "hidden"} onClick={fetchUSDCWeather} disabled={usdcLoading}>USDC</Button>
+          <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleUSDCCheckout(event, id)}>USDC</Button>
           </>
         ): ""}
       </CardFooter>
-      {/* USDC支付和商品信息结果展示 */}
-      {usdcError && <p className="text-red-500">{usdcError}</p>}
-      {usdcWeatherData && (
-        <div className="mt-4 p-4 border rounded-lg w-full">
-          <h3 className="font-bold text-center mb-2">Product Information</h3>
-          <pre className="whitespace-pre-wrap overflow-auto">
-            {JSON.stringify(usdcWeatherData, null, 2)}
-          </pre>
-        </div>
-      )}
-      {usdcPaymentInfo && (
-        <div className="mt-4 p-4 border border-green-200 rounded-lg w-full bg-green-50">
-          <h3 className="font-bold text-center mb-2">支付信息</h3>
-          <div className="text-sm">
-            <p>支付状态: {usdcPaymentInfo.success ? "成功" : "失败"}</p>
-            <p>交易哈希: {usdcPaymentInfo.transaction}</p>
-            <p>网络: {usdcPaymentInfo.network}</p>
-            <p>付款方地址: {usdcPaymentInfo.payer}</p>
-          </div>
-        </div>
-      )}
     </Card>
   );
 }
