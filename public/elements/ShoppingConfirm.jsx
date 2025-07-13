@@ -30,7 +30,7 @@ class X402MetaMaskClient {
     this.walletClient = await this.createMetaMaskWallet();
     this.address = this.walletClient.account.address;
     const axiosInstance = axios.create({
-      baseURL: "http://120.133.37.233:26379",
+      baseURL: "https://mcp.zen7.com",
       timeout: 30000,
     });
     this.httpClient = withPaymentInterceptor(axiosInstance, this.walletClient);
