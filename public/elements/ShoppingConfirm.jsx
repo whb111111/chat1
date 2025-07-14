@@ -265,7 +265,7 @@ export default function ShoppingConfirm() {
             id: itemId,
             payment_type: "usdc",
             status: "failed",
-            err_message: err.message
+            err_message: "Transaction canceled."
           }
         });
     }

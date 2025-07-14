@@ -270,15 +270,15 @@ async def on_click_show_details(action: cl.Action):
 @cl.action_callback("shopping_checkout")
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
-    id = action.payload["id"] 
-    username = action.payload["username"]   
-    address = action.payload["address"]
-    mobile = action.payload["mobile"]
     payment_type = action.payload["payment_type"]
     if payment_type == "usdc" and "status" in action.payload:
         status = action.payload["status"]
         props = {}
         if status == "finish":
+            id = action.payload["id"] 
+            username = action.payload["username"]   
+            address = action.payload["address"]
+            mobile = action.payload["mobile"]
             props = {"payment_type": payment_type, "status": status,
                      "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
                      "image_url": ITEMS_DB[id]["image_url"],
@@ -289,7 +289,7 @@ async def on_click_checkout(action: cl.Action):
         logger.info(f"Entering payment: {payment_type}, status: {status}, props: {props}")
         await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send() 
         return
-    
+    id = action.payload["id"] 
     id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
     pay_prefix_url = ""
     if payment_type == "alipay":
@@ -300,7 +300,10 @@ async def on_click_checkout(action: cl.Action):
     pay_url = f"{pay_prefix_url}/checkout/item{id_index}"
     try:
         res = requests.get(pay_url)
-        if res.ok:
+        if res.ok: 
+            username = action.payload["username"]   
+            address = action.payload["address"]
+            mobile = action.payload["mobile"]
             data = res.json()
             props = {"payment_type": payment_type, "qr_url": data["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
             order_id = data["order_id"]
