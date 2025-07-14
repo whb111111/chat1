@@ -51,6 +51,6 @@ export default function ConnectMetaMask() {
         }
     }
     return (
-        <Button onClick={connectMetaMaskAndAuth}>Connect MetaMask</Button>
+        <Button onClick={connectMetaMaskAndAuth}>Connect Wallet</Button>
     )
 }
