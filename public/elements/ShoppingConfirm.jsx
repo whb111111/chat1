@@ -238,6 +238,8 @@ export default function ShoppingConfirm() {
       const response = await c.httpClient.get("/item"+ id_index);
       console.log(response);
       if (response.status == 200) {
+        setVisible(false);
+        setConfirm(true);
         callAction({
           name: "shopping_checkout",
           payload: {
@@ -266,9 +268,6 @@ export default function ShoppingConfirm() {
             err_message: err.message
           }
         });
-    } finally {
-      setVisible(false);
-      setConfirm(true);
     }
   };
 
