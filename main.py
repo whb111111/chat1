@@ -18,41 +18,61 @@ import requests
 import asyncio
 
 # ────────────────── 本地“数据库” ──────────────────
-ITEMS_DB: Dict[str, Dict] = {
+ITEMS_DB: dict[str, dict] = {
     # 每条记录至少包含 id/brand/name/price/thumbnail_url/specs
-    "ip14p-256": {
-        "id": "ip14p-256",
-        "brand": "Apple",
-        "name": "iPhone 14 Pro 256",
+    "ip14-256": {
+        "id": "ip14-256",
+        "brand": "iphone 14 256",
+        "name": "iPhone 14 256GB",
+        "description": "Apple iPhone 14, 256GB, Purple - Unlocked",
         "type": "mobile phone",
-        "price": 8999,
+        "price": 599,
         "shop": "Yaqing",
-        "thumbnail": "iphone16.jpg",
-        "image_url": f"https://api.zen7.com/static/iphone16.jpg",
+        "thumbnail": "iphone14.jpg",
+        "image_url": f"https://api.zen7.com/static/iphone14.jpg",
         "specs": {
             "os": "iOS 17",
+            "screen": "5.1″ OLED",
+            "memory": "4 GB",
+            "storage": "256 GB",
+            "weight": "158 g",
+        }
+    },
+    "ip15-128": {
+        "id": "ip15-128",
+        "brand": "iphone 15 128",
+        "name": "iPhone 15 128GB",
+        "description": "Apple iPhone 15, 128GB, Blue - AT&T",
+        "type": "mobile phone",
+        "price": 699,
+        "shop": "Yaqing",
+        "thumbnail": "iphone15.jpg",
+        "image_url": f"https://api.zen7.com/static/iphone15.jpg",
+        "specs": {
+            "os": "iOS 17",
+            "screen": "5.1″ OLED",
+            "memory": "6 GB",
+            "storage": "128 GB",
+            "weight": "158 g",
+        }
+    },
+    "ip16-pro-256": {
+        "id": "ip16-pro-256",
+        "brand": "iphone 16 pro 256",
+        "name": "iPhone 16 Pro 256 GB",
+        "description": "Apple iPhone 16 Pro, 256GB, Black - T Mobile",
+        "type": "mobile phone",
+        "price": 999,
+        "shop": "Yaqing",
+        "thumbnail": "iphone16pro.jpg",
+        "image_url": f"https://api.zen7.com/static/iphone16pro.jpg",
+        "specs": {
+            "os": "iOS 18",
             "screen": "6.1″ OLED",
             "memory": "6 GB",
             "storage": "256 GB",
             "weight": "206 g",
         }
-    },
-    "hwp60-512": {
-        "id": "hwp60-512",
-        "brand": "Huawei",
-        "name": "huawei p60 512",
-        "type": "mobile phone",
-        "price": 7499,
-        "shop": "Yaqing",
-        "thumbnail": "huawei.jpg",
-        "image_url": f"https://api.zen7.com/static/huawei.jpg",
-        "specs": {
-            "os": "HarmonyOS 4",
-            "screen": "6.67″ OLED",
-            "memory": "12 GB",
-            "storage": "512 GB",
-            "weight": "200 g",
-        },
     }
 }
 
@@ -148,8 +168,6 @@ async def custom_logout(request: Request, response: Response):
     )
     logger.info("Authentication cookie deleted.")
 
-element_mapping = {"S_ITEM": "ShoppingMart"}
-
 def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     if hint.find("|") == -1:
         logger.error("None of split symbol found, skip...")
@@ -158,13 +176,25 @@ def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
     if identifier in ["NONE"]:
         logger.error("Failed to find item from shop")
         return None, None
-    element = element_mapping[command]
-    logger.info(f"Resolved command: {command}, identifier: {identifier}, element: {element}")
+    
     if command == "S_ITEM":
-        item_show = ITEMS_DB[identifier]
-        item_show.update(ITEMS_DB[identifier]["specs"])
-        return element, item_show
+        item_show_list = []
+        id_list = identifier.split(",")
+        for id in id_list:
+            item_show = ITEMS_DB[id]
+            item_show.update(ITEMS_DB[id]["specs"])
+            item_show_list.append(item_show)
+        element = "ShoppingMart"
+        if len(item_show_list) > 1:
+            element = "ShoppingCarousel"
+        logger.info(f"Resolved command: {command}, identifier: {identifier}, item show id_list: {id_list} by custom element: {element}")
+        return element,  {"items": item_show_list}
     return None, None
+
+def resolve_shopping_item_id_index(item_id: str) -> int:
+    id_index = (list(ITEMS_DB.keys()).index(item_id) % 2) + 1
+    logger.info(f"Resolve shopping item index: {id_index} with item_id: {item_id}")
+    return id_index
 
 def parse_agent_data(data_string: str):
     agents = []
@@ -227,16 +257,9 @@ async def start(m: cl.Message):
         return
     user_id = user.identifier
     question = m.content
-    
-    # memory = user_memories[user_id]
-    # prefered_agent = MCPConfigHelper.get_prefered_agent(question)
-
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
-    # if len(prefered_agent) > 0 and prefered_agent[0] not in default_agent_id:
-    #         agent_executor = await instance_agent_executor(prefered_agent, memory, user_id)
     state = MyState(input=question)
-    # cb = cl.LangchainCallbackHandler()
     final_answer = cl.Message(content="")
     async for message, _ in graph.astream(state, config=config, stream_mode="messages"):
         if message.content:
@@ -249,6 +272,8 @@ async def start(m: cl.Message):
         tool_output = tool_info["output"]
         if tool_name == "search_items":
             element, props = resolve_shopping_props(tool_output)
+            if "items" in props and len(props["items"]) == 1:
+                props = props["items"][0]
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
@@ -257,11 +282,19 @@ async def start(m: cl.Message):
             for props in convert_keys_to_dash(data):
                 await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
 
+@cl.action_callback("shopping_carousel")
+async def on_click_shopping_selection(action: cl.Action):
+    logger.info(f"Payload of shopping_carousel: {action.payload}")
+    id = action.payload["id"]
+    item_selection = ITEMS_DB[id]
+    item_selection.update(ITEMS_DB[id]["specs"])
+    await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+
 @cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):
     logger.info(f"Payload of shopping_confirm: {action.payload}")
     id = action.payload["id"]
-    id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
+    id_index = resolve_shopping_item_id_index(id)
     props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
              "image_url": ITEMS_DB[id]["image_url"], "id_index": id_index}
     logger.info(f"Props of shopping")
@@ -290,7 +323,7 @@ async def on_click_checkout(action: cl.Action):
         await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send() 
         return
     id = action.payload["id"] 
-    id_index = ["ip14p-256", "hwp60-512"].index(id) + 1
+    id_index = resolve_shopping_item_id_index(id)
     pay_prefix_url = ""
     if payment_type == "alipay":
         pay_prefix_url = "http://120.133.37.233:28080"

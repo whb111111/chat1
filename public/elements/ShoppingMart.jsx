@@ -16,34 +16,49 @@ export default function ShoppingMart() {
   }
 
   return (
-    <Card className="w-[300px]"> {/* Add Tailwind CSS classes for styling */}
-      <CardHeader>
-        <CardTitle>{name}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <img src={image_url} alt="Description of the image" className="w-full h-auto mb-4 rounded-md object-cover" />
-        <CardDescription>
-          <p className="font-bold">Basic Information:</p>
-          <hr />
-          <p><Label>Model:</Label>&nbsp;<span>{name}</span></p>
-          <p><Label>Brand:</Label>&nbsp;<span>{brand}</span></p>
-          <p><Label>Price:</Label>&nbsp;<span style={{"color": "red"}}>￥{price}</span></p>
-        </CardDescription>
-        <br />
-        <CardDescription>
-          <p className="font-bold">Detail Information:</p>
-          <hr />
-          <p><Label>OS:</Label>&nbsp;<span>{os}</span></p>
-          <p><Label>Screen Size:</Label>&nbsp;<span>{screen}</span></p>
-          <p><Label>Memory:</Label>&nbsp;<span>{memory}</span></p>
-          <p><Label>Storage:</Label>&nbsp;<span>{storage}</span></p>
-          <p><Label>Weight:</Label>&nbsp;<span>{weight}</span></p>
-          <p><Label>Merchant:</Label>&nbsp;<span>{shop}</span></p>
-        </CardDescription>
-      </CardContent>
-      <CardFooter>
-        {!isConfirm && (<Button onClick={event=>handleConfirm(event, id)}>Buy</Button>)}
-      </CardFooter>
-    </Card>
+    <Card className="w-full h-auto max-w-4xl mx-auto">
+            <CardHeader className="pb-3"> {/* Added pb-2 for padding-bottom below title */}
+                <CardTitle>{name}</CardTitle>
+            </CardHeader>
+
+            <CardContent className="p-6 pt-0"> {/* Adjusted padding-top to remove redundant space */}
+                <div className="text-left">
+                    <div className="w-80 md:w-1/3 lg:w-1/4 flex-shrink-0 mb-6 md:mb-0 md:mr-6">
+                        <img
+                            src={image_url}
+                            alt={`${brand} ${name}`}
+                            className="w-full h-auto object-cover rounded-t-lg"
+                        />
+                    </div>
+
+                    {/* Basic Information - Added mb-6 for margin-bottom */}
+                    <CardDescription className="mb-6">
+                        <p className="font-bold mb-2">Basic Information:</p> {/* Added mb-2 below title */}
+                        <hr className="mb-4" /> {/* Added mb-4 below hr */}
+                        {/* No margin on individual p tags as they naturally stack */}
+                        <p className="mb-1"><Label className="font-bold">Model:</Label>&nbsp;<span>{name}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Brand:</Label>&nbsp;<span>{brand}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Price:</Label>&nbsp;<span className="text-red-500">${price}</span></p>
+                    </CardDescription>
+
+                    {/* Detail Information */}
+                    <CardDescription>
+                        <p className="font-bold mb-2">Detail Information:</p> {/* Added mb-2 below title */}
+                        <hr className="mb-4" /> {/* Added mb-4 below hr */}
+                        {/* No margin on individual p tags as they naturally stack */}
+                        <p className="mb-1"><Label className="font-bold">OS:</Label>&nbsp;<span>{os}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Screen Size:</Label>&nbsp;<span>{screen}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Memory:</Label>&nbsp;<span>{memory}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Storage:</Label>&nbsp;<span>{storage}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Weight:</Label>&nbsp;<span>{weight}</span></p>
+                        <p className="mb-1"><Label className="font-bold">Merchant:</Label>&nbsp;<span>{shop}</span></p>
+                    </CardDescription>
+                </div>
+            </CardContent>
+
+            <CardFooter className="p-6 pt-0"> {/* Adjusted padding-top to align with CardContent */}
+                {!isConfirm && (<Button onClick={event => handleConfirm(event, id)}>Buy</Button>)}
+            </CardFooter>
+        </Card>
   );
 }

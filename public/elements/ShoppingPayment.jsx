@@ -53,21 +53,21 @@ export default function ShoppingPayment() {
           <img
               src={image_url}
               alt={name ? `${name} thumbnail` : "Product thumbnail"}
-              className="w-16 h-16 object-cover rounded-md float-left mr-3 mb-2" // Adjust size and add float/margin
+              className="w-20 h-auto object-cover float-left mr-3 mb-2" // Adjust size and add float/margin
           />
-          <Label>Product Name:</Label>&nbsp;<span>{name}</span><br />
-          <Label>Quantity:</Label>&nbsp;<span>1</span><br />
-          <Label>Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
+          <Label className="font-bold">Product Name:</Label>&nbsp;<span>{name}</span><br />
+          <Label className="font-bold">Quantity:</Label>&nbsp;<span>1</span><br />
+          <Label className="font-bold">Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
           <br />
           <Label className="font-bold">Recipient information:</Label>
           <hr />
-          <Label>Name:</Label>&nbsp;
+          <Label className="font-bold">Name:</Label>&nbsp;
           <p>{username}</p>
           <br/>
-          <Label>Address:</Label>&nbsp;
+          <Label className="font-bold">Address:</Label>&nbsp;
           <p>{address}</p>
           <br/>
-          <Label>Mobile Phone:</Label>&nbsp;
+          <Label className="font-bold">Mobile Phone:</Label>&nbsp;
           <p>{mobile}</p>
           <br/>
         </CardDescription>

@@ -281,12 +281,12 @@ export default function ShoppingConfirm() {
            <img
               src={image_url}
               alt={name ? `${name} thumbnail` : "Product thumbnail"}
-              className="w-16 h-16 object-cover rounded-md float-left mr-3 mb-2" // Adjust size and add float/margin
+              className="w-20 h-auto object-cover float-left mr-3 mb-2" // Adjust size and add float/margin
           />
           <div className="float-left overflow-hidden">
-            <Label>Product Name:</Label>&nbsp;<span>{name}</span><br />
-            <Label>Quantity:</Label>&nbsp;<span>1</span><br />
-            <Label>Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
+            <Label className="font-bold">Product Name:</Label>&nbsp;<span>{name}</span><br />
+            <Label className="font-bold">Quantity:</Label>&nbsp;<span>1</span><br />
+            <Label className="font-bold">Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
           </div>
         </CardDescription>
         <CardDescription>
@@ -327,15 +327,15 @@ export default function ShoppingConfirm() {
           {isAddNew && (
             <>
               <hr />
-              <Label htmlFor="txtName">Name:</Label>&nbsp;
+              <Label htmlFor="txtName" className="font-bold">Name:</Label>&nbsp;
               <Input id="txtName" value={txtName} onChange={handleName} required /> {/* Add required attribute */}
               {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
               <br/>
-              <Label htmlFor="txtAddress">Address:</Label>&nbsp;
+              <Label htmlFor="txtAddress" className="font-bold">Address:</Label>&nbsp;
               <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
               {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
               <br/>
-              <Label htmlFor="txtMobile">Mobile Phone:</Label>&nbsp;
+              <Label htmlFor="txtMobile" className="font-bold">Mobile Phone:</Label>&nbsp;
               <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
               {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
               <br/>
@@ -351,13 +351,13 @@ export default function ShoppingConfirm() {
               <hr />
               {selectedAddressDetails ? (
                 <>
-                  <Label>Name:</Label>&nbsp;
+                  <Label className="font-bold">Name:</Label>&nbsp;
                   <p>{selectedAddressDetails.username}</p>
                   <br/>
-                  <Label>Address:</Label>&nbsp;
+                  <Label className="font-bold">Address:</Label>&nbsp;
                   <p>{selectedAddressDetails.address}</p>
                   <br/>
-                  <Label>Mobile Phone:</Label>&nbsp;
+                  <Label className="font-bold">Mobile Phone:</Label>&nbsp;
                   <p>{selectedAddressDetails.mobile}</p>
                 </>
               ) : (
