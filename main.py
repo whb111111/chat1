@@ -233,6 +233,31 @@ def convert_keys_to_dash(obj):
         return [convert_keys_to_dash(elem) for elem in obj]
     else:
         return obj
+    
+def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list]:
+    item_show_list = []
+    if search_results.find("}{") != -1:
+        parts = search_results.split("}{")
+        if len(parts) > 0:
+            parts[0] += "}"
+            parts[len(parts)-1] = "{" + parts[len(parts)-1]
+            for part in parts:
+                data = json.loads(part)
+                item_show_list.append({
+                    "id": data["id"], 
+                    "name": data["title"],
+                    "image_url": data["cover"],
+                    "description": data["classification_title"], 
+                    "price": data["price"]})
+    else:
+        data = json.loads(search_results)
+        item_show_list.append({
+            "id": data["id"], 
+            "name": data["title"], 
+            "image_url": data["cover"],
+            "description": data["classification_title"], 
+            "price": data["price"]})
+    return "ShoppingCarousel", {"items": item_show_list}
 
 @cl.on_chat_start
 async def start_chat():
@@ -281,6 +306,11 @@ async def start(m: cl.Message):
             data = parse_agent_data(tool_output)
             for props in convert_keys_to_dash(data):
                 await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "search_products":
+            await final_answer.remove()
+            element, props = resolve_shopping_mall_search_results(tool_output)
+            logger.info(f"Search products, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
 
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
