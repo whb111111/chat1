@@ -127,6 +127,21 @@ export default function ShoppingConfirm() {
     setErrors(prev => ({ ...prev, mobile: '' })); // Clear error when typing
   }
 
+  const handlePayPalCheckout = (event, itemId) => {
+    setVisible(false);
+    setConfirm(true);
+    callAction({
+        name: "shopping_checkout",
+        payload: {
+          id: itemId,
+          payment_type: "paypal",
+          username: selectedAddressDetails.username,
+          address: selectedAddressDetails.address,
+          mobile: selectedAddressDetails.mobile
+        }
+      });
+  };
+
   const handleWeChatCheckout = (event, itemId) => {
     setVisible(false);
     setConfirm(true);
@@ -370,6 +385,9 @@ export default function ShoppingConfirm() {
       <CardFooter>
         {isVisible ? (
           <>
+          <img src="public/images/paypal-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
+          <Button variant="link"  onClick={(event) => handlePayPalCheckout(event, id)}>PayPal</Button>
+          &nbsp;&nbsp;
           <img src="public/images/wechat-pay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
           <Button variant="link"  onClick={(event) => handleWeChatCheckout(event, id)}>Wechat Pay</Button>
           &nbsp;&nbsp;

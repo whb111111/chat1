@@ -17,6 +17,10 @@ from service import MyState, tool_call_store, get_graph
 import requests
 import asyncio
 
+from dotenv import load_dotenv
+import os
+import redis
+
 # ────────────────── 本地“数据库” ──────────────────
 ITEMS_DB: dict[str, dict] = {
     # 每条记录至少包含 id/brand/name/price/thumbnail_url/specs
@@ -75,6 +79,15 @@ ITEMS_DB: dict[str, dict] = {
         }
     }
 }
+
+
+load_dotenv()
+
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
 JWT_BLACKLIST = set()
 user_memories = {}
@@ -304,14 +317,14 @@ async def on_click_show_details(action: cl.Action):
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
     payment_type = action.payload["payment_type"]
+    id = action.payload["id"] 
+    username = action.payload["username"]   
+    address = action.payload["address"]
+    mobile = action.payload["mobile"]
     if payment_type == "usdc" and "status" in action.payload:
         status = action.payload["status"]
         props = {}
         if status == "finish":
-            id = action.payload["id"] 
-            username = action.payload["username"]   
-            address = action.payload["address"]
-            mobile = action.payload["mobile"]
             props = {"payment_type": payment_type, "status": status,
                      "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
                      "image_url": ITEMS_DB[id]["image_url"],
@@ -322,21 +335,63 @@ async def on_click_checkout(action: cl.Action):
         logger.info(f"Entering payment: {payment_type}, status: {status}, props: {props}")
         await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send() 
         return
-    id = action.payload["id"] 
+    elif payment_type == "paypal": 
+        user = cl.user_session.get("user")
+        user_id = user.identifier
+        redis_client.delete(user_id)
+        pay_url = f"http://120.133.37.233:28000?product_id={id}&quantity=1&user_id={user_id}"
+        props = {"payment_type": payment_type, "status": "init",
+                 "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
+                 "image_url": ITEMS_DB[id]["image_url"], "qr_url": pay_url, 
+                 "username": username, "address": address, "mobile": mobile}
+        handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
+        await handle_0.send()
+
+        retries = 20
+        while retries > 0:
+            payload = redis_client.get(user_id)
+            if payload:
+                break
+            await asyncio.sleep(5)
+            retries -= 1
+            logger.info(f"Wait for {retries} time(s)")
+
+        logger.info(f"Got order_info from redis: {payload}")
+        order_info = json.loads(payload)
+        payment_status = order_info["status"]
+        order_id = order_info["id"]
+        handle_1 = cl.Message(content="")
+
+        if payment_status == "COMPLETED":
+            await handle_0.remove()
+        
+            props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
+                    "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
+                    "image_url": ITEMS_DB[id]["image_url"],
+                    "username": username, "address": address, "mobile": mobile}
+            logger.info(f"Status: {props["status"]}, Props: {props}")
+            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+            await handle_1.send()
+        else:
+            await handle_0.remove()
+            props = {"status": "failed"}
+            logger.info(f"Status: {props["status"]}, Props: {props}")
+            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+            await handle_1.send()
+        
+        return        
+
     id_index = resolve_shopping_item_id_index(id)
     pay_prefix_url = ""
     if payment_type == "alipay":
         pay_prefix_url = "http://120.133.37.233:28080"
     if payment_type == "wechat":
-        pay_prefix_url = "https://sr007.com"
+        pay_prefix_url = "https://sr007.com"        
 
     pay_url = f"{pay_prefix_url}/checkout/item{id_index}"
     try:
         res = requests.get(pay_url)
         if res.ok: 
-            username = action.payload["username"]   
-            address = action.payload["address"]
-            mobile = action.payload["mobile"]
             data = res.json()
             props = {"payment_type": payment_type, "qr_url": data["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
             order_id = data["order_id"]
