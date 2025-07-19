@@ -347,7 +347,7 @@ async def on_click_checkout(action: cl.Action):
         handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
         await handle_0.send()
 
-        retries = 20
+        retries = 60
         while retries > 0:
             payload = redis_client.get(user_id)
             if payload:
@@ -357,14 +357,21 @@ async def on_click_checkout(action: cl.Action):
             logger.info(f"Wait for {retries} time(s)")
 
         logger.info(f"Got order_info from redis: {payload}")
+        handle_1 = cl.Message(content="")
+        if not payload:
+            await handle_0.remove()
+            props = {"status": "failed", "err_message": "Operation timed out, transaction canceled."}
+            logger.info(f"Status: {props["status"]}, Props: {props}")
+            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+            await handle_1.send()
+            return
+        
         order_info = json.loads(payload)
         payment_status = order_info["status"]
         order_id = order_info["id"]
-        handle_1 = cl.Message(content="")
-
+    
         if payment_status == "COMPLETED":
             await handle_0.remove()
-        
             props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
                     "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
                     "image_url": ITEMS_DB[id]["image_url"],
@@ -374,7 +381,7 @@ async def on_click_checkout(action: cl.Action):
             await handle_1.send()
         else:
             await handle_0.remove()
-            props = {"status": "failed"}
+            props = {"status": "failed", "err_message": "Transaction failed."}
             logger.info(f"Status: {props["status"]}, Props: {props}")
             handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
             await handle_1.send()
