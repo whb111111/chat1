@@ -388,14 +388,14 @@ export default function ShoppingConfirm() {
           <img src="public/images/paypal-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
           <Button variant="link"  onClick={(event) => handlePayPalCheckout(event, id)}>PayPal</Button>
           &nbsp;&nbsp;
-          <img src="public/images/wechat-pay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
-          <Button variant="link"  onClick={(event) => handleWeChatCheckout(event, id)}>Wechat Pay</Button>
+          <img src="public/images/usdc-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
+          <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleUSDCCheckout(event, id)}>USDC</Button>
           &nbsp;&nbsp;
           <img src="public/images/alipay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
           <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleAliPayCheckout(event, id)}>Alipay</Button>
           &nbsp;&nbsp;
-          <img src="public/images/usdc-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
-          <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleUSDCCheckout(event, id)}>USDC</Button>
+          <img src="public/images/wechat-pay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
+          <Button variant="link"  onClick={(event) => handleWeChatCheckout(event, id)}>Wechat Pay</Button>
           </>
         ): ""}
       </CardFooter>
