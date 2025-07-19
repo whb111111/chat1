@@ -264,7 +264,7 @@ async def start(m: cl.Message):
     user = cl.user_session.get("user")
     if user and user.identifier == "Visitor":
         await cl.Message(
-            content="Please connect your MetaMask wallet to begin. Click the button below.",
+            content="Please connect your wallet to begin. Click the button below.",
             elements=[cl.CustomElement(name="ConnectMetaMask")]
         ).send()
         return
@@ -347,7 +347,7 @@ async def on_click_checkout(action: cl.Action):
         handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
         await handle_0.send()
 
-        retries = 60
+        retries = 100
         while retries > 0:
             payload = redis_client.get(user_id)
             if payload:
