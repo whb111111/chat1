@@ -339,7 +339,7 @@ async def on_click_checkout(action: cl.Action):
         user = cl.user_session.get("user")
         user_id = user.identifier
         redis_client.delete(user_id)
-        pay_url = f"https://120.133.37.233:26379?product_id={id}&quantity=1&user_id={user_id}"
+        pay_url = f"https://pay.zen7.com?product_id={id}&quantity=1&user_id={user_id}"
         props = {"payment_type": payment_type, "status": "init",
                  "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
                  "image_url": ITEMS_DB[id]["image_url"], "qr_url": pay_url, 
