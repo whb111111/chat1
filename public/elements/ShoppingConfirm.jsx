@@ -61,22 +61,22 @@ class X402MetaMaskClient {
     try {
       await window.ethereum.request({
         method: "wallet_switchEthereumChain",
-        params: [{ chainId: "0x14A34" }],
+        params: [{ chainId: "0x2105" }], // 8453 主网
       });
     } catch (switchError) {
       if (switchError.code === 4902) {
         await window.ethereum.request({
           method: "wallet_addEthereumChain",
           params: [{
-            chainId: "0x14A34",
-            chainName: "Base Sepolia",
+            chainId: "0x2105", // 8453 主网
+            chainName: "Base Mainnet",
             nativeCurrency: {
               name: "Ethereum",
               symbol: "ETH",
               decimals: 18,
             },
-            rpcUrls: ["https://sepolia.base.org"],
-            blockExplorerUrls: ["https://sepolia.basescan.org"],
+            rpcUrls: ["https://mainnet.base.org"],
+            blockExplorerUrls: ["https://basescan.org"],
           }],
         });
       }
