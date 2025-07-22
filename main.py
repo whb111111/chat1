@@ -246,7 +246,7 @@ def convert_keys_to_dash(obj):
         return [convert_keys_to_dash(elem) for elem in obj]
     else:
         return obj
-
+    
 @cl.on_chat_start
 async def start_chat():
     user = cl.user_session.get("user")
@@ -457,12 +457,12 @@ async def on_click_checkout(action: cl.Action):
 async def chat_profile():  
     return [  
         cl.ChatProfile(  
-            name="deepseek",  
+            name="DeepSeek-R1",  
             markdown_description="Chat with the DeepSeek model.",
             default=True  
         ),  
         cl.ChatProfile(  
-            name="openai",  
+            name="GPT-4o",  
             markdown_description="Chat with the OpenAI GPT-4 model.",
         )  
     ]
