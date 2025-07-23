@@ -61,22 +61,22 @@ class X402MetaMaskClient {
     try {
       await window.ethereum.request({
         method: "wallet_switchEthereumChain",
-        params: [{ chainId: "0x14A34" }],
+        params: [{ chainId: "0x2105" }], // 8453 主网
       });
     } catch (switchError) {
       if (switchError.code === 4902) {
         await window.ethereum.request({
           method: "wallet_addEthereumChain",
           params: [{
-            chainId: "0x14A34",
-            chainName: "Base Sepolia",
+            chainId: "0x2105", // 8453 主网
+            chainName: "Base Mainnet",
             nativeCurrency: {
               name: "Ethereum",
               symbol: "ETH",
               decimals: 18,
             },
-            rpcUrls: ["https://sepolia.base.org"],
-            blockExplorerUrls: ["https://sepolia.basescan.org"],
+            rpcUrls: ["https://mainnet.base.org"],
+            blockExplorerUrls: ["https://basescan.org"],
           }],
         });
       }
@@ -102,9 +102,9 @@ export default function ShoppingConfirm() {
   const [errors, setErrors] = useState({}); // New state for validation errors
 
   const [addresses, setAddresses] = useState([
-    {"id": "bei_jing", "username": "Bill", "address": "Beijing", "mobile": "13800138000"},
-    {"id": "shang_hai", "username": "George", "address": "Shanghai", "mobile": "13500135000"},
-    {"id": "chong_qing", "username": "Larry", "address": "Chongqing", "mobile": "13500135000"},
+    {"id": "Seattle", "username": "Todd", "address": "One Microsoft Way, Redmond WA", "mobile": "+1 (800) 642-7676"},
+    {"id": "logs_angeles", "username": "George", "address": "2322 Maple Street CA", "mobile": "714-303-9570"},
+    {"id": "san_francisco", "username": "Larry", "address": "1179 Duck Creek Road CA", "mobile": "650-900-5696"},
   ]);
 
   const options = addresses.map(addr => ({
@@ -126,6 +126,21 @@ export default function ShoppingConfirm() {
     setMobile(e.target.value);
     setErrors(prev => ({ ...prev, mobile: '' })); // Clear error when typing
   }
+
+  const handlePayPalCheckout = (event, itemId) => {
+    setVisible(false);
+    setConfirm(true);
+    callAction({
+        name: "shopping_checkout",
+        payload: {
+          id: itemId,
+          payment_type: "paypal",
+          username: selectedAddressDetails.username,
+          address: selectedAddressDetails.address,
+          mobile: selectedAddressDetails.mobile
+        }
+      });
+  };
 
   const handleWeChatCheckout = (event, itemId) => {
     setVisible(false);
@@ -370,14 +385,17 @@ export default function ShoppingConfirm() {
       <CardFooter>
         {isVisible ? (
           <>
-          <img src="public/images/wechat-pay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
-          <Button variant="link"  onClick={(event) => handleWeChatCheckout(event, id)}>Wechat Pay</Button>
+          <img src="public/images/paypal-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
+          <Button variant="link"  onClick={(event) => handlePayPalCheckout(event, id)}>PayPal</Button>
+          &nbsp;&nbsp;
+          <img src="public/images/usdc-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
+          <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleUSDCCheckout(event, id)}>USDC</Button>
           &nbsp;&nbsp;
           <img src="public/images/alipay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
           <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleAliPayCheckout(event, id)}>Alipay</Button>
           &nbsp;&nbsp;
-          <img src="public/images/usdc-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2" />
-          <Button variant="link" className={isVisible ? "": "hidden"} onClick={(event) => handleUSDCCheckout(event, id)}>USDC</Button>
+          <img src="public/images/wechat-pay-logo.png" className="w-12 h-12 object-cover rounded-md float-left mr-3 mb-2"/>
+          <Button variant="link"  onClick={(event) => handleWeChatCheckout(event, id)}>Wechat Pay</Button>
           </>
         ): ""}
       </CardFooter>

@@ -6,14 +6,20 @@ export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
   const {payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url} = props;
   function resolve_status_response(p_status) {
+    title = "Please scan the QR code to complete the payment."
+    if (payment_type == "paypal") {
+      title = "Please click the buttons to complete the payment."
+    }
     switch(p_status) {
       case "init":
-        return {"title": "Please scan the QR code to complete the payment.", "response": (
+        return {"title": title, "response": (
           <div className="flex justify-center">
           {payment_type == "alipay" ? (
             <iframe height="210px" width="210px" src={qr_url} ></iframe>
           ) : payment_type == "wechat" ? (
           <img src={qr_url} alt="QR for payment" className="w-[50px] h-auto mb-4 rounded-md object-cover" />
+          ) : payment_type == "paypal" ? (
+            <iframe height="110px" width="410px" src={qr_url} ></iframe>
           ) : ""}
           </div>
         )}
