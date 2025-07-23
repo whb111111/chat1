@@ -419,13 +419,9 @@ async def on_click_checkout(action: cl.Action):
         return        
 
     id_index = resolve_shopping_item_id_index(id)
-    pay_prefix_url = ""
-    if payment_type == "alipay":
-        pay_prefix_url = "http://120.133.37.233:28080"
-    if payment_type == "wechat":
-        pay_prefix_url = "https://sr007.com"        
+    pay_prefix_url = "https://sr007.com"
+    pay_url = f"{pay_prefix_url}/checkout/item{id_index}?payment_method={payment_type}"
 
-    pay_url = f"{pay_prefix_url}/checkout/item{id_index}"
     try:
         res = requests.get(pay_url)
         if res.ok: 
@@ -439,7 +435,10 @@ async def on_click_checkout(action: cl.Action):
             handle_1 = cl.Message(content="")
             retries = 60
             while retries > 0:
-                res_pay = requests.get(f"{pay_prefix_url}/get_order_payment/{order_id}")
+                if payment_type == "alipay":
+                    res_pay = requests.get(f"{pay_prefix_url}/alipay/get_order_payment/{order_id}")
+                else:
+                    res_pay = requests.get(f"{pay_prefix_url}/get_order_payment/{order_id}")
                 if res_pay and res_pay.ok:
                     data_pay = res_pay.json()
                     payment_status = data_pay["payment_status"]
