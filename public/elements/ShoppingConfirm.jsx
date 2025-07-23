@@ -102,9 +102,9 @@ export default function ShoppingConfirm() {
   const [errors, setErrors] = useState({}); // New state for validation errors
 
   const [addresses, setAddresses] = useState([
-    {"id": "bei_jing", "username": "Bill", "address": "Beijing", "mobile": "13800138000"},
-    {"id": "shang_hai", "username": "George", "address": "Shanghai", "mobile": "13500135000"},
-    {"id": "chong_qing", "username": "Larry", "address": "Chongqing", "mobile": "13500135000"},
+    {"id": "Seattle", "username": "Todd", "address": "One Microsoft Way, Redmond WA", "mobile": "+1 (800) 642-7676"},
+    {"id": "logs_angeles", "username": "George", "address": "2322 Maple Street CA", "mobile": "714-303-9570"},
+    {"id": "san_francisco", "username": "Larry", "address": "1179 Duck Creek Road CA", "mobile": "650-900-5696"},
   ]);
 
   const options = addresses.map(addr => ({

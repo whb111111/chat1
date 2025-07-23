@@ -50,9 +50,6 @@ proxy_key = os.getenv("PROXY_KEY")
 
 model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
 
-deepseek_model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
-openai_model = ChatOpenAI(model=openai_model_name, base_url=openai_model_base_url, api_key=openai_model_api_key)
-
 store = []
 
 @dataclass
@@ -102,10 +99,10 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
 
     if user_id not in tool_call_store:
         tool_call_store[user_id] = []
-    if chat_profile and chat_profile == "deepseek":
-        model = deepseek_model
-    elif chat_profile and chat_profile == "openai":
-        model = openai_model
+    if chat_profile and chat_profile == "DeepSeek-R1":
+        model = ChatOpenAI(model="deepseek-chat", base_url=model_base_url, api_key=model_api_key)
+    elif chat_profile and chat_profile == "GPT-4o":
+        model = ChatOpenAI(model="deepseek-chat", base_url=openai_model_base_url, api_key=openai_model_api_key)
 
     logger.info(f"Using model: {model.model_name} with profile: {chat_profile}")
 
