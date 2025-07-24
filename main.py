@@ -416,8 +416,8 @@ async def on_click_checkout(action: cl.Action):
     item_selection = mart_item_adapter(mart_type, id)
 
     if mart_type == "shopping_mall":
-        mall_username = f"{username}@zen7.com"
-        mall_address_name = f"address_of_{username}"
+        mall_username = f"{username.lower()}@zen7.com"
+        mall_address_name = f"address_of_{username.lower()}"
         mall_address = address
         mall_mobile = mobile
         product_id = id
