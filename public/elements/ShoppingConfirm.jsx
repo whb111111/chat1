@@ -85,7 +85,7 @@ class X402MetaMaskClient {
 }
 
 export default function ShoppingConfirm() {
-  const { id, image_url, name, price, id_index } = props;
+  const { id, image_url, name, price, id_index, mart_type } = props;
 
   const [ txtName, setName ] = useState('');
   const [ txtAddress, setAddress ] = useState('');
@@ -134,6 +134,7 @@ export default function ShoppingConfirm() {
         name: "shopping_checkout",
         payload: {
           id: itemId,
+          mart_type: mart_type,
           payment_type: "paypal",
           username: selectedAddressDetails.username,
           address: selectedAddressDetails.address,
@@ -149,6 +150,7 @@ export default function ShoppingConfirm() {
         name: "shopping_checkout",
         payload: {
           id: itemId,
+          mart_type: mart_type,
           payment_type: "wechat",
           username: selectedAddressDetails.username,
           address: selectedAddressDetails.address,
@@ -164,6 +166,7 @@ export default function ShoppingConfirm() {
         name: "shopping_checkout",
         payload: {
           id: itemId,
+          mart_type: mart_type,
           payment_type: "alipay",
           username: selectedAddressDetails.username,
           address: selectedAddressDetails.address,
@@ -259,6 +262,7 @@ export default function ShoppingConfirm() {
           name: "shopping_checkout",
           payload: {
             id: itemId,
+            mart_type: mart_type,
             payment_type: "usdc",
             status: "finish",
             username: selectedAddressDetails.username,
@@ -278,6 +282,7 @@ export default function ShoppingConfirm() {
           name: "shopping_checkout",
           payload: {
             id: itemId,
+            mart_type: mart_type,
             payment_type: "usdc",
             status: "failed",
             err_message: "Transaction canceled."

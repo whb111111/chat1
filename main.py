@@ -21,6 +21,9 @@ from dotenv import load_dotenv
 import os
 import redis
 
+from typing import Any
+from urllib.parse import urljoin
+
 # ────────────────── 本地“数据库” ──────────────────
 ITEMS_DB: dict[str, dict] = {
     # 每条记录至少包含 id/brand/name/price/thumbnail_url/specs
@@ -201,12 +204,16 @@ def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
         if len(item_show_list) > 1:
             element = "ShoppingCarousel"
         logger.info(f"Resolved command: {command}, identifier: {identifier}, item show id_list: {id_list} by custom element: {element}")
-        return element,  {"items": item_show_list}
+        return element,  {"mart_type": "local_shopping", "items": item_show_list}
     return None, None
 
-def resolve_shopping_item_id_index(item_id: str) -> int:
-    id_index = (list(ITEMS_DB.keys()).index(item_id) % 2) + 1
-    logger.info(f"Resolve shopping item index: {id_index} with item_id: {item_id}")
+def resolve_shopping_item_id_index(mart_type: str, item_id: str) -> int:
+    id_index = 1
+    if mart_type == "local_shopping":
+        id_index = (list(ITEMS_DB.keys()).index(item_id) % 2) + 1
+    elif mart_type == "shopping_mall":
+        id_index = (item_id % 2) + 1
+    logger.info(f"Resolve shopping item by mart_type: {mart_type} for index: {id_index} with item_id: {item_id}")
     return id_index
 
 def parse_agent_data(data_string: str):
@@ -270,7 +277,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             "image_url": data["cover"],
             "description": data["classification_title"], 
             "price": data["price"]})
-    return "ShoppingCarousel", {"items": item_show_list}
+    return "ShoppingCarousel", {"mart_type": "shopping_mall", "items": item_show_list}
 
 @cl.on_chat_start
 async def start_chat():
@@ -309,9 +316,10 @@ async def start(m: cl.Message):
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
         if tool_name == "search_items":
-            element, props = resolve_shopping_props(tool_output)
-            if "items" in props and len(props["items"]) == 1:
-                props = props["items"][0]
+            element, p_data = resolve_shopping_props(tool_output)
+            if "items" in p_data and len(p_data["items"]) == 1:
+                props = p_data["items"][0]                
+                props["mart_type"] = p_data["mart_type"]
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
@@ -325,21 +333,71 @@ async def start(m: cl.Message):
             logger.info(f"Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
 
+def mart_item_adapter(mart: str, id: str) -> dict[str, Any]:
+    if mart == "local_shopping":
+        item_info = ITEMS_DB[id]
+        item_info.update(ITEMS_DB[id]["specs"])
+        item_info["mart_type"] = mart
+        return item_info
+    elif mart == "shopping_mall":
+        base_url = "http://api.shop.sr007.com"
+        request_url = f"{base_url}/app/index/thing/detail?id={id}"
+        res = requests.get(request_url)
+        logger.info(f"requested url: {request_url} with status: {res.status_code}")
+        if res.ok:
+            content = res.content.decode("utf-8")
+            data = json.loads(content)
+            item_info = {"id": id}
+            payload = data["data"]
+            item_info["mart_type"] = mart
+            item_info["brand"] = payload["classification_title"]
+            item_info["name"] = payload["title"]
+            item_info["description"] = "Default description from shopping mall"
+            item_info["type"] = payload["classification_title"]
+            item_info["price"] = payload["price"]
+            item_info["thumbnail"] = os.path.basename(payload["cover"])
+            item_info["image_url"] = urljoin(base_url, payload["cover"])
+            spec_parts = payload["description"].split("\r\n")
+            logger.info(f"Spec length: {len(spec_parts)}, parts: {spec_parts}")
+            if len(spec_parts) == 9:
+               specs = {
+                    "screen": spec_parts[0],
+                    "memory": spec_parts[6],
+                    "storage": spec_parts[1],
+                    "weight": spec_parts[7],
+                    "os": spec_parts[8]
+                }
+            else:
+                specs = {
+                    "screen": "",
+                    "memory": "",
+                    "storage": "",
+                    "weight": "",
+                    "os": ""
+                }
+            item_info.update(specs)
+            logger.info(f"item_info in mart_adapter: {item_info}")
+            return item_info
+        else:
+            raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
+
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
     logger.info(f"Payload of shopping_carousel: {action.payload}")
+    mart_type = action.payload["mart_type"]
     id = action.payload["id"]
-    item_selection = ITEMS_DB[id]
-    item_selection.update(ITEMS_DB[id]["specs"])
+    item_selection = mart_item_adapter(mart_type, id)
     await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
 
 @cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):
     logger.info(f"Payload of shopping_confirm: {action.payload}")
+    mart_type = action.payload["mart_type"]
     id = action.payload["id"]
-    id_index = resolve_shopping_item_id_index(id)
-    props = {"id": id, "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
-             "image_url": ITEMS_DB[id]["image_url"], "id_index": id_index}
+    item_selection = mart_item_adapter(mart_type, id)
+    id_index = resolve_shopping_item_id_index(mart_type, id)
+    props = {"id": id, "name": item_selection["name"], "price": item_selection["price"], 
+             "image_url": item_selection["image_url"], "id_index": id_index, "mart_type": mart_type}
     logger.info(f"Props of shopping")
     await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()
     
@@ -347,17 +405,21 @@ async def on_click_show_details(action: cl.Action):
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
     payment_type = action.payload["payment_type"]
-    id = action.payload["id"] 
+    id = action.payload["id"]
     username = action.payload["username"]   
     address = action.payload["address"]
     mobile = action.payload["mobile"]
+
+    mart_type = action.payload["mart_type"]
+    item_selection = mart_item_adapter(mart_type, id)
+
     if payment_type == "usdc" and "status" in action.payload:
         status = action.payload["status"]
         props = {}
         if status == "finish":
             props = {"payment_type": payment_type, "status": status,
-                     "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
-                     "image_url": ITEMS_DB[id]["image_url"],
+                     "name": item_selection["name"], "price": item_selection["price"], 
+                     "image_url": item_selection["image_url"],
                      "username": username, "address": address, "mobile": mobile}
         elif status == "failed":
             err_message = action.payload["err_message"]
@@ -371,8 +433,8 @@ async def on_click_checkout(action: cl.Action):
         redis_client.delete(user_id)
         pay_url = f"https://pay.zen7.com?product_id={id}&quantity=1&user_id={user_id}"
         props = {"payment_type": payment_type, "status": "init",
-                 "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
-                 "image_url": ITEMS_DB[id]["image_url"], "qr_url": pay_url, 
+                 "name": item_selection["name"], "price": item_selection["price"], 
+                 "image_url": item_selection["image_url"], "qr_url": pay_url, 
                  "username": username, "address": address, "mobile": mobile}
         handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
         await handle_0.send()
@@ -403,8 +465,8 @@ async def on_click_checkout(action: cl.Action):
         if payment_status == "COMPLETED":
             await handle_0.remove()
             props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
-                    "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
-                    "image_url": ITEMS_DB[id]["image_url"],
+                    "name": item_selection["name"], "price": item_selection["price"], 
+                    "image_url": item_selection["image_url"],
                     "username": username, "address": address, "mobile": mobile}
             logger.info(f"Status: {props["status"]}, Props: {props}")
             handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
@@ -418,7 +480,7 @@ async def on_click_checkout(action: cl.Action):
         
         return        
 
-    id_index = resolve_shopping_item_id_index(id)
+    id_index = resolve_shopping_item_id_index(mart_type, id)
     pay_prefix_url = "https://sr007.com"
     pay_url = f"{pay_prefix_url}/checkout/item{id_index}?payment_method={payment_type}"
 
@@ -447,8 +509,8 @@ async def on_click_checkout(action: cl.Action):
                         await handle_0.remove()
                         
                         props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
-                                "name": ITEMS_DB[id]["name"], "price": ITEMS_DB[id]["price"], 
-                                "image_url": ITEMS_DB[id]["image_url"],
+                                "name": item_selection["name"], "price": item_selection["price"], 
+                                "image_url": item_selection["image_url"],
                                 "username": username, "address": address, "mobile": mobile}
                         logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]

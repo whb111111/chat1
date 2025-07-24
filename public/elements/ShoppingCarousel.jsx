@@ -9,9 +9,10 @@ import {
 import { Button } from '@/components/ui/button';
 
 export default function ShoppingCarousel() {
-    const { items } = props;
+    const { mart_type, items } = props;
     const handleSelection = (event, id) => {
-        callAction(Object.assign({"name": "shopping_carousel", "payload": {"id": id}}))
+        console.log(`mart_type: ${mart_type}, id: ${id}`)
+        callAction(Object.assign({"name": "shopping_carousel", "payload": {"mart_type": mart_type, "id": id}}))
     }
     return (
         <Carousel opts={{align: "start"}} className="w-full h-auto max-w-4xl mx-auto">

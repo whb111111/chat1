@@ -6,13 +6,14 @@ import { useState } from 'react';
 
 export default function ShoppingMart() {
   // Destructure the new props for image and updated description
-  const { id, brand, name, price, shop, image_url, os, screen, storage, memory, weight } = props;
+  const { mart_type, id, brand, name, price, shop, image_url, os, screen, storage, memory, weight } = props;
 
   const [ isConfirm, setConfirm ] = useState(false);
 
   const handleConfirm = (event, id) => {
+    console.log(`mart_type: ${mart_type}, id: ${id}`)
     setConfirm(true)
-    callAction(Object.assign({"name": "shopping_confirm", "payload": {"id": id}}))
+    callAction(Object.assign({"name": "shopping_confirm", "payload": {"mart_type": mart_type, "id": id}}))
   }
 
   return (
