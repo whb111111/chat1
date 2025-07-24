@@ -24,6 +24,8 @@ import redis
 from typing import Any
 from urllib.parse import urljoin
 
+from shopping_mall import ShoppingMall
+
 # ────────────────── 本地“数据库” ──────────────────
 ITEMS_DB: dict[str, dict] = {
     # 每条记录至少包含 id/brand/name/price/thumbnail_url/specs
@@ -412,6 +414,17 @@ async def on_click_checkout(action: cl.Action):
 
     mart_type = action.payload["mart_type"]
     item_selection = mart_item_adapter(mart_type, id)
+
+    if mart_type == "shopping_mall":
+        mall_username = f"{username}@zen7.com"
+        mall_address_name = f"address_of_{username}"
+        mall_address = address
+        mall_mobile = mobile
+        product_id = id
+        quantity = 1
+        ShoppingMall.session_aware(mall_username).create_order(
+            address_name=mall_address_name, address=mall_address, mobile=mall_mobile, 
+            product_id=product_id, quantity=quantity)        
 
     if payment_type == "usdc" and "status" in action.payload:
         status = action.payload["status"]
