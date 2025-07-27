@@ -4,9 +4,22 @@ import requests
 from urllib.parse import urljoin
 import json
 
+from dotenv import load_dotenv
+import os
+import redis
+
+load_dotenv()
+
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
 class ShoppingMall:
    
     base_url: str = "http://api.shop.sr007.com"
+    prefix: str = "mall_"
 
     @classmethod
     def _handle_request(cls, name: str, method: str, url_path: str, payload: dict[str, Any] = None, token: str = None, content_type: str = "application/json") -> dict[str, Any] | RuntimeError:
@@ -40,9 +53,9 @@ class ShoppingMall:
             raise RuntimeError(f"Failed to request url: {request_url} with status code: {resp.status_code}")
 
     @classmethod
-    def register(cls, username: str, password: str) -> dict[str, Any]:
+    def register(cls, wallet_address: str, username: str, password: str) -> dict[str, Any]:
         return cls._handle_request(name="register", method="post", url_path="/app/index/user/register", 
-            payload={"username": username, "password": password, "repassword": password})
+            payload={"wallet_address": wallet_address, "username": username, "password": password, "repassword": password})
 
     @classmethod
     def login(cls, username: str, password: str) -> dict[str, Any]:
@@ -51,20 +64,46 @@ class ShoppingMall:
             content_type="application/x-www-form-urlencoded")
 
     @classmethod
-    def session_aware(cls, username: str, password: str = "123456"):
+    def user_exists(cls, wallet_address: str) -> dict[str, Any]:
+        return cls._handle_request(name="user_exists", method="get", url_path=f"/app/index/user/info?wallet_address={wallet_address}")
+    
+    @classmethod
+    def get_account_session(cls, wallet_address: str) -> dict[str, Any]:
+        key = f"{cls.prefix}{wallet_address}"
+        stored_account = redis_client.get(key)
+        if stored_account:
+            payload = json.loads(stored_account)
+            logger.info(f"=== Got account from stored_account: {payload}")
+            return payload
+        return None
+
+    @classmethod
+    def session_aware(cls, wallet_address: str, username: str = None, password: str = None):
         try:
-            register_res = cls.register(username=username, password=password)
-            if register_res["status"] == "success":
-                logger.info(f"=== Registered new username: {username}")
-            res = cls.login(username=username, password=password)
-            if res["status"] == "success":
-                user_id = res["data"]["id"]
-                token = res["data"]["token"]
-                logger.info(f"=== Got user_id: {user_id}, username: {username}, token: {token} for session aware.")
+            account_session = cls.get_account_session(wallet_address)
+            if account_session:
+                user_id = account_session["user_id"]
+                token = account_session["token"]
                 return cls(user_id, token)
             else:
-                logger.error(f"=== Failed to request session aware user: {username} with response: {res["msg"]}")
-                return None
+                register_res = cls.register(wallet_address=wallet_address, username=username, password=password)
+                if register_res["status"] == "success":
+                    logger.info(f"=== Registered new username: {username}")
+                res = cls.login(username=username, password=password)
+                if res["status"] == "success":
+                    user_id = res["data"]["id"]
+                    username = res["data"]["username"]
+                    token = res["data"]["token"]
+                    payload = {"user_id": user_id, "username": username, "token": token}                    
+
+                    key = f"{cls.prefix}{wallet_address}"
+                    redis_client.set(key, json.dumps(payload))
+
+                    logger.info(f"=== Got user_id: {user_id}, username: {username}, token: {token} for session aware.")
+                    return cls(user_id, token)
+                else:
+                    logger.error(f"=== Failed to request session aware user: {username} with response: {res["msg"]}")
+                    return None
         except RuntimeError as e:
             logger.error(f"=== Failed to get session info with username: {username} as {e}")
             None
@@ -110,13 +149,20 @@ class ShoppingMall:
             payload=payload, content_type="application/x-www-form-urlencoded", token=self.token)
     
 if __name__ == "__main__":
-    # resp = ShoppingMall.register(username="wknet123@zen6.com", password="1234")
+    # resp = ShoppingMall.register(wallet_address="0x1234567890", username="wknet123@zen8.com", password="1234")
     # logger.info(f"Response: {resp}")
-    # resp = ShoppingMall.login(username="wknet123@zen6.com", password="1234")
+    # resp = ShoppingMall.login(username="wang@zen1.com", password="1234")
     # logger.info(f"Response: {resp}")    
     # resp = ShoppingMall.session_aware(username="wknet123@zen6.com", password="1234").create_user_address(address_name="my_address2", address="Shanghai", mobile="1335556666")
     # logger.info(f"Response: {resp}")
-    # resp = ShoppingMall.session_aware(username="wknet123@zen6.com", password="1234").list_user_address()
+    # resp = ShoppingMall.session_aware(wallet_address="0x1234567890", username="wknet123@zen6.com", password="1234").list_user_address()
     # logger.info(f"Response: {resp}")
-    resp = ShoppingMall.session_aware(username="wknet123@zen11.com", password="1234").create_order(address_name="my_address1", address="Sjz", mobile="1335556666", product_id=82, quantity=1)
-    logger.info(f"Response: {resp}")
+    # resp = ShoppingMall.session_aware(username="wknet123@zen11.com", password="1234").create_order(address_name="my_address1", address="Sjz", mobile="1335556666", product_id=82, quantity=1)
+    # logger.info(f"Response: {resp}")
+    # resp = ShoppingMall.get_account_session("0x840708dafdf68f8a66ea822b93b8b7dadc3010f5")
+    # logger.info(f"Response: {resp}")
+
+    # payload = {"user_id": 17, "username": "wang@zen1.com", "token": "ff594c46d90ee2d988270e40f9ccea61"}
+    # redis_client.set("mall_0x840708dafdf68f8a66ea822b93b8b7dadc3010f5_1", json.dumps(payload))
+    resp = redis_client.get("mall_0x840708dafdf68f8a66ea822b93b8b7dadc3010f5_18")
+    logger.info(f"Resp: {resp}")

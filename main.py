@@ -394,15 +394,27 @@ async def on_click_shopping_selection(action: cl.Action):
 @cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):
     logger.info(f"Payload of shopping_confirm: {action.payload}")
+
     mart_type = action.payload["mart_type"]
     id = action.payload["id"]
     item_selection = mart_item_adapter(mart_type, id)
     id_index = resolve_shopping_item_id_index(mart_type, id)
     props = {"id": id, "name": item_selection["name"], "price": item_selection["price"], 
-             "image_url": item_selection["image_url"], "id_index": id_index, "mart_type": mart_type}
-    logger.info(f"Props of shopping")
-    await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()
+            "image_url": item_selection["image_url"], "id_index": id_index, "mart_type": mart_type}
+ 
+    user = cl.user_session.get("user")
+    wallet_address = user.identifier
+    props["wallet_address"] = wallet_address
+
+    mall_account_session = ShoppingMall.get_account_session(wallet_address)
+    mall_account_name = ""
+    if mall_account_session:
+       mall_account_name = mall_account_session["username"]
     
+    props["mall_account_name"] = mall_account_name
+    logger.info(f"Props of shopping_confirm: {props}")
+    await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()        
+        
 @cl.action_callback("shopping_checkout")
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
@@ -416,15 +428,16 @@ async def on_click_checkout(action: cl.Action):
     item_selection = mart_item_adapter(mart_type, id)
 
     if mart_type == "shopping_mall":
-        mall_username = f"{username.lower()}@zen7.com"
-        mall_address_name = f"address_of_{username.lower()}"
+        user = cl.user_session.get("user")
+        wallet_address = user.identifier
+        mall_address_name = f"{username.lower()}"
         mall_address = address
         mall_mobile = mobile
         product_id = id
         quantity = 1
-        ShoppingMall.session_aware(mall_username).create_order(
-            address_name=mall_address_name, address=mall_address, mobile=mall_mobile, 
-            product_id=product_id, quantity=quantity)        
+        ShoppingMall.session_aware(wallet_address=wallet_address
+            ).create_order(address_name=mall_address_name, address=mall_address, 
+                mobile=mall_mobile, product_id=product_id, quantity=quantity)        
 
     if payment_type == "usdc" and "status" in action.payload:
         status = action.payload["status"]

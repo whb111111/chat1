@@ -19,6 +19,7 @@ import redis.asyncio as redis
 from contextlib import asynccontextmanager
 
 from chainlit.utils import mount_chainlit
+from shopping_mall import ShoppingMall
 
 def verify_signature_with_web3(address: str, message: str, signature: str):
     try:
@@ -129,5 +130,68 @@ async def authenticate_metamask(request: Request):
             return JSONResponse({"message": "Signature verification failed."}, status_code=401)
     except Exception as e:
         return JSONResponse({"message": f"Internal server error: {e}"}, status_code=500)
+
+@app.post("/mall/user/register")
+async def mall_user_register(request: Request):
+    try:
+        data = await request.json()
+        wallet_address = data["wallet_address"]
+        email = data["email"]
+        password = data["password"]
+        
+        user_exists_resp = ShoppingMall.user_exists(wallet_address=wallet_address)
+        if user_exists_resp["status"] == "success":
+            return {"status": "failed", "msg": f"User: {email} already exists."}
+        
+        session_state = ShoppingMall.session_aware(wallet_address=wallet_address, username=email, password=password)
+        if session_state:
+            logger.info(f"Registered user_id: {session_state.user_id}, token: {session_state.token}")
+            return {"status": "success"}
+        return {"status": "failed", "msg": "Failed to register user."}
+    except Exception as e:
+        logger.error(f"Failed to request to register mall user.")
+
+@app.get("/mall/user/register")
+async def is_user_registered(request: Request):
+    try:
+        wallet_address = request.query_params.get("wallet_address")
+        logger.info(f"Check wallet_address: {wallet_address} if already registered.")
+        mall_account_session = ShoppingMall.get_account_session(wallet_address=wallet_address)
+        if mall_account_session:
+            return {"is_registered": True}
+        return {"is_registered": False}
+    except Exception as e:
+        logger.error(f"Failed to request to check register user.")
+
+@app.get("/mall/user/address")
+async def list_user_address(request: Request):
+    try:
+        wallet_address = request.query_params.get("wallet_address")
+        logger.info(f"List user address by wallet_address: {wallet_address}")
+        res = ShoppingMall.session_aware(wallet_address=wallet_address).list_user_address()
+        if res["status"] == "success":
+            return res["data"]
+        else:
+            return {"status": "failed", "msg": res["msg"]}
+    except Exception as e:
+         logger.error(f"Failed to request to list user address.")
+
+@app.post("/mall/user/address")
+async def create_user_address(request: Request):
+    try:
+        data = await request.json()
+        wallet_address = data["wallet_address"]
+        address_name = data["address_name"]
+        address = data["address"]
+        mobile = data["mobile"]
+        logger.info(f"Create user address by wallet_address: {wallet_address}")
+        res = ShoppingMall.session_aware(wallet_address=wallet_address
+                ).create_user_address(address_name, address, mobile)
+        if res["status"] == "success":
+            return res["data"]
+        else:
+            return {"status": "failed", "msg": res["msg"]}
+    except Exception as e:
+        logger.error(f"Failed to request to create user address.")
 
 mount_chainlit(app=app, target="main.py", path="/")

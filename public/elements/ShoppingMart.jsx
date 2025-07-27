@@ -13,7 +13,7 @@ export default function ShoppingMart() {
   const handleConfirm = (event, id) => {
     console.log(`mart_type: ${mart_type}, id: ${id}`)
     setConfirm(true)
-    callAction(Object.assign({"name": "shopping_confirm", "payload": {"mart_type": mart_type, "id": id}}))
+    callAction(Object.assign({"name": "shopping_confirm", "payload": {"target": "confirm", "mart_type": mart_type, "id": id}}))
   }
 
   return (
