@@ -290,10 +290,10 @@ async def start(m: cl.Message):
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
-            element = "AgentDetail"
+            element = "AgentList"
             data = parse_agent_data(tool_output)
-            for props in convert_keys_to_dash(data):
-                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+            props = {"agents": data}
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
 
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
