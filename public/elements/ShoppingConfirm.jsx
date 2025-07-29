@@ -292,24 +292,27 @@ export default function ShoppingConfirm() {
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
       <CardContent  className='p-0 pt-3'>
+        <div className="shopConfirmShow">
         <CardDescription className='pt-3'>
           <img
             src={image_url}
             className="w-20 h-auto object-cover " // Adjust size and add float/margin
-            style={{margin:'0.75rem 0 0.75rem 0'}}
+            style={{margin:'0.75rem 1rem 0.75rem 0'}}
           />
         </CardDescription>
         <CardDescription>
-          <div className=" ShopConfirmInfo overflow-hidden">
-            <div>  <Label className="ShopLabelText">Product Name:</Label><br /><span className='ShopLabelValueText'>{name}</span> </div>
+          <div className=" ShopConfirmInfos ">
+            <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
             <div>
-              <Label className="ShopLabelText">Quantity:</Label><br /><span className='ShopLabelValueText'>1</span>
+              <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
             </div>
             <div>
-              <Label className="ShopLabelText">Amount:</Label><br /><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
+              <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
             </div>
           </div>
         </CardDescription>
+        </div>
+        
         <hr />
         <CardDescription className='pb-3 pt-3'>
           {!(isAddNew || isConfirm) && (
@@ -351,7 +354,7 @@ export default function ShoppingConfirm() {
             <>
               <div style={{ padding: '0.75rem 0' }}>
                 <div className="ShopMarkTopInfo">
-                  <div className="mr-3">
+                  <div className="mr-3" style={{marginRight:'16px'}}>
                     <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
                     <Input id="txtName" className={{  }}  style={{marginTop:'0.75rem'}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
                     {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
@@ -413,14 +416,7 @@ export default function ShoppingConfirm() {
       <CardFooter className=' ShopConfirmFooterDom p-0 pt-2 pb-2'>
         {isVisible ? (
           <>
-            <div className="  clickButton wechatPayButton" onClick={(event) => handleWeChatCheckout(event, id)}>
-              <img src="public/images/wechat-pay-logo.png" className="mr-1" />
-              Wechat Pay
-            </div>
-            <div className="  clickButton aliPayButton" onClick={(event) => handleAliPayCheckout(event, id)}>
-              <img src="public/images/alipay-logo.png" className="mr-1 " />
-              Alipay
-            </div>
+           
             <div className=" clickButton payPalButton" onClick={(event) => handlePayPalCheckout(event, id)}>
               <img src="public/images/paypal-logo.png" className="mr-1 " />
               PayPal
@@ -428,6 +424,14 @@ export default function ShoppingConfirm() {
             <div className="clickButton usdcPayButton" onClick={(event) => handleUSDCCheckout(event, id)}>
               <img src="public/images/usdc-logo.png" className="mr-1 " />
               USDC
+            </div>
+            <div className="  clickButton wechatPayButton" onClick={(event) => handleWeChatCheckout(event, id)}>
+              <img src="public/images/wechat-pay-logo.png" className="mr-1" />
+              Wechat Pay
+            </div>
+            <div className="  clickButton aliPayButton" onClick={(event) => handleAliPayCheckout(event, id)}>
+              <img src="public/images/alipay-logo.png" className="mr-1 " />
+              Alipay
             </div>
           </>
         ) : ""}
