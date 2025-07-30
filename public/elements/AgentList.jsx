@@ -107,7 +107,7 @@ export default function AgentList() {
 // Individual Agent card component
 function AgentCard({ props, className }) {
   const { agentid } = props
-  const FetchUrl = 'http://123.125.194.103:18000'
+  const FetchUrl = ''
   const Authorization = localStorage.getItem('user') ? `Bearer ${localStorage.getItem('user') && JSON.parse(localStorage.getItem('user')).access_token}` : `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTQ1MzcxNjgsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.mU75j76lKHbpBDG4AbkC0HDL4K62NIgcusFOItsVqR8`
   const Tabs = ["Overview", "Server Config", "Comments"];
   // Tab state management
