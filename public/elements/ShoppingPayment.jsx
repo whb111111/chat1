@@ -79,6 +79,7 @@ export default function ShoppingPayment() {
               <CardDescription className='pt-3'>
                 <img
                   alt={name}
+                  src={image_url}
                   className="h-auto object-cover " // Adjust size and add float/margin
                   style={{ margin: '0.75rem 1rem 0.75rem 0', width: '124px' }}
                 />

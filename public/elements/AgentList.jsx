@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog"
+import { Toaster, toast } from 'sonner'
 
 export default function AgentList() {
   console.log(props);
@@ -36,6 +37,8 @@ export default function AgentList() {
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-4">
+      {/* <Toaster richColors /> */}
+
       {/* List header information */}
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-semibold">Agent List ({agents.length} agents)</h2>
@@ -53,7 +56,7 @@ export default function AgentList() {
 
       {/* Pagination controls */}
       {totalPages > 1 && (
-        <div className="flex  items-center gap-2 mt-6" style={{justifyContent:'flex-end'}}>
+        <div className="flex  items-center gap-2 mt-6" style={{ justifyContent: 'flex-end' }}>
           <Button
             variant="outline"
             size="sm"
@@ -103,36 +106,35 @@ export default function AgentList() {
 
 // Individual Agent card component
 function AgentCard({ props, className }) {
+  const { agentid } = props
+  const FetchUrl = 'http://123.125.194.103:18000'
+  const Authorization = localStorage.getItem('user') ? `Bearer ${localStorage.getItem('user') && JSON.parse(localStorage.getItem('user')).access_token}` : `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTQ1MzcxNjgsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.mU75j76lKHbpBDG4AbkC0HDL4K62NIgcusFOItsVqR8`
   const Tabs = ["Overview", "Server Config", "Comments"];
   // Tab state management
   const [activeTab, setActiveTab] = useState(0);
   // Dialog state and comment state
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [commentList, setcommentList] = useState([])
   // Share dialog state
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [shareText, setShareText] = useState("");
+  const [currShareId, setcurrShareId] = useState('')
   // Collapse state
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const [likesCount, setLikesCount] = useState(props.likes || 50);
-  const [sharesCount, setSharesCount] = useState(props.shares || 23);
-  const [commentsCount, setCommentsCount] = useState(props.comments || 12);
-  const [heartsCount, setHeartsCount] = useState(props.hearts || 18);
+  const [likesCount, setLikesCount] = useState(0);
+  const [sharesCount, setSharesCount] = useState(0);
+  const [commentsCount, setCommentsCount] = useState(0);
+  const [heartsCount, setHeartsCount] = useState(0);
+  const [isLiked, setisLiked] = useState(false)
+  const [isHearted, setisHearted] = useState(false)
 
   // Share functionality handler
   const handleShare = (platform) => {
-    const shareUrl = window.location.href;
-    const text = encodeURIComponent(shareText || "Share this interesting Agent!");
+    console.log(currShareId, platform);
+    ToShare(currShareId, platform)
 
-    if (platform === 'twitter') {
-      window.open(`https://twitter.com/intent/tweet?text=${text}&url=${shareUrl}`, '_blank');
-    } else if (platform === 'facebook') {
-      window.open(`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`, '_blank');
-    }
-
-    setSharesCount(prev => prev + 1);
-    setShowShareDialog(false);
   };
 
   const LabelTit = (value) => {
@@ -146,61 +148,195 @@ function AgentCard({ props, className }) {
         break;
     }
   }
-  //get count
-  const getAgentInfo = async (id)=>{
-   
-    try {
-      const res = await fetch(`http://123.125.194.103:18000/api/v1/agents-interact/count/${id}`)
-      console.log('====================================');
-      console.log(res,'ressss');
-      console.log('====================================');
-    } catch (error) {
-      console.log('====================================');
-      console.log(error,'error');
-      console.log('====================================');
-    }
-  }
-// toggle-like
-const ToggleLike = async (id)=>{
-  document.cookie = `access_token=${localStorage.getItem('access_token')};Secure; SameSite=None;Domain=crypato.com`;
+  //get AgentInfo
+  const getAgentInfo = async (id) => {
 
-  try {
-    const res = await fetch(`http://123.125.194.103:18000/api/v1/agents-interact/toggle-like`,{
-      method:'POST',
-    body: JSON.stringify({
-      agent_id: id,
-    }),
-    })
-    console.log('====================================');
-    console.log(res,'ressss');
-    console.log('====================================');
-  } catch (error) {
-    console.log('====================================');
-    console.log(error,'error');
-    console.log('====================================');
-  }
-}
-  useEffect(() => {
-    
-    getAgentInfo('agent_9c0159df797f4ccf')
-  
-    return () => {
-      
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/summary/${id}`,{
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { total_likes, total_favorites, total_shares, total_comments, user_liked, user_favorited } = result
+        setLikesCount(total_likes)
+        setSharesCount(total_shares)
+        setCommentsCount(total_comments)
+        setHeartsCount(total_favorites)
+        setisLiked(user_liked)
+        setisHearted(user_favorited)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
     }
-  }, [])
-  
+  }
+  //get Comments
+  const getAgentCommentlist = async (id) => {
+
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/comments/${id}`,{
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { comments } = result
+        setcommentList(comments)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  // toggle-like
+  const ToggleLike = async (id) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/toggle-like`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { message } = result
+        getAgentInfo(id)
+        toast.success(message)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  // toggle-favorite
+  const ToggleFavorite = async (id) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/toggle-favorite`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { message } = result
+        toast.success(message)
+        getAgentInfo(id)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  //share
+  const ToShare = async (id=currShareId, platform) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/share`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+          platform: platform
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+       
+        toast.success('share success')
+        getAgentInfo(id)
+        const shareUrl = window.location.href;
+        const text = encodeURIComponent(shareText || "Share this interesting Agent!");
+    
+        if (platform === 'twitter') {
+          window.open(`https://twitter.com/intent/tweet?text=${text}&url=${shareUrl}`, '_blank');
+        } else if (platform === 'facebook') {
+          window.open(`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`, '_blank');
+        }
+        setShowShareDialog(false);
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  //comment
+  const ToComment = async (id, contentText) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/comment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+          content: contentText,
+          parent_comment_id: 0,
+          reply_to_comment_id: 0
+
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        toast.success('comment success')
+        setCommentText("");
+        setShowCommentDialog(false);
+        getAgentCommentlist(id)
+
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+
+  useEffect(() => {
+
+    getAgentInfo(agentid)
+    getAgentCommentlist(agentid)
+    return () => {
+
+    }
+  }, [agentid])
+
 
   return (
-    <Card className="w-full">
+    <Card className="w-full mb-4">
       <CardHeader className="AgentCardHeader flex ">
-      <div className="AgentCardHeaderleftDom flex items-center ">
+        <div className="AgentCardHeaderleftDom flex items-center ">
           <Avatar className={className}  >
-           {props.agent_Name?.charAt(0) || "A"}
+            {props.name?.charAt(0).toUpperCase() || "A"}
           </Avatar>
           <CardTitle className="text-base font-medium">
-            {props.agent_Name || 'Unnamed Agent'}
+            {props.name || 'Unnamed Agent'}
           </CardTitle>
-          <>{LabelTit(props.Status)}</>
+          <>{LabelTit(props.status)}</>
         </div>
         <div className="AgentCardHeaderrightDom"></div>
 
@@ -210,38 +346,64 @@ const ToggleLike = async (id)=>{
         <div className="AgentCardContentRight">
           <div className='AgentCardContentRight-iconDom'>
             <div className="flex items-center">
-              <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => 
-                {
-                  setLikesCount(prev => prev + 1)
-                  ToggleLike('agent_9c0159df797f4ccf')
-                }
-                
-                }>
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
+                ToggleLike(props.agentid)
+              }
+              }>
                 <ThumbsUp className="h-4 w-4 text-gray-600" />
-              </button>
+              </button> */}
+              <img src={isLiked ? 'public/images/icon_like_yes.png' : 'public/images/icon_like_no.png'} alt="" srcset="" onClick={() => {
+                ToggleLike(props.agentid)
+              }
+
+              } />
               <span className="text-xs text-gray-500">{likesCount}</span>
             </div>
             <div className="flex  items-center">
-              <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => setHeartsCount(prev => prev + 1)}>
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
+                ToggleFavorite(props.agentid)
+              }}>
                 <Heart className="h-4 w-4 text-red-500" />
-              </button>
+              </button> */}
+              <img src={isHearted ? 'public/images/icon_collect_yes.png' : 'public/images/icon_collect_no.png'} alt="" srcset="" onClick={() => {
+                ToggleFavorite(props.agentid)
+              }} />
               <span className="text-xs text-gray-500">{heartsCount}</span>
             </div>
             <div className="flex  items-center">
-              <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => setShowShareDialog(true)}>
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
+                setcurrShareId(props.agentid)
+                setShowShareDialog(true)
+              }}>
                 <Share2 className="h-4 w-4 text-gray-600" />
-              </button>
+              </button> */}
+              <img src="public/images/icon_comment.png" alt="" srcset="" onClick={() => {
+                setcurrShareId(props.agentid)
+                setShowShareDialog(true)
+              }} />
               <span className="text-xs text-gray-500">{sharesCount}</span>
             </div>
             <div className="flex  items-center">
-              <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => setActiveTab("comments")}>
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={
+                ()=>{
+                  setActiveTab(2)
+                  setIsExpanded(true)
+                }
+              }>
                 <MessageCircle className="h-4 w-4 text-gray-600" />
-              </button>
+              </button> */}
+              <img src="public/images/icon_share.png" alt="" srcset="" onClick={
+                () => {
+                  setActiveTab(2)
+                  setIsExpanded(true)
+                }
+              } />
               <span className="text-xs text-gray-500">{commentsCount}</span>
             </div>
           </div>
+
           <button
-            className="ml-2 p-1 rounded-full hover:bg-gray-100 focus:outline-none"
+            className="ml-2 p-1 rounded-full "
             onClick={() => setIsExpanded(prev => !prev)}
             aria-label={isExpanded ? "Collapse content" : "Expand content"}
           >
@@ -253,112 +415,130 @@ const ToggleLike = async (id)=>{
           </button>
         </div>
       </CardContent>
-   
+
       {isExpanded && (
-        <CardContent>
-              {/* Tab titles */}
+        <CardContent className='AgentCardContentExpand'>
+          {/* Tab titles */}
 
           <div className="isExpandTabsDom">
             {
               Tabs.map((tab, index) => {
-                return <div className={`isExpandItems ${index=== activeTab ? 'active' : ''}`} onClick={()=>setActiveTab(index)}>{tab}</div>
+                return <div className={`isExpandItems ${index === activeTab ? 'active' : ''}`} onClick={() => setActiveTab(index)}>{tab}</div>
               })
             }
           </div>
 
-              {/* Tab content */}
-              <div className="pt-4">
-                {activeTab === 0 && (
-                  <div className="isExpandTab0">
-                    <div className="flex item-center" >
-                      <div className="isExpandTab0Left">
-                        <img src="public/images/agentidIcon.png" alt="" />
-                        <span>Agent ID:</span>
-                      </div>
-                      <span>{props.Agent_ID || ''}</span>
-                    </div>
-                    <div className="flex item-center" >
-                      <div className="isExpandTab0Left">
-                        <img src="public/images/walletIcon.png" alt="" />
-                        <span>Address:</span>
-                      </div>
-                      <span>{props.Owner_Address || ''}</span>
-                    </div>
-                    <div className="flex item-center" >
-                      <div className="isExpandTab0Left">
-                        <img src="public/images/introIcon.png" alt="" />
-                        <span>Introduction:</span>
-                      </div>
-                      <span>{props.agent_desc || ''}</span>
-                    </div>
+          {/* Tab content */}
+          <div className="pt-4">
+            {activeTab === 0 && (
+              <div className="isExpandTab0">
+                <div className="flex item-center" >
+                  <div className="isExpandTab0Left">
+                    <img src="public/images/agentidIcon.png" alt="" />
+                    <span>Agent ID:</span>
                   </div>
-                )}
-
-                
-                {activeTab === 1 && (
-                  <div className="space-y-4">
-                    <Textarea
-                      placeholder="config..."
-                      className="w-full text-xs"
-                      rows={4}
-                      value={JSON.stringify(JSON.parse(props.agent_Config || '{}'), null, 2) || ''}
-                      readOnly
-                    />
-                    <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(JSON.parse(props.agent_Config || '{}'), null, 2))}>
-                      Copy
-                    </Button>
+                  <span>{props.agentid || ''}</span>
+                </div>
+                <div className="flex item-center" >
+                  <div className="isExpandTab0Left">
+                    <img src="public/images/walletIcon.png" alt="" />
+                    <span>Address:</span>
                   </div>
-                )}
-                {activeTab === 2 && (
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <h4 className="text-sm font-medium">Comments (0)</h4>
-                      <div className="text-sm text-muted-foreground">No comments yet</div>
-                    </div>
-                    <Textarea
-                      placeholder="Add a comment..."
-                      className="w-full text-xs"
-                      rows={2}
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                    />
-                    <Button size="sm" onClick={() => setShowCommentDialog(true)}>Submit Comment</Button>
-
-                    {/* Comment dialog */}
-                    <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
-                      <DialogContent className="sm:max-w-md">
-                        <DialogHeader>
-                          <DialogTitle>Confirm to submit comment</DialogTitle>
-                        </DialogHeader>
-                        <div className="py-4">
-                          <p className="text-sm text-muted-foreground mb-2">Are you sure to submit the following comment?</p>
-                          <div className="bg-secondary p-3 rounded-md text-sm">
-                            {commentText || "No comment content"}
-                          </div>
-                        </div>
-                        <DialogFooter className="sm:justify-between">
-                          <DialogClose asChild>
-                            <Button type="button" variant="secondary">
-                              Cancel
-                            </Button>
-                          </DialogClose>
-                          <Button
-                            type="button"
-                            onClick={() => {
-                              // Add submit comment logic here
-                              alert("Comment submitted: " + commentText);
-                              setCommentText("");
-                              setShowCommentDialog(false);
-                            }}
-                          >
-                            Confirm
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
+                  <span>{props.address || ''}</span>
+                </div>
+                <div className="flex item-center" >
+                  <div className="isExpandTab0Left">
+                    <img src="public/images/introIcon.png" alt="" />
+                    <span>Introduction:</span>
                   </div>
-                )}
+                  <span className='tooldes'>{props.toolsdescription || ''}</span>
+                </div>
               </div>
+            )}
+
+
+            {activeTab === 1 && (
+              <div className="space-y-4">
+                <Textarea
+                  placeholder="config..."
+                  className="w-full text-xs"
+                  rows={4}
+                  value={JSON.stringify(JSON.parse(props.config || '{}'), null, 2) || ''}
+                  readOnly
+                />
+                {/* <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(JSON.parse(props.agent_Config || '{}'), null, 2))}>
+                  Copy
+                </Button> */}
+              </div>
+            )}
+
+            {activeTab === 2 && (
+              <div className="space-y-4 ">
+                <div className="space-y-2">
+                  <h3 className="text-sm font-medium">Comments ({commentList.length || '0'})</h3>
+                  {
+                    commentList.length !== 0 ? <div className="commentDom">
+                      {
+                        commentList.map((item,index)=>{
+                          return <div className="commentItem" key={index}>
+                            <div className="commentCon">✨{item.content}</div>
+                            {/* <div className="commentUser">
+                              <span>{item.user_id}</span>
+                              <span>{item.created_at}</span>
+                            </div> */}
+                          </div>
+                        })
+                      }
+                    </div>:  <div className="text-sm text-muted-foreground">No comments yet</div>
+                  }
+                 
+                </div>
+                <Textarea
+                  placeholder="Add a comment..."
+                  className="isExpandTab2TextArea"
+                  rows={2}
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                />
+                <Button size="sm" onClick={() => setShowCommentDialog(true)}>Submit Comment</Button>
+
+                {/* Comment dialog */}
+                <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Confirm to submit comment</DialogTitle>
+                    </DialogHeader>
+                    <div className="py-4">
+                      <p className="text-sm text-muted-foreground mb-2">Are you sure to submit the following comment?</p>
+                      <div className="bg-secondary p-3 rounded-md text-sm">
+                        {commentText || "--"}
+                      </div>
+                    </div>
+                    <DialogFooter className="sm:justify-between">
+                      <DialogClose asChild>
+                        <Button type="button" variant="secondary">
+                          Cancel
+                        </Button>
+                      </DialogClose>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          // Add submit comment logic here
+                          // alert("Comment submitted: " + commentText);
+                         
+                          ToComment(props.agentid, commentText)
+                           setCommentText("");
+                          setShowCommentDialog(false);
+                        }}
+                      >
+                        Confirm
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
+          </div>
         </CardContent>
       )}
 
@@ -372,17 +552,17 @@ const ToggleLike = async (id)=>{
             <Textarea
               value={shareText}
               onChange={(e) => setShareText(e.target.value)}
-              className="mb-4 text-xs"
+              className="mb-4 text-xs isExpandTab2TextArea"
               placeholder="Write something..."
             />
             <div className="flex justify-center gap-4">
-              <Button onClick={() => handleShare('twitter')} className="flex items-center gap-2 bg-[#1DA1F2] hover:bg-[#1a94e0]">
+              <Button onClick={() => ToShare(currShareId,'twitter')} className="ShareButton TwitterButton">
                 <Twitter className="h-4 w-4" />
                 Twitter
               </Button>
-              <Button onClick={() => handleShare('facebook')} className="flex items-center gap-2 bg-[#4267B2] hover:bg-[#3b5998]">
+              <Button onClick={() => ToShare(currShareId,'facebook')} className="ShareButton FaceButton">
                 <Facebook className="h-4 w-4" />
-                Facebook
+                Facebook  
               </Button>
             </div>
           </div>
