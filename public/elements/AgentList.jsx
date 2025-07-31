@@ -107,8 +107,23 @@ export default function AgentList() {
 // Individual Agent card component
 function AgentCard({ props, className }) {
   const { agentid } = props
-  const FetchUrl = ''
-  const Authorization = localStorage.getItem('user') ? `Bearer ${localStorage.getItem('user') && JSON.parse(localStorage.getItem('user')).access_token}` : `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTQ1MzcxNjgsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.mU75j76lKHbpBDG4AbkC0HDL4K62NIgcusFOItsVqR8`
+  // const FetchUrl = `http://123.125.194.103:18000`
+  const FetchUrl = ``
+  //get cookie
+  const cookies = document.cookie;
+
+  // 解析 Cookie
+  function getCookieValue(name) {
+    const value = `; ${cookies}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+
+  // 获取 cl_access_token 的值
+  const clAccessToken = getCookieValue('cl_access_token');
+  console.log(clAccessToken, 'clAccessToken');
+  const Authorization = clAccessToken ? `Bearer  ${clAccessToken}` : ''
+
   const Tabs = ["Overview", "Server Config", "Comments"];
   // Tab state management
   const [activeTab, setActiveTab] = useState(0);
@@ -152,7 +167,7 @@ function AgentCard({ props, className }) {
   const getAgentInfo = async (id) => {
 
     try {
-      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/summary/${id}`,{
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/summary/${id}`, {
         headers: {
           'Content-Type': 'application/json',
           "Authorization": Authorization
@@ -178,7 +193,7 @@ function AgentCard({ props, className }) {
   const getAgentCommentlist = async (id) => {
 
     try {
-      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/comments/${id}`,{
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/comments/${id}`, {
         headers: {
           'Content-Type': 'application/json',
           "Authorization": Authorization
@@ -248,7 +263,7 @@ function AgentCard({ props, className }) {
     }
   }
   //share
-  const ToShare = async (id=currShareId, platform) => {
+  const ToShare = async (id = currShareId, platform) => {
     try {
       const response = await fetch(`${FetchUrl}/api/v1/agents-interact/share`, {
         method: 'POST',
@@ -263,12 +278,12 @@ function AgentCard({ props, className }) {
       })
       if (response.ok && response.status === 200) {
         const result = await response.json();
-       
+
         toast.success('share success')
         getAgentInfo(id)
         const shareUrl = window.location.href;
         const text = encodeURIComponent(shareText || "Share this interesting Agent!");
-    
+
         if (platform === 'twitter') {
           window.open(`https://twitter.com/intent/tweet?text=${text}&url=${shareUrl}`, '_blank');
         } else if (platform === 'facebook') {
@@ -479,7 +494,7 @@ function AgentCard({ props, className }) {
                   {
                     commentList.length !== 0 ? <div className="commentDom">
                       {
-                        commentList.map((item,index)=>{
+                        commentList.map((item, index) => {
                           return <div className="commentItem" key={index}>
                             <div className="commentCon">✨{item.content}</div>
                             {/* <div className="commentUser">
@@ -489,9 +504,9 @@ function AgentCard({ props, className }) {
                           </div>
                         })
                       }
-                    </div>:  <div className="text-sm text-muted-foreground">No comments yet</div>
+                    </div> : <div className="text-sm text-muted-foreground">No comments yet</div>
                   }
-                 
+
                 </div>
                 <Textarea
                   placeholder="Add a comment..."
@@ -525,9 +540,9 @@ function AgentCard({ props, className }) {
                         onClick={() => {
                           // Add submit comment logic here
                           // alert("Comment submitted: " + commentText);
-                         
+
                           ToComment(props.agentid, commentText)
-                           setCommentText("");
+                          setCommentText("");
                           setShowCommentDialog(false);
                         }}
                       >
@@ -556,13 +571,13 @@ function AgentCard({ props, className }) {
               placeholder="Write something..."
             />
             <div className="flex justify-center gap-4">
-              <Button onClick={() => ToShare(currShareId,'twitter')} className="ShareButton TwitterButton">
+              <Button onClick={() => ToShare(currShareId, 'twitter')} className="ShareButton TwitterButton">
                 <Twitter className="h-4 w-4" />
                 Twitter
               </Button>
-              <Button onClick={() => ToShare(currShareId,'facebook')} className="ShareButton FaceButton">
+              <Button onClick={() => ToShare(currShareId, 'facebook')} className="ShareButton FaceButton">
                 <Facebook className="h-4 w-4" />
-                Facebook  
+                Facebook
               </Button>
             </div>
           </div>
