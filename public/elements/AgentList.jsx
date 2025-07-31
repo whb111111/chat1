@@ -108,7 +108,7 @@ export default function AgentList() {
 function AgentCard({ props, className }) {
   const { agentid } = props
   // const FetchUrl = `http://123.125.194.103:18000`
-  const FetchUrl = ``
+  const FetchUrl = `https://api.zen7.com`
   //get cookie
   const cookies = document.cookie;
 
