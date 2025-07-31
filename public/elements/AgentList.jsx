@@ -121,7 +121,7 @@ function AgentCard({ props, className }) {
 
   // 获取 cl_access_token 的值
   const clAccessToken = getCookieValue('cl_access_token');
-  console.log(clAccessToken, 'clAccessToken');
+  // console.log(clAccessToken, 'clAccessToken');
   const Authorization = clAccessToken ? `Bearer  ${clAccessToken}` : ''
 
   const Tabs = ["Overview", "Server Config", "Comments"];
