@@ -122,6 +122,11 @@ function AgentCard({ props, className }) {
   // 获取 cl_access_token 的值
   const clAccessToken = getCookieValue('cl_access_token');
   // console.log(clAccessToken, 'clAccessToken');
+  // const userStr = localStorage.getItem('userToken');
+
+  // const Authorization = userStr ? `Bearer ${userStr}` : ''
+  // console.log(Authorization, 'Authorization');
+
   const Authorization = clAccessToken ? `Bearer  ${clAccessToken}` : ''
 
   const Tabs = ["Overview", "Server Config", "Comments"];
@@ -361,17 +366,12 @@ function AgentCard({ props, className }) {
         <div className="AgentCardContentRight">
           <div className='AgentCardContentRight-iconDom'>
             <div className="flex items-center">
-              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
+              
+              {/* <img src={isLiked ? 'public/images/icon_like_yes.png' : 'public/images/icon_like_no.png'} alt="" srcset="" /> */}
+              <ThumbsUp className={`h-4 w-4  ${isLiked ? 'text-red-500' : ''}`} onClick={() => {
                 ToggleLike(props.agentid)
               }
-              }>
-                <ThumbsUp className="h-4 w-4 text-gray-600" />
-              </button> */}
-              <img src={isLiked ? 'public/images/icon_like_yes.png' : 'public/images/icon_like_no.png'} alt="" srcset="" onClick={() => {
-                ToggleLike(props.agentid)
-              }
-
-              } />
+              }  />
               <span className="text-xs text-gray-500">{likesCount}</span>
             </div>
             <div className="flex  items-center">
@@ -380,7 +380,10 @@ function AgentCard({ props, className }) {
               }}>
                 <Heart className="h-4 w-4 text-red-500" />
               </button> */}
-              <img src={isHearted ? 'public/images/icon_collect_yes.png' : 'public/images/icon_collect_no.png'} alt="" srcset="" onClick={() => {
+              {/* <img src={isHearted ? 'public/images/icon_collect_yes.png' : 'public/images/icon_collect_no.png'} alt="" srcset="" onClick={() => {
+                ToggleFavorite(props.agentid)
+              }} /> */}
+              <Heart className={`h-4 w-4 ${isHearted? 'text-red-500' :''}`} onClick={() => {
                 ToggleFavorite(props.agentid)
               }} />
               <span className="text-xs text-gray-500">{heartsCount}</span>
@@ -392,7 +395,11 @@ function AgentCard({ props, className }) {
               }}>
                 <Share2 className="h-4 w-4 text-gray-600" />
               </button> */}
-              <img src="public/images/icon_comment.png" alt="" srcset="" onClick={() => {
+              {/* <img src="public/images/icon_comment.png" alt="" srcset="" onClick={() => {
+                setcurrShareId(props.agentid)
+                setShowShareDialog(true)
+              }} /> */}
+               <Share2 className="h-4 w-4 " onClick={() => {
                 setcurrShareId(props.agentid)
                 setShowShareDialog(true)
               }} />
@@ -407,7 +414,13 @@ function AgentCard({ props, className }) {
               }>
                 <MessageCircle className="h-4 w-4 text-gray-600" />
               </button> */}
-              <img src="public/images/icon_share.png" alt="" srcset="" onClick={
+              {/* <img src="public/images/icon_share.png" alt="" srcset="" onClick={
+                () => {
+                  setActiveTab(2)
+                  setIsExpanded(true)
+                }
+              } /> */}
+               <MessageCircle className="h-4 w-4 " onClick={
                 () => {
                   setActiveTab(2)
                   setIsExpanded(true)
