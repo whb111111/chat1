@@ -127,7 +127,7 @@ function AgentCard({ props, className }) {
   // const Authorization = userStr ? `Bearer ${userStr}` : ''
   // console.log(Authorization, 'Authorization');
 
-  const Authorization = clAccessToken ? `Bearer  ${clAccessToken}` : ''
+  const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
 
   const Tabs = ["Overview", "Server Config", "Comments"];
   // Tab state management
