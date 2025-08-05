@@ -4,79 +4,137 @@ import { Label } from '@/components/ui/label';
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const {payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url} = props;
+  const { payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url } = props;
   function resolve_status_response(p_status) {
     title = "Please scan the QR code to complete the payment."
     if (payment_type == "paypal") {
       title = "Please click the buttons to complete the payment."
     }
-    switch(p_status) {
+    switch (p_status) {
       case "init":
-        return {"title": title, "response": (
-          <div className="flex justify-center">
-          {payment_type == "alipay" ? (
-            <iframe height="210px" width="210px" src={qr_url} ></iframe>
-          ) : payment_type == "wechat" ? (
-          <img src={qr_url} alt="QR for payment" className="w-[50px] h-auto mb-4 rounded-md object-cover" />
-          ) : payment_type == "paypal" ? (
-            <iframe height="110px" width="410px" src={qr_url} ></iframe>
-          ) : ""}
-          </div>
-        )}
+        return {
+          "title": title, "response": (
+            <div className="flex justify-center">
+              {payment_type == "alipay" ? (
+                <iframe height="210px" width="210px" src={qr_url} ></iframe>
+              ) : payment_type == "wechat" ? (
+                <img src={qr_url} alt="QR for payment" className="w-[146px] h-auto mb-4 rounded-md object-cover" />
+              ) : payment_type == "paypal" ? (
+                <iframe height="110px" width="410px" src={qr_url} ></iframe>
+              ) : ""}
+            </div>
+          )
+        }
       case "finish":
-        return {"title": "Payment completed", "response": (
-        <>
-        {payment_type == "usdc" ? (
-          <>
-            <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
-          </>
-        ):(
-          <>
-            <p className="font-bold">Order No.:&nbsp;<Label>{order_id}</Label></p>
-            <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
-          </>)}
-        </>)};
+        return {
+          "title": "Payment completed", "response": (
+            <>
+              <div className="finishShowDom pb-3">
+                <img src="public/images/success.png" alt="" className="w-[40px] pt-6 pb-4" />
+                <div className='paySuccessText'>Payment successful !</div>
+              </div>
+              {payment_type == "usdc" ? (
+                <>
+                  <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+                </>
+              ) : (
+                <>
+                  <div className='ShopMarkDesContent pb-3'>
+                    <p className="mb-1">
+                      <div className="ShopLabelText">Order No</div>
+                      <Label className='ShopLabelValueText'>{order_id}</Label></p>
+                    <p className="mb-1">
+                      <div className="ShopLabelText">Payment</div>
+                      <Label className='ShopLabelValueText' >{payment_type}</Label></p>
+                  </div>
+
+                </>
+
+              )}
+            </>)
+        };
       case "canceled":
-        return {"title": "Payment canceled", "response": (<p className="font-bold">Operation timed out, transaction canceled.</p>)};
+        return { "title": "Payment canceled", "response": (<p className="">Operation timed out, transaction canceled.</p>) };
       case "failed":
-        return {"title": "Payment failed", "response": (<p className="font-bold">{err_message || "Unknown error, transaction failed." }</p>)};
+        return { "title": "Payment failed", "response": (<p className="font-bold">{err_message || "Unknown error, transaction failed."}</p>) };
     }
   }
   current_response = resolve_status_response(status);
-  console.log(current_response);
+
   return (
-    <Card className="w-[300px]"> {/* Add Tailwind CSS classes for styling */}
-      <CardHeader>
-        <CardTitle>
+    <Card className="" style={{ border: 'none', boxShadow: 'none' }} > {/* Add Tailwind CSS classes for styling */}
+      <CardHeader className='p-0'>
+        <CardTitle className='p-3 ShopConfirmCardTit'>
           {current_response.title}
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className='p-0 pt-6'>
         {current_response.response}
-        <br />
+
+
         {status == "finish" && (
-        <CardDescription>
-          <img
+          <CardDescription className='pt-3'>
+            <hr />
+            <div className="shopConfirmShow">
+              <CardDescription className='pt-3'>
+                <img
+                  alt={name}
+                  src={image_url}
+                  className="h-auto object-cover " // Adjust size and add float/margin
+                  style={{ margin: '0.75rem 1rem 0.75rem 0', width: '124px' }}
+                />
+              </CardDescription>
+              <CardDescription>
+                <div className=" ShopConfirmInfos ">
+                  <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
+                  <div>
+                    <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
+                  </div>
+                  <div>
+                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
+                  </div>
+                </div>
+              </CardDescription>
+            </div>
+            {/* <img
               src={image_url}
-              alt={name ? `${name} thumbnail` : "Product thumbnail"}
-              className="w-20 h-auto object-cover float-left mr-3 mb-2" // Adjust size and add float/margin
-          />
-          <Label className="font-bold">Product Name:</Label>&nbsp;<span>{name}</span><br />
-          <Label className="font-bold">Quantity:</Label>&nbsp;<span>1</span><br />
-          <Label className="font-bold">Amount:</Label>&nbsp;<span style={{"color": "red"}}>${price}</span><br />
-          <br />
-          <Label className="font-bold">Recipient information:</Label>
-          <hr />
-          <Label className="font-bold">Name:</Label>&nbsp;
-          <p>{username}</p>
-          <br/>
-          <Label className="font-bold">Address:</Label>&nbsp;
-          <p>{address}</p>
-          <br/>
-          <Label className="font-bold">Mobile Phone:</Label>&nbsp;
-          <p>{mobile}</p>
-          <br/>
-        </CardDescription>
+              alt={name}
+              style={{ width: '124px' }}
+              className="w-[124px] h-auto object-cover  mb-2 mt-6" // Adjust size and add float/margin
+            />
+            <CardDescription>
+              <div className=" ShopConfirmInfo overflow-hidden">
+                <div>  <Label className="ShopLabelText">Product Name:</Label><br /><span className='ShopLabelValueText'>{name}</span> </div>
+                <div>
+                  <Label className="ShopLabelText">Quantity:</Label><br /><span className='ShopLabelValueText'>1</span>
+                </div>
+                <div>
+                  <Label className="ShopLabelText">Amount:</Label><br /><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
+                </div>
+              </div>
+            </CardDescription> */}
+            <hr />
+            <CardDescription className='pt-6'>
+              <Label className="ShopLabelValueText">Recipient information:</Label>
+              <div className="ShopMarkTopInfo pt-4">
+                <div className='mr-3'>
+                  <div className="ShopConfirmLabelText pb-2">Name:</div>
+                  <div className="ShopMarkValueShow pl-3">{username}</div>
+                </div>
+
+                <div>
+                  <div className="ShopConfirmLabelText pb-2">Mobile Phone:</div>
+                  <div className="ShopMarkValueShow pl-3">{mobile}</div>
+
+                </div>
+              </div>
+              <div className="ShopMarkBottomInfo pt-3 ">
+                <div className="ShopConfirmLabelText pb-2">Address:</div>
+                <div className="ShopMarkValueShow pl-3">{address}</div>
+              </div>
+            </CardDescription>
+
+          </>
         )}
       </CardContent>
       <CardFooter>

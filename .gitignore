@@ -14,3 +14,4 @@ blockchainmcp/blockchain/__pycache__/__init__.cpython-312.pyc
 .files
 *.out
 logs
+.vscode/launch.json

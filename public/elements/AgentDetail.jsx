@@ -34,7 +34,7 @@ export default function AgentDetailCard() {
   
   // 分享功能处理函数
   const handleShare = (platform) => {
-    const shareUrl = window.location.href;
+    const shareUrl = "https://platform.zen7.com";
     const text = encodeURIComponent(shareText || "分享这个有趣的Agent!");
     
     if (platform === 'twitter') {

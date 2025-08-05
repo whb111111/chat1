@@ -1,0 +1,620 @@
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { useEffect, useState } from "react"
+import { Clock, User, Tag, ThumbsUp, Share2, MessageCircle, Heart, ChevronDown, ChevronUp, Twitter, Facebook, Wallet, ChevronLeft, ChevronRight } from "lucide-react"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
+import { Toaster, toast } from 'sonner'
+
+export default function AgentList() {
+  console.log(props);
+  // Pagination related state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5; // Display 5 cards per page
+
+  // Ensure props is an array
+  const agents = Array.isArray(props?.agents) ? props.agents : [];
+
+  // Calculate pagination data
+  const totalPages = Math.ceil(agents.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentAgents = agents.slice(startIndex, endIndex);
+
+  // Pagination control function
+  const goToPage = (page) => {
+    setCurrentPage(Math.max(1, Math.min(page, totalPages)));
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto space-y-4">
+      {/* <Toaster richColors /> */}
+
+      {/* List header information */}
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-xl font-semibold">Agent List ({agents.length} agents)</h2>
+        <div className="text-sm text-gray-500">
+          Page {currentPage} of {totalPages}
+        </div>
+      </div>
+
+      {/* Agent card list */}
+      <div className="space-y-3">
+        {currentAgents.map((agent, index) => (
+          <AgentCard key={agent.Agent_ID || index} props={agent} className={(index % 3) === 0 ? 'AgentCard1' : (index % 3) === 1 ? 'AgentCard2' : 'AgentCard3'} />
+        ))}
+      </div>
+
+      {/* Pagination controls */}
+      {totalPages > 1 && (
+        <div className="flex  items-center gap-2 mt-6" style={{ justifyContent: 'flex-end' }}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => goToPage(currentPage - 1)}
+            disabled={currentPage === 1}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Previous
+          </Button>
+
+          {/* Page number buttons */}
+          <div className="flex gap-1">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <Button
+                key={page}
+                variant={currentPage === page ? "default" : "outline"}
+                size="sm"
+                onClick={() => goToPage(page)}
+                className="min-w-[40px]"
+              >
+                {page}
+              </Button>
+            ))}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => goToPage(currentPage + 1)}
+            disabled={currentPage === totalPages}
+          >
+            Next
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {agents.length === 0 && (
+        <div className="text-center py-12 text-gray-500">
+          <p>No agents found</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Individual Agent card component
+function AgentCard({ props, className }) {
+  const { agentid } = props
+  // const FetchUrl = `http://123.125.194.103:18000`
+  const FetchUrl = `https://api.zen7.com`
+  //get cookie
+  const cookies = document.cookie;
+
+  // 解析 Cookie
+  function getCookieValue(name) {
+    const value = `; ${cookies}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+
+  // 获取 cl_access_token 的值
+  const clAccessToken = getCookieValue('cl_access_token');
+  // console.log(clAccessToken, 'clAccessToken');
+  // const userStr = localStorage.getItem('userToken');
+
+  // const Authorization = userStr ? `Bearer ${userStr}` : ''
+  // console.log(Authorization, 'Authorization');
+
+  const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
+
+  const Tabs = ["Overview", "Server Config", "Comments"];
+  // Tab state management
+  const [activeTab, setActiveTab] = useState(0);
+  // Dialog state and comment state
+  const [showCommentDialog, setShowCommentDialog] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [commentList, setcommentList] = useState([])
+  // Share dialog state
+  const [showShareDialog, setShowShareDialog] = useState(false);
+  const [shareText, setShareText] = useState("");
+  const [currShareId, setcurrShareId] = useState('')
+  // Collapse state
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const [likesCount, setLikesCount] = useState(0);
+  const [sharesCount, setSharesCount] = useState(0);
+  const [commentsCount, setCommentsCount] = useState(0);
+  const [heartsCount, setHeartsCount] = useState(0);
+  const [isLiked, setisLiked] = useState(false)
+  const [isHearted, setisHearted] = useState(false)
+
+  // Share functionality handler
+  const handleShare = (platform) => {
+    console.log(currShareId, platform);
+    ToShare(currShareId, platform)
+
+  };
+
+  const LabelTit = (value) => {
+    switch (value) {
+      case 'READY':
+        return <div className="ReadyLabel LabelTip">{value}</div>
+        break;
+
+      default:
+        return <div className="PendingLabel LabelTip">{value}</div>
+        break;
+    }
+  }
+  //get AgentInfo
+  const getAgentInfo = async (id) => {
+
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/summary/${id}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { total_likes, total_favorites, total_shares, total_comments, user_liked, user_favorited } = result
+        setLikesCount(total_likes)
+        setSharesCount(total_shares)
+        setCommentsCount(total_comments)
+        setHeartsCount(total_favorites)
+        setisLiked(user_liked)
+        setisHearted(user_favorited)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  //get Comments
+  const getAgentCommentlist = async (id) => {
+
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/comments/${id}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { comments } = result
+        setcommentList(comments)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  // toggle-like
+  const ToggleLike = async (id) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/toggle-like`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { message } = result
+        getAgentInfo(id)
+        toast.success(message)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  // toggle-favorite
+  const ToggleFavorite = async (id) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/toggle-favorite`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { message } = result
+        toast.success(message)
+        getAgentInfo(id)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  //share
+  const ToShare = async (id = currShareId, platform) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/share`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+          platform: platform
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+
+        toast.success('share success')
+        getAgentInfo(id)
+        const shareUrl = window.location.href;
+        const text = encodeURIComponent(shareText || "Share this interesting Agent!");
+
+        if (platform === 'twitter') {
+          window.open(`https://twitter.com/intent/tweet?text=${text}&url=${shareUrl}`, '_blank');
+        } else if (platform === 'facebook') {
+          window.open(`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`, '_blank');
+        }
+        setShowShareDialog(false);
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  //comment
+  const ToComment = async (id, contentText) => {
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/comment`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+        body: JSON.stringify({
+          agent_id: id,
+          content: contentText,
+          parent_comment_id: 0,
+          reply_to_comment_id: 0
+
+        }),
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        toast.success('comment success')
+        setCommentText("");
+        setShowCommentDialog(false);
+        getAgentCommentlist(id)
+
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+
+  useEffect(() => {
+
+    getAgentInfo(agentid)
+    getAgentCommentlist(agentid)
+    return () => {
+
+    }
+  }, [agentid])
+
+
+  return (
+    <Card className="w-full mb-4">
+      <CardHeader className="AgentCardHeader flex ">
+        <div className="AgentCardHeaderleftDom flex items-center ">
+          <Avatar className={className}  >
+            {props.name?.charAt(0).toUpperCase() || "A"}
+          </Avatar>
+          <CardTitle className="text-base font-medium">
+            {props.name || 'Unnamed Agent'}
+          </CardTitle>
+          <>{LabelTit(props.status)}</>
+        </div>
+        <div className="AgentCardHeaderrightDom"></div>
+
+      </CardHeader>
+      <CardContent className='AgentCardContent flex space-between' >
+        <div className="AgentCardContentLeft"></div>
+        <div className="AgentCardContentRight">
+          <div className='AgentCardContentRight-iconDom'>
+            <div className="flex items-center">
+              
+              {/* <img src={isLiked ? 'public/images/icon_like_yes.png' : 'public/images/icon_like_no.png'} alt="" srcset="" /> */}
+              <ThumbsUp className={`h-4 w-4  ${isLiked ? 'text-red-500' : ''}`} onClick={() => {
+                ToggleLike(props.agentid)
+              }
+              }  />
+              <span className="text-xs text-gray-500">{likesCount}</span>
+            </div>
+            <div className="flex  items-center">
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
+                ToggleFavorite(props.agentid)
+              }}>
+                <Heart className="h-4 w-4 text-red-500" />
+              </button> */}
+              {/* <img src={isHearted ? 'public/images/icon_collect_yes.png' : 'public/images/icon_collect_no.png'} alt="" srcset="" onClick={() => {
+                ToggleFavorite(props.agentid)
+              }} /> */}
+              <Heart className={`h-4 w-4 ${isHearted? 'text-red-500' :''}`} onClick={() => {
+                ToggleFavorite(props.agentid)
+              }} />
+              <span className="text-xs text-gray-500">{heartsCount}</span>
+            </div>
+            <div className="flex  items-center">
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
+                setcurrShareId(props.agentid)
+                setShowShareDialog(true)
+              }}>
+                <Share2 className="h-4 w-4 text-gray-600" />
+              </button> */}
+              {/* <img src="public/images/icon_comment.png" alt="" srcset="" onClick={() => {
+                setcurrShareId(props.agentid)
+                setShowShareDialog(true)
+              }} /> */}
+               <Share2 className="h-4 w-4 " onClick={() => {
+                setcurrShareId(props.agentid)
+                setShowShareDialog(true)
+              }} />
+              <span className="text-xs text-gray-500">{sharesCount}</span>
+            </div>
+            <div className="flex  items-center">
+              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={
+                ()=>{
+                  setActiveTab(2)
+                  setIsExpanded(true)
+                }
+              }>
+                <MessageCircle className="h-4 w-4 text-gray-600" />
+              </button> */}
+              {/* <img src="public/images/icon_share.png" alt="" srcset="" onClick={
+                () => {
+                  setActiveTab(2)
+                  setIsExpanded(true)
+                }
+              } /> */}
+               <MessageCircle className="h-4 w-4 " onClick={
+                () => {
+                  setActiveTab(2)
+                  setIsExpanded(true)
+                }
+              } />
+              <span className="text-xs text-gray-500">{commentsCount}</span>
+            </div>
+          </div>
+
+          <button
+            className="ml-2 p-1 rounded-full "
+            onClick={() => setIsExpanded(prev => !prev)}
+            aria-label={isExpanded ? "Collapse content" : "Expand content"}
+          >
+            {isExpanded ? (
+              <ChevronUp className="h-4 w-4 text-gray-500" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-gray-500" />
+            )}
+          </button>
+        </div>
+      </CardContent>
+
+      {isExpanded && (
+        <CardContent className='AgentCardContentExpand'>
+          {/* Tab titles */}
+
+          <div className="isExpandTabsDom">
+            {
+              Tabs.map((tab, index) => {
+                return <div className={`isExpandItems ${index === activeTab ? 'active' : ''}`} onClick={() => setActiveTab(index)}>{tab}</div>
+              })
+            }
+          </div>
+
+          {/* Tab content */}
+          <div className="pt-4">
+            {activeTab === 0 && (
+              <div className="isExpandTab0">
+                <div className="flex item-center" >
+                  <div className="isExpandTab0Left">
+                    <img src="public/images/agentidIcon.png" alt="" />
+                    <span>Agent ID:</span>
+                  </div>
+                  <span>{props.agentid || ''}</span>
+                </div>
+                <div className="flex item-center" >
+                  <div className="isExpandTab0Left">
+                    <img src="public/images/walletIcon.png" alt="" />
+                    <span>Address:</span>
+                  </div>
+                  <span>{props.address || ''}</span>
+                </div>
+                <div className="flex item-center" >
+                  <div className="isExpandTab0Left">
+                    <img src="public/images/introIcon.png" alt="" />
+                    <span>Introduction:</span>
+                  </div>
+                  <span className='tooldes'>{props.toolsdescription || ''}</span>
+                </div>
+              </div>
+            )}
+
+
+            {activeTab === 1 && (
+              <div className="space-y-4">
+                <Textarea
+                  placeholder="config..."
+                  className="w-full text-xs"
+                  rows={4}
+                  value={JSON.stringify(JSON.parse(props.config || '{}'), null, 2) || ''}
+                  readOnly
+                />
+                {/* <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(JSON.parse(props.agent_Config || '{}'), null, 2))}>
+                  Copy
+                </Button> */}
+              </div>
+            )}
+
+            {activeTab === 2 && (
+              <div className="space-y-4 ">
+                <div className="space-y-2">
+                  <h3 className="text-sm font-medium">Comments ({commentList.length || '0'})</h3>
+                  {
+                    commentList.length !== 0 ? <div className="commentDom">
+                      {
+                        commentList.map((item, index) => {
+                          return <div className="commentItem" key={index}>
+                            <div className="commentCon">✨{item.content}</div>
+                            {/* <div className="commentUser">
+                              <span>{item.user_id}</span>
+                              <span>{item.created_at}</span>
+                            </div> */}
+                          </div>
+                        })
+                      }
+                    </div> : <div className="text-sm text-muted-foreground">No comments yet</div>
+                  }
+
+                </div>
+                <Textarea
+                  placeholder="Add a comment..."
+                  className="isExpandTab2TextArea"
+                  rows={2}
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                />
+                <Button size="sm" onClick={() => setShowCommentDialog(true)}>Submit Comment</Button>
+
+                {/* Comment dialog */}
+                <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Confirm to submit comment</DialogTitle>
+                    </DialogHeader>
+                    <div className="py-4">
+                      <p className="text-sm text-muted-foreground mb-2">Are you sure to submit the following comment?</p>
+                      <div className="bg-secondary p-3 rounded-md text-sm">
+                        {commentText || "--"}
+                      </div>
+                    </div>
+                    <DialogFooter className="sm:justify-between">
+                      <DialogClose asChild>
+                        <Button type="button" variant="secondary">
+                          Cancel
+                        </Button>
+                      </DialogClose>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          // Add submit comment logic here
+                          // alert("Comment submitted: " + commentText);
+
+                          ToComment(props.agentid, commentText)
+                          setCommentText("");
+                          setShowCommentDialog(false);
+                        }}
+                      >
+                        Confirm
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      )}
+
+      {/* Share dialog */}
+      <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Share to Social Media</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <Textarea
+              value={shareText}
+              onChange={(e) => setShareText(e.target.value)}
+              className="mb-4 text-xs isExpandTab2TextArea"
+              placeholder="Write something..."
+            />
+            <div className="flex justify-center gap-4">
+              <Button onClick={() => ToShare(currShareId, 'twitter')} className="ShareButton TwitterButton">
+                <Twitter className="h-4 w-4" />
+                Twitter
+              </Button>
+              <Button onClick={() => ToShare(currShareId, 'facebook')} className="ShareButton FaceButton">
+                <Facebook className="h-4 w-4" />
+                Facebook
+              </Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">
+                Cancel
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}
+
+// Tab button component
+function TabButton({ isActive, onClick, children }) {
+  return (
+    <button
+      className={`px-4 py-2 ${isActive ? "border-b-2 border-primary font-medium" : "text-muted-foreground"}`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
