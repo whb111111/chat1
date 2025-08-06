@@ -325,7 +325,7 @@ async def start(m: cl.Message):
             props = {"agents": data}
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name == "summarize_and_format_results":
-            await final_answer.remove()
+            # await final_answer.remove()
             element, props = resolve_shopping_mall_search_results(tool_output)
             logger.info(f"Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
