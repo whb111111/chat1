@@ -36,21 +36,24 @@ class ShoppingMall:
                 resp = requests.post(url=request_url, data=payload, headers=headers)
             elif content_type == "application/json":
                 resp = requests.post(url=request_url, json=payload, headers=headers)
+        res = {}
         if resp.ok:
             raw_content = resp.content.decode("utf-8")
             data = json.loads(raw_content)
             logger.info(f"Response data of {name}: {data}")
             code = data["code"]
-            res = {}
             if code == 0:
                 res["status"] = "success"
                 res["data"] = data["data"]
             elif code == 1:
                 res["status"] = "failed"
                 res["msg"] = data["msg"]
-            return res
         else:
-            raise RuntimeError(f"Failed to request url: {request_url} with status code: {resp.status_code}")
+            msg = f"Requested url: {request_url} with status code: {resp.status_code}"
+            logger.info(msg)
+            res["status"] = "failed"
+            res["msg"] = msg
+        return res
 
     @classmethod
     def register(cls, wallet_address: str, username: str, password: str) -> dict[str, Any]:
@@ -147,6 +150,11 @@ class ShoppingMall:
         }
         return ShoppingMall._handle_request(name="create_order", method="post", url_path="/app/index/order/create", 
             payload=payload, content_type="application/x-www-form-urlencoded", token=self.token)
+    
+    def update_order(self, order_id: str) -> dict[str, Any]:
+        return ShoppingMall._handle_request(name="update_order", method="post", payload={},
+                                             url_path=f"/app/admin/order/pay_success?orderid={order_id}", token=self.token)
+    
     
 if __name__ == "__main__":
     # resp = ShoppingMall.register(wallet_address="0x1234567890", username="wknet123@zen8.com", password="1234")

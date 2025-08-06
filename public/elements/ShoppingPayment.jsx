@@ -133,8 +133,7 @@ export default function ShoppingPayment() {
                 <div className="ShopMarkValueShow pl-3">{address}</div>
               </div>
             </CardDescription>
-
-          </>
+          </CardDescription>
         )}
       </CardContent>
       <CardFooter>

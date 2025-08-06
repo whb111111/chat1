@@ -7,15 +7,17 @@ import { useState } from 'react';
 
 export default function ShoppingMart() {
   // Destructure the new props for image and updated description
-  const { mart_type, id, brand, name, price, shop, image_url, os, screen, storage, memory, weight,description } = props;
+  const { id, brand, name, price, shop, image_url, specs, description } = props;
 
   const [isConfirm, setConfirm] = useState(false);
 
   const handleConfirm = (event, id) => {
-    console.log(`mart_type: ${mart_type}, id: ${id}`)
+    console.log(`ShoppingMart - handleConfirm, id: ${id}`)
     setConfirm(true)
-    callAction(Object.assign({"name": "shopping_confirm", "payload": {"target": "confirm", "mart_type": mart_type, "id": id}}))
+    callAction(Object.assign({"name": "shopping_confirm", "payload": {"target": "confirm", "id": id}}))
   }
+
+  const specsArray = Object.entries(specs);
 
   return (
     <Card className="ShopMarketCard w-full h-auto max-w-4xl mx-auto  ">
@@ -60,11 +62,13 @@ export default function ShoppingMart() {
         <CardDescription className="mb-6">
             <CardTitle className="ShopMarkDes mb-4">Detail Information:</CardTitle> 
             <div className='ShopMarkDesContent1' >
-                <p className="mb-1  ">
-                    <div className="ShopLabelText  w-[144px]" style={{width:'144px'}}>Operating System:</div>
-                    <span className='ShopLabelValueText' >{os}</span>
-                </p>
-                <p className="mb-2">
+                {specsArray.map(([key, value])=>
+                    <p className="mb-2">
+                        <div className="ShopLabelText  w-[144px]" style={{width:'144px'}}>{key}:</div>
+                        <span className='ShopLabelValueText' >{value}</span>
+                    </p>
+                )}
+                {/* <p className="mb-2">
                     <div className="ShopLabelText  w-[144px]" style={{width:'144px'}}>Screen Size:</div>
                     <span className='ShopLabelValueText' >{screen}</span>
                 </p>
@@ -76,7 +80,7 @@ export default function ShoppingMart() {
                 </p>
                 <p className="mb-2">
                     <div className="ShopLabelText  w-[144px]" style={{width:'144px'}}>Weight:</div><span className='ShopLabelValueText' >{weight}</span>
-                </p>
+                </p> */}
                 {/* <p className="mb-2">
                     <div className="ShopLabelText  w-[144px]">Merchant:</div>
                     <span className='ShopLabelValueText' >{shop}</span>

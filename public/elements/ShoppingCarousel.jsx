@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 export default function ShoppingCarousel() {
     const { mart_type, items } = props;
     const handleSelection = (event, id) => {
-        console.log(`mart_type: ${mart_type}, id: ${id}`)
-        callAction(Object.assign({"name": "shopping_carousel", "payload": {"mart_type": mart_type, "id": id}}))
+        console.log(`id: ${id}`)
+        callAction(Object.assign({"name": "shopping_carousel", "payload": {"id": id}}))
     }
     return (
         <Carousel opts={{align: "start"}} className="w-full h-auto max-w-4xl mx-auto">
@@ -25,10 +25,9 @@ export default function ShoppingCarousel() {
                 <img src={item.image_url} alt={item.name} className=" h-auto object-cover rounded-t-lg" /> {/* Changed w-80 to w-full */}
             </CardContent>
               <CardHeader className='ShopCardHeader'>
-                <CardTitle className='ShopCardTitle' >{item.name}</CardTitle>
+                <CardTitle className='ShopCardTitle' ><a href="javascript:void(0)" onClick={event => handleSelection(event, item.id)}>{item.name}</a></CardTitle>
             </CardHeader>
             <CardFooter className="flex-col items-start p-3 pt-1">
-                <p className="ShopDescription  "><a href="javascript:void(0)" onClick={event => handleSelection(event, item.id)}>{item.description}</a></p>
                 <p className="ShopPrice pt-2">{item.price}</p> {/* Used Tailwind for color */}
             </CardFooter>
             </Card>
