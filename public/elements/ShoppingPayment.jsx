@@ -85,7 +85,7 @@ export default function ShoppingPayment() {
                   alt={name}
                   src={image_url}
                   className="h-auto object-cover " // Adjust size and add float/margin
-                  style={{ margin: '0 0 20px 0', width: '124px',height:'auto' }}
+                  style={{ margin: '0 24px 20px 0', width: '124px',height:'auto' }}
                 />
               </CardDescription>
               <CardDescription>
