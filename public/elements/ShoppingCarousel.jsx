@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button';
 
 export default function ShoppingCarousel() {
     const { mart_type, items } = props;
+    console.log('====================================');
+    console.log(props,'props');
+    console.log('====================================');
     const handleSelection = (event, id) => {
         console.log(`id: ${id}`)
         callAction(Object.assign({"name": "shopping_carousel", "payload": {"id": id}}))
@@ -28,6 +31,7 @@ export default function ShoppingCarousel() {
                 <CardTitle className='ShopCardTitle' ><a href="javascript:void(0)" onClick={event => handleSelection(event, item.id)}>{item.name}</a></CardTitle>
             </CardHeader>
             <CardFooter className="flex-col items-start p-3 pt-1">
+                 {/* <p className="ShopDescription  "><a href="javascript:void(0)" onClick={event => handleSelection(event, item.id)}>{item.description}</a></p> */}
                 <p className="ShopPrice pt-2">{item.price}</p> {/* Used Tailwind for color */}
             </CardFooter>
             </Card>

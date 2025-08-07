@@ -107,8 +107,8 @@ export default function AgentList() {
 // Individual Agent card component
 function AgentCard({ props, className }) {
   const { agentid } = props
-  // const FetchUrl = `http://123.125.194.103:18000`
-  const FetchUrl = `https://api.zen7.com`
+  const FetchUrl = `http://123.125.194.103:18000`
+  // const FetchUrl = `https://api.zen7.com`
   //get cookie
   const cookies = document.cookie;
 
@@ -127,7 +127,8 @@ function AgentCard({ props, className }) {
   // const Authorization = userStr ? `Bearer ${userStr}` : ''
   // console.log(Authorization, 'Authorization');
 
-  const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
+  // const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
+ const Authorization = `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTUxNzA1OTIsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.O7Fl7DyUMC9KTUitATm_E-y-QUu9McWzpvlqE_tDviY`
 
   const Tabs = ["Overview", "Server Config", "Comments"];
   // Tab state management
@@ -194,6 +195,33 @@ function AgentCard({ props, className }) {
       throw new Error('Network response was not ok');
     }
   }
+  //get AgentInfo
+  const getAgentInfo = async (id) => {
+
+    try {
+      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/summary/${id}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          "Authorization": Authorization
+        },
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        const { total_likes, total_favorites, total_shares, total_comments, user_liked, user_favorited } = result
+        setLikesCount(total_likes)
+        setSharesCount(total_shares)
+        setCommentsCount(total_comments)
+        setHeartsCount(total_favorites)
+        setisLiked(user_liked)
+        setisHearted(user_favorited)
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+
   //get Comments
   const getAgentCommentlist = async (id) => {
 

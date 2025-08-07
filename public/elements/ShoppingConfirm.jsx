@@ -85,11 +85,7 @@ class X402MetaMaskClient {
 }
 
 export default function ShoppingConfirm() {
-  const { id, image_url, name, price, id_index, wallet_address, mall_account_name } = props;
-
-  const [ txtEmail, setEmail ] = useState('');
-  const [ txtPassword, setPassword ] = useState('');
-  const [ txtRepassword, setRepassword ] = useState('');
+  const { id, image_url, name, price, id_index } = props;
 
   const [txtName, setName] = useState('');
   const [txtAddress, setAddress] = useState('');
@@ -99,32 +95,22 @@ export default function ShoppingConfirm() {
 
   const [selectedValue, setSelectedValue] = useState('');
   const [selectedLabel, setSelectedLabel] = useState('');
-
-  const [ isRegistered, setRegistered ] = useState('');
-
   const [isAddNew, setAddNew] = useState(false);
   const [isAddNewVisible, setAddNewVisible] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
   // State to hold validation errors
   const [errors, setErrors] = useState({}); // New state for validation errors
 
-  const [addresses, setAddresses] = useState([]);
-  const [options, setOptions] = useState([]);
+  const [addresses, setAddresses] = useState([
+    { "id": "Seattle", "username": "Todd", "address": "One Microsoft Way, Redmond WA", "mobile": "+1 (800) 642-7676" },
+    { "id": "logs_angeles", "username": "George", "address": "2322 Maple Street CA", "mobile": "714-303-9570" },
+    { "id": "san_francisco", "username": "Larry", "address": "1179 Duck Creek Road CA", "mobile": "650-900-5696" },
+  ]);
 
-  function handleEmail(e) {
-    setEmail(e.target.value);
-    setErrors(prev => ({ ...prev, password: '' })); // Clear error when typing
-  }
-
-  function handlePassword(e) {
-    setPassword(e.target.value);
-    setErrors(prev => ({ ...prev, password: '' })); // Clear error when typing
-  }
-
-  function handleRepassword(e) {
-    setRepassword(e.target.value);
-    setErrors(prev => ({ ...prev, repassword: '' })); // Clear error when typing
-  }
+  const options = addresses.map(addr => ({
+    label: `${addr.username} (${addr.address})`,
+    value: addr.id
+  }));
 
   function handleName(e) {
     setName(e.target.value);
@@ -145,45 +131,45 @@ export default function ShoppingConfirm() {
     setVisible(false);
     setConfirm(true);
     callAction({
-        name: "shopping_checkout",
-        payload: {
-          id: itemId,
-          payment_type: "paypal",
-          username: selectedAddressDetails.name,
-          address: selectedAddressDetails.desc,
-          mobile: selectedAddressDetails.mobile
-        }
-      });
+      name: "shopping_checkout",
+      payload: {
+        id: itemId,
+        payment_type: "paypal",
+        username: selectedAddressDetails.username,
+        address: selectedAddressDetails.address,
+        mobile: selectedAddressDetails.mobile
+      }
+    });
   };
 
   const handleWeChatCheckout = (event, itemId) => {
     setVisible(false);
     setConfirm(true);
     callAction({
-        name: "shopping_checkout",
-        payload: {
-          id: itemId,
-          payment_type: "wechat",
-          username: selectedAddressDetails.name,
-          address: selectedAddressDetails.desc,
-          mobile: selectedAddressDetails.mobile
-        }
-      });
+      name: "shopping_checkout",
+      payload: {
+        id: itemId,
+        payment_type: "wechat",
+        username: selectedAddressDetails.username,
+        address: selectedAddressDetails.address,
+        mobile: selectedAddressDetails.mobile
+      }
+    });
   };
 
   const handleAliPayCheckout = (event, itemId) => {
     setVisible(false);
     setConfirm(true);
     callAction({
-        name: "shopping_checkout",
-        payload: {
-          id: itemId,
-          payment_type: "alipay",
-          username: selectedAddressDetails.name,
-          address: selectedAddressDetails.desc,
-          mobile: selectedAddressDetails.mobile
-        }
-      });
+      name: "shopping_checkout",
+      payload: {
+        id: itemId,
+        payment_type: "alipay",
+        username: selectedAddressDetails.username,
+        address: selectedAddressDetails.address,
+        mobile: selectedAddressDetails.mobile
+      }
+    });
   };
 
 
@@ -199,36 +185,12 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any validation errors
   };
 
-  useEffect(()=>{
-    const check_is_registered = async()=>{
-      const res = await axios.get("/mall/user/register", {
-        params: {"wallet_address": wallet_address}});
-      let is_registered = false;
-      if(res.status == 200 && res.data["is_registered"]){
-          console.log(`res.data["is_registered"]: ${res.data["is_registered"]}`)
-          setRegistered(true);
-          is_registered = true;
-      }
-
-      if (is_registered) {
-        const res = await axios.get("/mall/user/address", 
-            {params:{"wallet_address": wallet_address}});
-        if (res.status == 200 && res.data) {
-          const address_list = res.data;
-          setAddresses(address_list);
-          setOptions(address_list.map(addr => ({
-              label: `${addr.name}`,
-              value: addr.id
-          })));
-          if (address_list.length > 0) {
-            setSelectedValue(address_list[0].id);
-            setSelectedLabel(address_list[0].name);
-          }
-        }
-      }
+  useEffect(() => {
+    if (options.length > 0 && !selectedValue) {
+      setSelectedValue(options[0].value);
+      setSelectedLabel(options[0].label);
     }
-    check_is_registered();
-  }, []);
+  }, [options, selectedValue]);
 
   const handleAddNew = () => {
     setAddNew(true);
@@ -243,44 +205,7 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any validation errors when entering add new mode
   };
 
-  const handleRegister = async () => {
-    const registerErrors = {};
-    if (!txtEmail.trim()) {
-      registerErrors.email = "Email is required.";
-    }
-    regex = /[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i;
-    if (!regex.test(txtEmail.trim())) {
-      registerErrors.email = "Invalid email address.";
-    }
-    if (!txtPassword.trim()) {
-      registerErrors.password = "Password is required.";
-    }
-    if (txtRepassword.trim() !== txtPassword.trim()) {
-      registerErrors.repassword = "Re-password does not match the password.";
-    }
-    
-    if (Object.keys(registerErrors).length > 0) {
-      setErrors(registerErrors);
-      return;
-    }
-    setErrors({});
-
-    const newRegister = {
-      "wallet_address": wallet_address,
-      "email": txtEmail.trim(),
-      "password": txtPassword.trim()
-    };
-
-    const resp = await axios.post("/mall/user/register", newRegister);
-    console.log(`Response register: ${resp.data["status"]}`);
-    if (resp.data["status"] === "success") {
-      setRegistered(true);
-    } else {
-      setErrors({"email": resp.data["msg"]});
-    }
-  }
-
-  const handleSave = async ()=> {
+  const handleSave = () => {
     const newErrors = {};
     if (!txtName.trim()) { // .trim() removes leading/trailing whitespace
       newErrors.name = "Name is required.";
@@ -301,29 +226,16 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any previous errors
 
     const newAddress = {
-      "wallet_address": wallet_address,
-      "address_name": txtName.trim(),
+      "id": txtAddress.trim() || `new_${Date.now()}`, // Ensure ID is trimmed
+      "username": txtName.trim(),
       "address": txtAddress.trim(),
       "mobile": txtMobile.trim()
     };
 
-    const res = await axios.post("/mall/user/address", newAddress)
-    console.log(`Response of create user address - id: ${res.data["id"]}, name: ${res.data["name"]}`)
+    setAddresses(prevAddresses => [newAddress, ...prevAddresses]);
 
-    new_created_address = res.data
-    // setAddresses([...addresses, new_created_address]);
-    const address_res = await axios.get("/mall/user/address", 
-          {params:{"wallet_address": wallet_address}});
-    if (address_res.status == 200 && address_res.data) {
-      const address_list = address_res.data;
-      setAddresses(address_list);
-      setOptions(address_list.map(addr => ({
-          label: `${addr.name}`,
-          value: addr.id
-      })));
-    }
-    setSelectedValue(new_created_address.id);
-    setSelectedLabel(new_created_address.name);
+    setSelectedValue(newAddress.id);
+    setSelectedLabel(`${newAddress.username} (${newAddress.address})`);
 
     setAddNew(false);
     setAddNewVisible(true);
@@ -349,8 +261,8 @@ export default function ShoppingConfirm() {
             id: itemId,
             payment_type: "usdc",
             status: "finish",
-            username: selectedAddressDetails.name,
-            address: selectedAddressDetails.desc,
+            username: selectedAddressDetails.username,
+            address: selectedAddressDetails.address,
             mobile: selectedAddressDetails.mobile
           }
         });
@@ -363,14 +275,14 @@ export default function ShoppingConfirm() {
     } catch (err) {
       console.error("err:" + err)
       callAction({
-          name: "shopping_checkout",
-          payload: {
-            id: itemId,
-            payment_type: "usdc",
-            status: "failed",
-            err_message: "Transaction canceled."
-          }
-        });
+        name: "shopping_checkout",
+        payload: {
+          id: itemId,
+          payment_type: "usdc",
+          status: "failed",
+          err_message: "Transaction canceled."
+        }
+      });
     }
   };
 
@@ -379,51 +291,26 @@ export default function ShoppingConfirm() {
       <CardHeader className='p-0'>
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
-      {!isRegistered && (
-        <CardContent>
-          <CardDescription>
-            <>
-              <Label className="font-bold">Please register a account first:</Label>&nbsp;&nbsp;
-              <hr/>
-              <Label htmlFor="txtEmail" className="font-bold">Email:</Label>&nbsp;
-              <Input id="txtEmail" value={txtEmail} onChange={handleEmail} required/> {/* Add required attribute */}
-              {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>} {/* Display error */}
-              <br/>
-              <Label htmlFor="txtPassword" className="font-bold">Password:</Label>&nbsp;
-              <Input id="txtPassword" type="password" value={txtPassword} onChange={handlePassword} required /> {/* Add required attribute */}
-              {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>} {/* Display error */}
-              <br/>
-              <Label htmlFor="txtRepassword" className="font-bold">Re-Password:</Label>&nbsp;
-              <Input id="txtRepassword" type="password" value={txtRepassword} onChange={handleRepassword} /> {/* Add required attribute */}
-              {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} {/* Display error */}
-              <br/>
-              <Button variant="link" onClick={handleRegister}>Register</Button>
-            </>
-          </CardDescription>
-        </CardContent>
-      )}
-      {isRegistered && (
-      <>
       <CardContent  className='p-0 pt-3'>
-          <div className="shopConfirmShow">
-          <CardDescription className='pt-3'>
-            <img
-              src={image_url}
-              className="w-20 h-auto object-cover " // Adjust size and add float/margin
-              style={{margin:'0.75rem 1rem 0.75rem 0'}}
-            />
-          </CardDescription>
-          <CardDescription>
-            <div className=" ShopConfirmInfos ">
-              <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
-              <div>
-                <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
-              </div>
-              <div>
-                <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
-              </div>
+        <div className="shopConfirmShow">
+        <CardDescription className='pt-3'>
+          <img
+            src={image_url}
+            className="w-20 h-auto object-cover " // Adjust size and add float/margin
+            style={{margin:'0.75rem 1rem 0.75rem 0'}}
+          />
+        </CardDescription>
+        <CardDescription>
+          <div className=" ShopConfirmInfos ">
+            <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
+            <div>
+              <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
             </div>
-          </CardDescription>
+            <div>
+              <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
+            </div>
+          </div>
+        </CardDescription>
         </div>
         
         <hr />
@@ -462,6 +349,7 @@ export default function ShoppingConfirm() {
               </DropdownMenu>
             </div>
           )}
+
           {isAddNew && (
             <>
               <div style={{ padding: '0.75rem 0' }}>
@@ -500,7 +388,7 @@ export default function ShoppingConfirm() {
                   <div className="ShopMarkTopInfo">
                     <div className="mr-3" style={{ marginRight: '1rem' }}>
                       <div className="ShopConfirmLabelText pb-2">Name:</div>
-                      <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.name}</div>
+                      <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.username}</div>
                     </div>
 
                     <div>
@@ -511,7 +399,7 @@ export default function ShoppingConfirm() {
                   </div>
                   <div className="ShopMarkBottomInfo pt-3 ">
                     <div className="ShopConfirmLabelText pb-2">Address:</div>
-                    <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.desc}</div>
+                    <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.address}</div>
                   </div>
                 </div>
               ) : (
@@ -522,11 +410,8 @@ export default function ShoppingConfirm() {
         </CardDescription>
 
       </CardContent>
-      {isVisible ? (
-      <>
       <hr />
       <div className="ShopLabelValueText" style={{ padding:'0.75rem 0' }}>Payment Method</div>
-      </>):""}
 
       <CardFooter className=' ShopConfirmFooterDom p-0 pt-2 pb-2'>
         {isVisible ? (
@@ -555,7 +440,7 @@ export default function ShoppingConfirm() {
       <div className="ShopMarktestText">
         <div className="icon"></div>
         <div className="text">Important: You are about to make a test payment! You will pay the actual amount but will not receive the goods.</div>
-      </div>    
-    </>
-  )}
-  </Card>)}
+      </div>
+    </Card>
+  );
+}
