@@ -36,7 +36,7 @@ export default function ShoppingMart() {
         </CardHeader>
         <hr style={{margin:'16px 0'}} />
         <CardDescription className="m-0">
-            <div className="ShopMarktestText">
+            <div className="ShopMarktestText" style={{padding:'0'}}>
                 <div className="icon"></div>
                 <div className="text" style={{display:'flex',alignItems:'center'}}>
                     <Info style={{width:'12px',height:'12px',marginRight:"6px"}}  />
