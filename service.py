@@ -71,10 +71,10 @@ mcp_config = {
             "url": "http://127.0.0.1:8012/sse",
             "transport": "sse"
         },
-        "mail_agent": {
-            "url": "http://127.0.0.1:8013/sse",
-            "transport": "sse"
-        }
+        # "mail_agent": {
+        #     "url": "http://127.0.0.1:8013/sse",
+        #     "transport": "sse"
+        # }
     }
 }
 
