@@ -155,6 +155,9 @@ class ShoppingMall:
         return ShoppingMall._handle_request(name="update_order", method="post", payload={},
                                              url_path=f"/app/admin/order/pay_success?orderid={order_id}", token=self.token)
     
+    def list_order(self) -> dict[str, Any]:
+        return ShoppingMall._handle_request(name="list_order", method="post", url_path="app/index/order/user_order_list", token=self.token)
+    
     
 if __name__ == "__main__":
     # resp = ShoppingMall.register(wallet_address="0x1234567890", username="wknet123@zen8.com", password="1234")

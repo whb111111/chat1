@@ -28,66 +28,6 @@ from shopping_mall import ShoppingMall
 
 import json
 
-# ────────────────── 本地“数据库” ──────────────────
-ITEMS_DB: dict[str, dict] = {
-    # 每条记录至少包含 id/brand/name/price/thumbnail_url/specs
-    "ip14-256": {
-        "id": "ip14-256",
-        "brand": "iphone 14 256",
-        "name": "iPhone 14 256GB",
-        "description": "Apple iPhone 14, 256GB, Purple - Unlocked",
-        "type": "mobile phone",
-        "price": 599,
-        "shop": "Yaqing",
-        "thumbnail": "iphone14.jpg",
-        "image_url": f"https://api.zen7.com/static/iphone14.jpg",
-        "specs": {
-            "os": "iOS 17",
-            "screen": "5.1″ OLED",
-            "memory": "4 GB",
-            "storage": "256 GB",
-            "weight": "158 g",
-        }
-    },
-    "ip15-128": {
-        "id": "ip15-128",
-        "brand": "iphone 15 128",
-        "name": "iPhone 15 128GB",
-        "description": "Apple iPhone 15, 128GB, Blue - AT&T",
-        "type": "mobile phone",
-        "price": 699,
-        "shop": "Yaqing",
-        "thumbnail": "iphone15.jpg",
-        "image_url": f"https://api.zen7.com/static/iphone15.jpg",
-        "specs": {
-            "os": "iOS 17",
-            "screen": "5.1″ OLED",
-            "memory": "6 GB",
-            "storage": "128 GB",
-            "weight": "158 g",
-        }
-    },
-    "ip16-pro-256": {
-        "id": "ip16-pro-256",
-        "brand": "iphone 16 pro 256",
-        "name": "iPhone 16 Pro 256 GB",
-        "description": "Apple iPhone 16 Pro, 256GB, Black - T Mobile",
-        "type": "mobile phone",
-        "price": 999,
-        "shop": "Yaqing",
-        "thumbnail": "iphone16pro.jpg",
-        "image_url": f"https://api.zen7.com/static/iphone16pro.jpg",
-        "specs": {
-            "os": "iOS 18",
-            "screen": "6.1″ OLED",
-            "memory": "6 GB",
-            "storage": "256 GB",
-            "weight": "206 g",
-        }
-    }
-}
-
-
 load_dotenv()
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
@@ -188,29 +128,6 @@ async def custom_logout(request: Request, response: Response):
     )
     logger.info("Authentication cookie deleted.")
 
-def resolve_shopping_props(hint: str) -> tuple[str, dict[str, str]]:
-    if hint.find("|") == -1:
-        logger.error("None of split symbol found, skip...")
-        return None, None
-    command, identifier = hint.split("|")
-    if identifier in ["NONE"]:
-        logger.error("Failed to find item from shop")
-        return None, None
-    
-    if command == "S_ITEM":
-        item_show_list = []
-        id_list = identifier.split(",")
-        for id in id_list:
-            item_show = ITEMS_DB[id]
-            item_show.update(ITEMS_DB[id]["specs"])
-            item_show_list.append(item_show)
-        element = "ShoppingMart"
-        if len(item_show_list) > 1:
-            element = "ShoppingCarousel"
-        logger.info(f"Resolved command: {command}, identifier: {identifier}, item show id_list: {id_list} by custom element: {element}")
-        return element,  {"items": item_show_list}
-    return None, None
-
 def resolve_shopping_item_id_index(item_id: str) -> int:
     id_index = (item_id % 2) + 1
     logger.info(f"Resolve shopping item for index: {id_index} with item_id: {item_id}")
@@ -277,6 +194,49 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             logger.error(f"Failed to load search result content: {e}")
     return None, None
 
+def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
+    try:
+        base_url = "http://api.shop.sr007.com"
+        result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
+        order_list = []
+        if result["status"] == "success":
+            logger.info(f"Order data: {result["data"]["orders"]}, type: {type(result["data"]["orders"])}")
+            order_results = result["data"]["orders"]
+            for item in order_results:
+                track = json.loads(item["logistics_track"].replace("'", "\""))
+                order_list.append({
+                    "id": item["order_number"],
+                    "details":{
+                        "name": item["title"],
+                        "image_url": urljoin(base_url, item["cover"]),
+                        "quantity": item["count"],
+                        "order_time": item["order_time"],
+                        "amount": item["price"],
+                        "status": item["status"]
+                    },
+                    "logistics": {
+                        "number": item["logistics_number"],
+                        "name": item["logistics_name"],
+                        "track": {
+                            "time": track["time"],
+                            "context": track["context"],
+                            "ftime": track["ftime"],
+                            "area_code": track["areaCode"],
+                            "area_name": track["areaName"],
+                            "status": track["status"]
+                        }
+                    },
+                    "receiver": {
+                        "name": item["receiver_name"],
+                        "address": item["receiver_address"],
+                        "phone": item["receiver_phone"]
+                    }
+                })
+        return "ShoppingOrderList", {"items": order_list}
+    except Exception as e:
+        logger.error(f"Failed to load order list: {e}")
+    return None, None
+
 @cl.on_chat_start
 async def start_chat():
     user = cl.user_session.get("user")
@@ -287,7 +247,7 @@ async def start_chat():
         default_graph = await get_graph(user_id=user_id, chat_profile=chat_profile)
         cl.user_session.set("default_graph", default_graph)
         default_config = {"configurable": {"session_id": user_id}}
-        cl.user_session.set("default_config", default_config)
+        cl.user_session.set("default_config", default_config)    
 
 @cl.on_message
 async def start(m: cl.Message):
@@ -313,12 +273,7 @@ async def start(m: cl.Message):
         tool_info = tool_call_store[user_id].pop()
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
-        if tool_name == "search_items":
-            element, p_data = resolve_shopping_props(tool_output)
-            if "items" in p_data and len(p_data["items"]) == 1:
-                props = p_data["items"][0]
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
+        if tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
             element = "AgentList"
             data = parse_agent_data(tool_output)
@@ -329,6 +284,11 @@ async def start(m: cl.Message):
             element, props = resolve_shopping_mall_search_results(tool_output)
             logger.info(f"Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "get_order_list":
+            wallet_address = user_id
+            element, props = resolve_shopping_mall_order_list(wallet_address)
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+            
 
 def mart_item_adapter(id: str) -> dict[str, Any]:
     base_url = "http://api.shop.sr007.com"
