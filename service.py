@@ -45,6 +45,10 @@ openai_model_name = os.getenv("OPENAI_MODEL_NAME")
 openai_model_base_url = os.getenv("OPENAI_MODEL_BASE_URL")
 openai_model_api_key = os.getenv("OPENAI_MODEL_API_KEY")
 
+cerebras_model_name = os.getenv("CEREBRAS_MODEL_NAME", "llama3.1-8b")
+cerebras_base_url = os.getenv("CEREBRAS_BASE_URL", "https://api.cerebras.ai/v1")
+cerebras_api_key = os.getenv("CEREBRAS_API_KEY")
+
 proxy_base_url = os.getenv("PROXY_BASE_URL")
 proxy_key = os.getenv("PROXY_KEY")
 
@@ -103,6 +107,12 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
         model = ChatOpenAI(model="deepseek-chat", base_url=model_base_url, api_key=model_api_key)
     elif chat_profile and chat_profile == "GPT-4o":
         model = ChatOpenAI(model="deepseek-chat", base_url=openai_model_base_url, api_key=openai_model_api_key)
+    elif chat_profile and chat_profile == "gpt-oss-120b":
+        # Shortcut to use Cerebras 120B model explicitly via chat_profile
+        model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key)
+    else:
+        # Fallback to default model configuration
+        model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
 
     logger.info(f"Using model: {model.model_name} with profile: {chat_profile}")
 
