@@ -71,7 +71,7 @@ export default function ShoppingOrderList() {
                 </AccordionTrigger>
               </div>
               <div className="flex flex-col items-end goodsDetailInfo">
-                <span className="text-lg font-semibold">${order.details.amount}</span>
+                <span className="text-lg font-semibold">¥{order.details.amount}</span>
                 <span className="text-sm text-gray-500">×{order.details.quantity}</span>
               </div>
             </div>
