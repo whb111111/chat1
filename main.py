@@ -25,6 +25,7 @@ from typing import Any
 from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
+from model import Order, Details, Logistics, Track, Receiver
 
 import json
 
@@ -238,34 +239,15 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
             order_results = result["data"]["orders"]
             for item in order_results:
                 track = json.loads(item["logistics_track"].replace("'", "\""))
-                order_list.append({
-                    "id": item["order_number"],
-                    "details":{
-                        "name": item["title"],
-                        "image_url": urljoin(base_url, item["cover"]),
-                        "quantity": item["count"],
-                        "order_time": item["order_time"],
-                        "amount": item["price"],
-                        "status": item["status"]
-                    },
-                    "logistics": {
-                        "number": item["logistics_number"],
-                        "name": item["logistics_name"],
-                        "track": {
-                            "time": track["time"],
-                            "context": track["context"],
-                            "ftime": track["ftime"],
-                            "area_code": track["areaCode"],
-                            "area_name": track["areaName"],
-                            "status": track["status"]
-                        }
-                    },
-                    "receiver": {
-                        "name": item["receiver_name"],
-                        "address": item["receiver_address"],
-                        "phone": item["receiver_phone"]
-                    }
-                })
+                details = Details(name=item["title"], image_url=urljoin(base_url, item["cover"]),
+                                 quantity=item["count"], order_time=item["order_time"],
+                                 amount=item["price"], status=item["status"])
+                track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
+                              area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
+                logistics = Logistics(number=item["logistics_number"], name=item["logistics_name"], track=track)
+                receiver = Receiver(name=item["receiver_name"], address=item["receiver_address"], phone=item["receiver_phone"])
+                order = Order(id=item["order_number"], details=details, logistics=logistics, receiver=receiver)
+                order_list.append(json.loads(order.model_dump_json()))
         return "ShoppingOrderList", {"items": order_list}
     except Exception as e:
         logger.error(f"Failed to load order list: {e}")
