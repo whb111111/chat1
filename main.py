@@ -35,6 +35,8 @@ REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
 REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
 REDIS_DB = os.environ.get("REDIS_DB", 0)
 
+MALL_API_BASE_URL = os.environ.get("MALL_BASE_URL")
+
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
 JWT_BLACKLIST = set()
@@ -231,7 +233,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
-        base_url = "http://api.shop.sr007.com"
+        base_url = MALL_API_BASE_URL
         result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
         order_list = []
         if result["status"] == "success":
@@ -290,12 +292,7 @@ async def start(m: cl.Message):
         tool_info = tool_call_store[user_id].pop()
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
-        if tool_name == "search_items":
-            element, p_data = resolve_shopping_props(tool_output)
-            if "items" in p_data and len(p_data["items"]) == 1:
-                props = p_data["items"][0]
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif tool_name in ["get_recent_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
+        if tool_name in ["get_recent_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
             element = "AgentList"
             data = parse_agent_data(tool_output)
@@ -314,7 +311,7 @@ async def start(m: cl.Message):
             
 
 def mart_item_adapter(id: str) -> dict[str, Any]:
-    base_url = "http://api.shop.sr007.com"
+    base_url = MALL_API_BASE_URL
     request_url = f"{base_url}/app/index/thing/detail?id={id}"
     res = requests.get(request_url)
     logger.info(f"requested url: {request_url} with status: {res.status_code}")
