@@ -135,6 +135,28 @@ def resolve_shopping_item_id_index(item_id: str) -> int:
 
 def parse_agent_data(data_string: str):
     agents = []
+    
+    # First, try to parse as JSON array (new format)
+    try:
+        # Check if it's a JSON array format
+        data_string_stripped = data_string.strip()
+        if data_string_stripped.startswith('[') and data_string_stripped.endswith(']'):
+            json_data = json.loads(data_string_stripped)
+            if isinstance(json_data, list):
+                for agent in json_data:
+                    if isinstance(agent, dict):
+                        # Process config field if it exists and is a string
+                        if "config" in agent and isinstance(agent["config"], str):
+                            try:
+                                agent["config"] = json.loads(agent["config"])
+                            except json.JSONDecodeError:
+                                pass  # Keep as string if decoding fails
+                        agents.append(agent)
+                return agents
+    except json.JSONDecodeError:
+        pass  # Fall back to text parsing
+    
+    # Fall back to original text parsing format
     # Split the data by "---" to get individual agent blocks
     skip_len = data_string.find(":")
     agent_blocks = data_string[skip_len + 1:].strip().split("---")
@@ -149,7 +171,11 @@ def parse_agent_data(data_string: str):
             line = line.strip()
             if ": " in line:
                 key, value = line.split(": ", 1)
-                agent_info[key] = value
+                # Clean up key and value by removing quotes and trailing commas
+                clean_key = key.strip('"')
+                clean_value = value.strip().rstrip(',').strip('"')
+                agent_info[clean_key] = clean_value
+        
         # Manually parse the "Config" field as it might contain escaped JSON
         if "Config" in agent_info:
             try:
@@ -159,6 +185,14 @@ def parse_agent_data(data_string: str):
                 agent_info["Config"] = json.loads(config_str)
             except json.JSONDecodeError as e:
                 pass # Keep as string if decoding fails
+        elif "config" in agent_info:
+            try:
+                # Handle lowercase config field
+                config_str = agent_info["config"].replace('\\"', '"')
+                agent_info["config"] = json.loads(config_str)
+            except json.JSONDecodeError as e:
+                pass # Keep as string if decoding fails
+        
         agents.append(agent_info)
         
     return agents
@@ -273,11 +307,17 @@ async def start(m: cl.Message):
         tool_info = tool_call_store[user_id].pop()
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
-        if tool_name in ["list_all_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
+        if tool_name == "search_items":
+            element, p_data = resolve_shopping_props(tool_output)
+            if "items" in p_data and len(p_data["items"]) == 1:
+                props = p_data["items"][0]
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name in ["get_recent_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
             await final_answer.remove()
             element = "AgentList"
             data = parse_agent_data(tool_output)
             props = {"agents": data}
+            logger.info(f"Search agents, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name == "summarize_and_format_results":
             # await final_answer.remove()
