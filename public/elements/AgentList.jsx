@@ -195,32 +195,7 @@ function AgentCard({ props, className }) {
       throw new Error('Network response was not ok');
     }
   }
-  //get AgentInfo
-  const getAgentInfo = async (id) => {
 
-    try {
-      const response = await fetch(`${FetchUrl}/api/v1/agents-interact/summary/${id}`, {
-        headers: {
-          'Content-Type': 'application/json',
-          "Authorization": Authorization
-        },
-      })
-      if (response.ok && response.status === 200) {
-        const result = await response.json();
-        const { total_likes, total_favorites, total_shares, total_comments, user_liked, user_favorited } = result
-        setLikesCount(total_likes)
-        setSharesCount(total_shares)
-        setCommentsCount(total_comments)
-        setHeartsCount(total_favorites)
-        setisLiked(user_liked)
-        setisHearted(user_favorited)
-      } else {
-        throw new Error('Network response was not ok');
-      }
-    } catch (error) {
-      throw new Error('Network response was not ok');
-    }
-  }
 
   //get Comments
   const getAgentCommentlist = async (id) => {
