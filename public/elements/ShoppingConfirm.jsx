@@ -11,6 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuGroup
 } from "@/components/ui/dropdown-menu";
 
 import axios from "axios";
@@ -446,7 +447,7 @@ export default function ShoppingConfirm() {
                     <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
                   </div>
                   <div>
-                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
+                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>{price}</span>
                   </div>
                 </div>
               </CardDescription>
@@ -467,28 +468,38 @@ export default function ShoppingConfirm() {
                       </Button>
 
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className=" h-auto max-h-60 overflow-y-auto bg-popover opacity-100 shadow-md p-2">
-                      <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
+                    <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                      {/* <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel> */}
+                      {/* <DropdownMenuSeparator /> */}
+
                       {options.length > 0 ? (
-                        options.map((option) => (
-                          <DropdownMenuItem
-                            key={option.value}
-                            onSelect={() => handleSelect(option.value, option.label)}
-                            className={selectedValue === option.value ? "font-bold bg-accent  mb-1" : " mb-1"}
-                          >
-                            {option.label}
-                          </DropdownMenuItem>
-                        ))
+
+                        <DropdownMenuGroup className='ShopDropContentDom'>
+
+                          {
+                            options.map((option) => (
+                              <DropdownMenuItem
+                                key={option.value}
+                                onSelect={() => handleSelect(option.value, option.label)}
+                                className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
+                              >
+                                {option.label}
+                              </DropdownMenuItem>
+                            ))
+                          }
+
+
+                        </DropdownMenuGroup>
                       ) : (
                         <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
                       )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center' >
+                      <DropdownMenuSeparator className='DropLine' />
+                      <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
                         <Plus />
                         Add new
                       </DropdownMenuItem>
                     </DropdownMenuContent>
+
                   </DropdownMenu>
                 </div>
               )}

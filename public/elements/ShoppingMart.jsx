@@ -26,6 +26,7 @@ export default function ShoppingMart() {
         <img
             src={image_url}
             className="w-[320px] h-auto object-cover rounded-t-lg"
+            style={{borderRadius:'8px'}}
         />
     </div>
       
@@ -43,7 +44,7 @@ export default function ShoppingMart() {
                     
                     This is a sample test product data and is not a real product for sale.</div>
             </div>
-            <CardTitle className="ShopMarkDes ">Basic Information:</CardTitle>
+            <CardTitle className="ShopMarkDes ">Basic Information</CardTitle>
                 <p className="mb-2 ShopMarkShow ">
                     <div className="ShopLabelText w-[86px]" style={{width:'86px'}}>Model</div>
                     <Label className='ShopLabelValueText'>{name}</Label></p>
@@ -64,12 +65,12 @@ export default function ShoppingMart() {
             </CardFooter>
         </CardDescription>
         <hr style={{ margin:'16px 0' }} /> 
-        <CardDescription className="mb-6">
-            <CardTitle className="ShopMarkDes ">Detail Information:</CardTitle> 
+        <CardDescription className="m-0">
+            <CardTitle className="ShopMarkDes ">Detail Information</CardTitle> 
             <div className='ShopMarkDesContent1' >
                 {specsArray.map(([key, value])=>
                     <p className="mb-2">
-                        <div className="ShopLabelText  w-[144px]" style={{width:'144px'}}>{key}:</div>
+                        <div className="ShopLabelText  w-[144px]" style={{width:'144px'}}>{key}</div>
                         <span className='ShopLabelValueText' >{value}</span>
                     </p>
                 )}
