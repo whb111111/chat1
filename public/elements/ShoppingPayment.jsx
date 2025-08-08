@@ -16,14 +16,16 @@ export default function ShoppingPayment() {
           "title": title, "response": (
             <div className="flex justify-center">
               {payment_type == "alipay" ? (
-                <div style={{paddingTop:'20px'}} >
-  <iframe height="210px" width="210px" src={qr_url} ></iframe>
+                <div style={{ paddingTop: '20px' }} >
+                  <iframe height="210px" width="210px" src={qr_url} ></iframe>
                 </div>
-              
+
               ) : payment_type == "wechat" ? (
-                <img src={qr_url} alt="QR for payment" className="w-[146px] h-auto mb-4 rounded-md object-cover" />
+                <img src={qr_url} alt="QR for payment" className="h-auto rounded-md object-cover" style={{ width:'160px',height:'160px' }} />
               ) : payment_type == "paypal" ? (
-                <iframe height="110px" width="410px" src={qr_url} ></iframe>
+                  <div style={{ paddingTop: '20px' }} >
+                <iframe height="80px" width="410px" src={qr_url} ></iframe>
+                </div>
               ) : ""}
             </div>
           )
@@ -57,9 +59,9 @@ export default function ShoppingPayment() {
             </>)
         };
       case "canceled":
-        return { "title": "Payment canceled", "response": (<p className="" style={{paddingTop:'20px'}}>Operation timed out, transaction canceled.</p>) };
+        return { "title": "Payment canceled", "response": (<p className="" style={{ paddingTop: '20px' }}>Operation timed out, transaction canceled.</p>) };
       case "failed":
-        return { "title": "Payment failed", "response": (<p className="font-bold" style={{paddingTop:'20px'}}>{err_message || "Unknown error, transaction failed."}</p>) };
+        return { "title": "Payment failed", "response": (<p className="font-bold" style={{ paddingTop: '20px' }}>{err_message || "Unknown error, transaction failed."}</p>) };
     }
   }
   current_response = resolve_status_response(status);
@@ -77,7 +79,7 @@ export default function ShoppingPayment() {
 
         {status == "finish" && (
           <CardDescription className='pt-3'>
-              <hr style={{ magin:'20px 0' }} />
+            <hr style={{ magin: '20px 0' }} />
 
             <div className="shopConfirmShow">
               <CardDescription className='pt-3'>
@@ -85,7 +87,7 @@ export default function ShoppingPayment() {
                   alt={name}
                   src={image_url}
                   className="h-auto object-cover " // Adjust size and add float/margin
-                  style={{ margin: '0 24px 20px 0', width: '124px',height:'auto' }}
+                  style={{ margin: '0 24px 20px 0', width: '124px', height: 'auto' }}
                 />
               </CardDescription>
               <CardDescription>
@@ -102,9 +104,9 @@ export default function ShoppingPayment() {
             </div>
             <hr />
             <CardDescription className='p-0'>
-              <Label className="ShopLabelValueText" style={{ padding: '20px 0',display:'inline-block' }}>Recipient information:</Label>
+              <Label className="ShopLabelValueText" style={{ padding: '20px 0', display: 'inline-block' }}>Recipient information:</Label>
               <div className="ShopMarkTopInfo">
-                <div className='' style={{marginRight:'16px'}}>
+                <div className='' style={{ marginRight: '16px' }}>
                   <div className="ShopConfirmLabelText ">Name:</div>
                   <div className="ShopMarkValueShow ">{username}</div>
                 </div>
@@ -115,7 +117,7 @@ export default function ShoppingPayment() {
 
                 </div>
               </div>
-              <div className="ShopMarkBottomInfo " style={{paddingTop:'20px'}}>
+              <div className="ShopMarkBottomInfo " style={{ paddingTop: '20px' }}>
                 <div className="ShopConfirmLabelText ">Address:</div>
                 <div className="ShopMarkValueShow ">{address}</div>
               </div>
@@ -123,8 +125,6 @@ export default function ShoppingPayment() {
           </CardDescription>
         )}
       </CardContent>
-      <CardFooter>
-      </CardFooter>
     </Card>
   );
 }
