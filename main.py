@@ -544,5 +544,9 @@ async def chat_profile():
         cl.ChatProfile(  
             name="GPT-4o",  
             markdown_description="Chat with the OpenAI GPT-4 model.",
-        )  
+        ),
+        cl.ChatProfile(
+            name="gpt-oss-120b",
+            markdown_description="Chat with the LLaMA 3.3 70B model.",
+        )
     ]
