@@ -242,8 +242,9 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
                 details = Details(name=item["title"], image_url=urljoin(base_url, item["cover"]),
                                  quantity=item["count"], order_time=item["order_time"],
                                  amount=item["price"], status=item["status"])
-                track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
-                              area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
+                if track:
+                    track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
+                                 area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
                 logistics = Logistics(number=item["logistics_number"], name=item["logistics_name"], track=track)
                 receiver = Receiver(name=item["receiver_name"], address=item["receiver_address"], phone=item["receiver_phone"])
                 order = Order(id=item["order_number"], details=details, logistics=logistics, receiver=receiver)
