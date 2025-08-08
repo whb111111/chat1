@@ -13,12 +13,13 @@ load_dotenv()
 REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
 REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
 REDIS_DB = os.environ.get("REDIS_DB", 0)
+MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
 class ShoppingMall:
    
-    base_url: str = "http://api.shop.sr007.com"
+    base_url: str = MALL_API_BASE_URL
     prefix: str = "mall_"
 
     @classmethod
