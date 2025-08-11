@@ -554,7 +554,7 @@ async def chat_profile():
         ),
         cl.ChatProfile(
             name="gpt-oss-120b",
-            markdown_description="Chat with the LLaMA 3.3 70B model.",
+            markdown_description="Chat with the OpenAI gpt-oss-120b model.",
         ),
         cl.ChatProfile(
             name="qwen-3-coder-480b",
