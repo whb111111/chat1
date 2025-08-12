@@ -213,6 +213,8 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
         logger.info(f"Shopping mall search result: {search_results}")
         try:
             data = json.loads(search_results)
+            if isinstance(data, str):
+                data = json.loads(data)
             if isinstance(data, dict):
                 id = data["id"]
                 item_selection = mart_item_adapter(id)
@@ -299,6 +301,14 @@ async def start(m: cl.Message):
             props = {"agents": data}
             logger.info(f"Search agents, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "obtain_the_actual_product_name_to_search":
+            logger.info(f"type: {type(tool_output)}, tool_output: {tool_output}")
+            if len(tool_output) > 0:
+                result = tool_output[0].content.text
+                element, props = resolve_shopping_mall_search_results(result)
+                logger.info(f"Search products, element: {element}, props: {props}")
+                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
+
         elif tool_name == "summarize_and_format_results":
             # await final_answer.remove()
             element, props = resolve_shopping_mall_search_results(tool_output)
@@ -544,6 +554,10 @@ async def chat_profile():
         ),
         cl.ChatProfile(
             name="gpt-oss-120b",
-            markdown_description="Chat with the LLaMA 3.3 70B model.",
+            markdown_description="Chat with the OpenAI gpt-oss-120b model.",
+        ),
+        cl.ChatProfile(
+            name="qwen-3-coder-480b",
+            markdown_description="Chat with the Qwen-3 model.",
         )
     ]

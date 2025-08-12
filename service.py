@@ -93,8 +93,9 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     adapter = LangChainAdapter()
     tools = await adapter.create_tools(client)
     
+    # Enhanced prompt for better shopping intent understanding
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "As an expert, please provide an appropriate response based on the content of the question."),
+        ("system", "You are a helpful assistant with access to powerful tools."),
         ("human", "{input}"),
         ("user", "{messages}"),
         MessagesPlaceholder(variable_name="chat_history"),
@@ -106,10 +107,10 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     if chat_profile and chat_profile == "DeepSeek-R1":
         model = ChatOpenAI(model="deepseek-chat", base_url=model_base_url, api_key=model_api_key)
     elif chat_profile and chat_profile == "GPT-4o":
-        model = ChatOpenAI(model="deepseek-chat", base_url=openai_model_base_url, api_key=openai_model_api_key)
+        model = ChatOpenAI(model="GPT-4o", base_url=openai_model_base_url, api_key=openai_model_api_key)
     elif chat_profile and chat_profile == "gpt-oss-120b":
         # Shortcut to use Cerebras 120B model explicitly via chat_profile
-        model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key)
+        model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key, max_retries=1)
     else:
         # Fallback to default model configuration
         model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
