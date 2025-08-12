@@ -219,6 +219,8 @@ export default function ShoppingConfirm() {
         if (res.status == 200 && res.data) {
           const address_list = res.data;
           setAddresses(address_list);
+          setAddNewVisible(true);
+
           setOptions(address_list.map(addr => ({
             label: `${addr.name}`,
             value: addr.id
@@ -226,12 +228,15 @@ export default function ShoppingConfirm() {
           if (address_list.length > 0) {
             setSelectedValue(address_list[0].id);
             setSelectedLabel(address_list[0].name);
+            setVisible(true)
+          } else {
+            setVisible(false)
           }
         }
       }
     }
     check_is_registered();
-  }, []);
+  }, [isRegistered]);
 
   const handleAddNew = () => {
     setAddNew(true);
@@ -320,6 +325,7 @@ export default function ShoppingConfirm() {
     if (address_res.status == 200 && address_res.data) {
       const address_list = address_res.data;
       setAddresses(address_list);
+      setVisible(true)
       setOptions(address_list.map(addr => ({
         label: `${addr.name}`,
         value: addr.id
@@ -377,56 +383,43 @@ export default function ShoppingConfirm() {
     }
   };
 
+  const truncateNumber = (number) => {
+    return `${number.slice(0, 3)}***${number.slice(-4)}`
+  }
+
   return (
     <Card className="ShopConfirmCard">
       <CardHeader className='p-0'>
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
       {
-        !isRegistered &&
-        // true && 
+        !isRegistered && 
         (
           <>
             <Label className="font-bold" style={{ padding: '20px 0', display: 'inline-block' }}>Please register a account first:</Label>&nbsp;&nbsp;
             <div style={{}}>
+              <div className="ShopMarkBottomInfo " style={{ paddingBottom: '20px' }} >
+                <Label htmlFor="txtName" className="ShopConfirmLabelText">Email:</Label>&nbsp;
+                <Input id="txtEmail" className={'registInput'} style={{}} value={txtEmail} onChange={handleEmail} required /> {/* Add required attribute */}
+                {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
+              </div>
               <div className="ShopMarkTopInfo">
-                <div className="mr-3" style={{ marginRight: '16px' }}>
-                  <Label htmlFor="txtName" className="ShopConfirmLabelText">Email:</Label>&nbsp;
-                  <Input id="txtEmail" className={{}} style={{}} value={txtEmail} onChange={handleEmail} required /> {/* Add required attribute */}
-                  {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
-                </div>
-
-                <div>
+                <div style={{marginRight:'16px'}}>
                   <Label htmlFor="txtPassword" className="ShopConfirmLabelText">Password:</Label>&nbsp;
                   <Input id="txtPassword" style={{}} value={txtPassword} onChange={handlePassword} required /> {/* Add required attribute */}
                   {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
 
                 </div>
+                <div>
+                  <Label htmlFor="txtRepassword" className="ShopConfirmLabelText">Re-Password:</Label>&nbsp;
+                  <Input id="txtRepassword" style={{}} value={txtRepassword} onChange={handleRepassword} required /> {/* Add required attribute */}
+                  {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} {/* Display error */}
+
+                </div>
               </div>
-              <div className="ShopMarkBottomInfo " style={{ paddingTop: '20px' }} >
-                <Label htmlFor="txtRepassword" className="ShopConfirmLabelText">Re-Password:</Label>&nbsp;
-                <Input id="txtRepassword" style={{}} value={txtRepassword} onChange={handleRepassword} required /> {/* Add required attribute */}
-                {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} {/* Display error */}
-              </div>
+            
             </div>
             <Button onClick={handleRegister} className='buyButton w-[120px] h-[40px]' style={{ width: '120px', height: '40px', margin: '20px 0' }}>Register</Button>
-            {/* <Button variant="link" onClick={handleRegister}>Register</Button> */}
-
-
-
-            {/* <Label htmlFor="txtEmail" className="font-bold">Email:</Label>&nbsp;
-              <Input id="txtEmail" value={txtEmail} onChange={handleEmail} required />
-              {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>} 
-              <br />
-              <Label htmlFor="txtPassword" className="font-bold">Password:</Label>&nbsp;
-              <Input id="txtPassword" type="password" value={txtPassword} onChange={handlePassword} required /> 
-              {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>} 
-              <br />
-              <Label htmlFor="txtRepassword" className="font-bold">Re-Password:</Label>&nbsp;
-              <Input id="txtRepassword" type="password" value={txtRepassword} onChange={handleRepassword} /> 
-              {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} 
-              <br />
-              <Button variant="link" onClick={handleRegister}>Register</Button> */}
           </>
         )}
       {isRegistered && (
@@ -537,8 +530,17 @@ export default function ShoppingConfirm() {
                 <>
                   <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
                   {selectedAddressDetails ? (
-                    <div style={{ padding: '20px 0' }}>
-                      <div className="ShopMarkTopInfo">
+                    <div style={{ padding: '16px 0 20px 0' }}>
+                      <div className="shopRecipientDom">
+                        <div className="userDom">
+                          <span>{selectedAddressDetails.name}</span>
+                          <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
+                        </div>
+                        <div className="addressDom">
+                          {selectedAddressDetails.desc}
+                        </div>
+                      </div>
+                      {/* <div className="ShopMarkTopInfo">
                         <div className="mr-3" style={{ marginRight: '1rem' }}>
                           <div className="ShopConfirmLabelText ">Name:</div>
                           <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.name}</div>
@@ -553,7 +555,7 @@ export default function ShoppingConfirm() {
                       <div className="ShopMarkBottomInfo pt-3 " style={{ paddingTop: '20px' }}>
                         <div className="ShopConfirmLabelText ">Address:</div>
                         <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.desc}</div>
-                      </div>
+                      </div> */}
                     </div>
                   ) : (
                     <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>

@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useEffect, useState } from "react"
-import { Clock, User, Tag, ThumbsUp, Share2, MessageCircle, Heart, ChevronDown, ChevronUp, Twitter, Facebook, Wallet, ChevronLeft, ChevronRight } from "lucide-react"
+import { Clock, User, Tag, ThumbsUp, Share2, MessageCircle, Heart, ChevronDown, ChevronUp, Twitter, Facebook, Wallet, ChevronLeft, ChevronRight, Copy, StickyNote } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog"
 import { Toaster, toast } from 'sonner'
+
 
 export default function AgentList() {
   console.log(props);
@@ -103,12 +104,20 @@ export default function AgentList() {
     </div>
   );
 }
-
+//Empty
+function EmptyDom() {
+  return (
+    <div className="emptyDom">
+      <StickyNote></StickyNote>
+      <div className="text">No Content To Show</div>
+    </div>
+  )
+}
 // Individual Agent card component
 function AgentCard({ props, className }) {
   const { agentid } = props
-  const FetchUrl = `http://123.125.194.103:18000`
-  // const FetchUrl = `https://api.zen7.com`
+  // const FetchUrl = `http://123.125.194.103:18000`
+  const FetchUrl = `https://api.zen7.com`
   //get cookie
   const cookies = document.cookie;
 
@@ -128,9 +137,9 @@ function AgentCard({ props, className }) {
   // console.log(Authorization, 'Authorization');
 
   const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
-//  const Authorization = `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTUxNzA1OTIsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.O7Fl7DyUMC9KTUitATm_E-y-QUu9McWzpvlqE_tDviY`
+  // const Authorization = `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTUxNzA1OTIsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.O7Fl7DyUMC9KTUitATm_E-y-QUu9McWzpvlqE_tDviY`
 
-  const Tabs = ["Overview", "Server Config", "Comments"];
+  const Tabs = ["Overview", 'Content', 'Tools', 'Trade Info', "Server Config", "Comments"];
   // Tab state management
   const [activeTab, setActiveTab] = useState(0);
   // Dialog state and comment state
@@ -151,12 +160,36 @@ function AgentCard({ props, className }) {
   const [isLiked, setisLiked] = useState(false)
   const [isHearted, setisHearted] = useState(false)
 
+  const [jsonString, setJsonString] = useState("")
+
+  useEffect(() => {
+    try {
+      // Pretty-print the JSON data with 2 spaces indentation
+      setJsonString(JSON.stringify(props.config, null, 2))
+    } catch (error) {
+      setJsonString("Error: Could not parse JSON data.")
+      console.error("Error stringifying JSON:", error)
+    }
+  }, [props])
+  const HandleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(jsonString)
+      toast.success("JSON copied to clipboard!")
+    } catch (err) {
+      toast.error("Failed to copy JSON.")
+      console.error("Failed to copy JSON:", err)
+    }
+  }
+
   // Share functionality handler
   const handleShare = (platform) => {
     console.log(currShareId, platform);
     ToShare(currShareId, platform)
 
   };
+  const truncateAddress = (address) => {
+    return `${address.slice(0, 6)}...${address.slice(-4)}`
+  }
 
   const LabelTit = (value) => {
     switch (value) {
@@ -365,74 +398,46 @@ function AgentCard({ props, className }) {
 
       </CardHeader>
       <CardContent className='AgentCardContent flex space-between' >
-        <div className="AgentCardContentLeft"></div>
+        <div className="AgentCardContentLeft">
+          <div className="logo">
+            {
+              props.chainid && <img src="public/images/11155111.png" alt="" />
+            }
+          </div>
+          <div className="price">{props.price} USDT</div>
+        </div>
         <div className="AgentCardContentRight">
           <div className='AgentCardContentRight-iconDom'>
             <div className="flex items-center">
-              
-              {/* <img src={isLiked ? 'public/images/icon_like_yes.png' : 'public/images/icon_like_no.png'} alt="" srcset="" /> */}
               <ThumbsUp className={`h-4 w-4  ${isLiked ? 'text-red-500' : ''}`} onClick={() => {
                 ToggleLike(props.agentid)
               }
-              }  />
+              } />
               <span className="text-xs text-gray-500">{likesCount}</span>
             </div>
             <div className="flex  items-center">
-              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
-                ToggleFavorite(props.agentid)
-              }}>
-                <Heart className="h-4 w-4 text-red-500" />
-              </button> */}
-              {/* <img src={isHearted ? 'public/images/icon_collect_yes.png' : 'public/images/icon_collect_no.png'} alt="" srcset="" onClick={() => {
-                ToggleFavorite(props.agentid)
-              }} /> */}
-              <Heart className={`h-4 w-4 ${isHearted? 'text-red-500' :''}`} onClick={() => {
+              <Heart className={`h-4 w-4 ${isHearted ? 'text-red-500' : ''}`} onClick={() => {
                 ToggleFavorite(props.agentid)
               }} />
               <span className="text-xs text-gray-500">{heartsCount}</span>
             </div>
             <div className="flex  items-center">
-              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={() => {
-                setcurrShareId(props.agentid)
-                setShowShareDialog(true)
-              }}>
-                <Share2 className="h-4 w-4 text-gray-600" />
-              </button> */}
-              {/* <img src="public/images/icon_comment.png" alt="" srcset="" onClick={() => {
-                setcurrShareId(props.agentid)
-                setShowShareDialog(true)
-              }} /> */}
-               <Share2 className="h-4 w-4 " onClick={() => {
+              <Share2 className="h-4 w-4 " onClick={() => {
                 setcurrShareId(props.agentid)
                 setShowShareDialog(true)
               }} />
               <span className="text-xs text-gray-500">{sharesCount}</span>
             </div>
             <div className="flex  items-center">
-              {/* <button className="p-1 rounded-full hover:bg-gray-100" onClick={
-                ()=>{
-                  setActiveTab(2)
-                  setIsExpanded(true)
-                }
-              }>
-                <MessageCircle className="h-4 w-4 text-gray-600" />
-              </button> */}
-              {/* <img src="public/images/icon_share.png" alt="" srcset="" onClick={
+              <MessageCircle className="h-4 w-4 " onClick={
                 () => {
-                  setActiveTab(2)
-                  setIsExpanded(true)
-                }
-              } /> */}
-               <MessageCircle className="h-4 w-4 " onClick={
-                () => {
-                  setActiveTab(2)
+                  setActiveTab(5)
                   setIsExpanded(true)
                 }
               } />
               <span className="text-xs text-gray-500">{commentsCount}</span>
             </div>
           </div>
-
           <button
             className="ml-2 p-1 rounded-full "
             onClick={() => setIsExpanded(prev => !prev)}
@@ -448,129 +453,161 @@ function AgentCard({ props, className }) {
       </CardContent>
 
       {isExpanded && (
-        <CardContent className='AgentCardContentExpand'>
-          {/* Tab titles */}
-
-          <div className="isExpandTabsDom">
-            {
-              Tabs.map((tab, index) => {
-                return <div className={`isExpandItems ${index === activeTab ? 'active' : ''}`} onClick={() => setActiveTab(index)}>{tab}</div>
-              })
-            }
-          </div>
-
-          {/* Tab content */}
-          <div className="pt-4">
-            {activeTab === 0 && (
-              <div className="isExpandTab0">
-                <div className="flex item-center" >
-                  <div className="isExpandTab0Left">
-                    <img src="public/images/agentidIcon.png" alt="" />
-                    <span>Agent ID:</span>
-                  </div>
-                  <span>{props.agentid || ''}</span>
-                </div>
-                <div className="flex item-center" >
-                  <div className="isExpandTab0Left">
-                    <img src="public/images/walletIcon.png" alt="" />
-                    <span>Address:</span>
-                  </div>
-                  <span>{props.address || ''}</span>
-                </div>
-                <div className="flex item-center" >
-                  <div className="isExpandTab0Left">
-                    <img src="public/images/introIcon.png" alt="" />
-                    <span>Introduction:</span>
-                  </div>
-                  <span className='tooldes'>{props.toolsdescription || ''}</span>
+        <>
+          <hr />
+          <CardContent className='AgentCardContentExpand'>
+            {/* agentdetail */}
+            <div className="agentDetailDom">
+              <div className="itemList">
+                <div className="labelText">Agent ID:</div>
+                <div className="valueShow">{props.agentid || ''}</div>
+              </div>
+              <div className="itemList">
+                <div className="labelText">Created by:</div>
+                <div className="valueShow">{props.createaddress ? truncateAddress(props.createaddress) : '--'}
+                  <div className="timer">{new Date(props.created).toLocaleString()}</div>
                 </div>
               </div>
-            )}
-
-
-            {activeTab === 1 && (
-              <div className="space-y-4">
-                <Textarea
-                  placeholder="config..."
-                  className="w-full text-xs"
-                  rows={4}
-                  value={JSON.stringify(JSON.parse(props.config || '{}'), null, 2) || ''}
-                  readOnly
-                />
-                {/* <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(JSON.parse(props.agent_Config || '{}'), null, 2))}>
-                  Copy
-                </Button> */}
+              <div className="itemList">
+                <div className="labelText">Current Owner:</div>
+                <div className="valueShow">{props.owneraddress ? truncateAddress(props.owneraddress) : '--'}</div>
               </div>
-            )}
+              <div className="itemDes">{props.toolsdescription}</div>
+            </div>
+            {/* Tab titles */}
+            <div className="isExpandTabsDom">
+              {
+                Tabs.map((tab, index) => {
+                  return <div className={`isExpandItems ${index === activeTab ? 'active' : ''}`} onClick={() => {
+                    setActiveTab(index)
+                  }}>{tab}</div>
+                })
+              }
+            </div>
 
-            {activeTab === 2 && (
-              <div className="space-y-4 ">
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">Comments ({commentList.length || '0'})</h3>
+            {/* Tab content */}
+            <div className="TabContent">
+              {activeTab === 0 && (
+                <div className="space-y-4">
                   {
-                    commentList.length !== 0 ? <div className="commentDom">
-                      {
-                        commentList.map((item, index) => {
-                          return <div className="commentItem" key={index}>
-                            <div className="commentCon">✨{item.content}</div>
-                            {/* <div className="commentUser">
-                              <span>{item.user_id}</span>
-                              <span>{item.created_at}</span>
-                            </div> */}
-                          </div>
-                        })
-                      }
-                    </div> : <div className="text-sm text-muted-foreground">No comments yet</div>
+                    props.content ? <div className="contentCon1">{props.content}</div> : <EmptyDom></EmptyDom>
                   }
 
                 </div>
-                <Textarea
-                  placeholder="Add a comment..."
-                  className="isExpandTab2TextArea"
-                  rows={2}
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                />
-                <Button size="sm" onClick={() => setShowCommentDialog(true)}>Submit Comment</Button>
+              )}
 
-                {/* Comment dialog */}
-                <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
-                  <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                      <DialogTitle>Confirm to submit comment</DialogTitle>
-                    </DialogHeader>
-                    <div className="py-4">
-                      <p className="text-sm text-muted-foreground mb-2">Are you sure to submit the following comment?</p>
-                      <div className="bg-secondary p-3 rounded-md text-sm">
-                        {commentText || "--"}
-                      </div>
+
+              {activeTab === 1 && (
+                <div className="space-y-4">
+                  {
+                    props.content ? <div className="contentCon2">{props.content}</div> : <EmptyDom></EmptyDom>
+                  }
+                </div>
+              )}
+              {activeTab === 2 && (
+                <div className="space-y-4">
+                  {
+                    props.toolsdescription ? <div className="contentCon3">{props.toolsdescription}</div> : <EmptyDom></EmptyDom>
+                  }
+                </div>
+              )}
+              {activeTab === 3 && (
+                <div className="space-y-4">
+                  <div className="contentCon4">
+                     <EmptyDom></EmptyDom>
+                  </div>
+                </div>
+              )}
+              {activeTab === 4 && (
+                <div className="space-y-4">
+                  <div className="contentCon5">
+                    <pre>{jsonString}</pre>
+                    <Copy className='copyIcon' onClick={HandleCopy}></Copy>
+                  </div>
+                  {/* <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(JSON.parse(props.agent_Config || '{}'), null, 2))}>
+                  Copy
+                </Button> */}
+                </div>
+              )}
+
+              {activeTab === 5 && (
+                <div className="space-y-4 ">
+                  <div className="contentCon6">
+                    <Textarea
+                      placeholder="Add a comment..."
+                      className="isExpandTab2TextArea"
+                      rows={2}
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                    />
+                    <div className="buttonGroup">
+                      <Button className="cancleButton" onClick={() => {
+                        setCommentText("");
+                      }}>Cancel</Button>
+                      <Button size="sm" className='commentButton' onClick={
+                        () => {
+                          if (commentText && commentText !== '') {
+                            ToComment(props.agentid, commentText)
+                            setCommentText("");
+                          }
+
+                        }
+                      }>Submit Comment</Button>
                     </div>
-                    <DialogFooter className="sm:justify-between">
-                      <DialogClose asChild>
-                        <Button type="button" variant="secondary">
-                          Cancel
+                    <h3 className="Commentit">Comments ({commentList.length || '0'})</h3>
+                    {
+                      commentList.length !== 0 ? <div className="commentDom">
+                        {
+                          commentList.map((item, index) => {
+                            return <div className="commentItem" key={index}>
+                              <div className="commentCon">{item.content}</div>
+                              <div className="commentUser">
+                                <span className='userId'>{item.user_id}</span>
+                                <span className="timer">{new Date(item.created_at).toLocaleDateString('zh-CN')}</span>
+                              </div>
+                            </div>
+                          })
+                        }
+                      </div> : <div className="emptyText">No comments yet</div>
+                    }
+                  </div>
+                  {/* Comment dialog */}
+                  {/* <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Confirm to submit comment</DialogTitle>
+                      </DialogHeader>
+                      <div className="py-4">
+                        <p className="text-sm text-muted-foreground ">Are you sure to submit the following comment?</p>
+                        <div className="bg-secondary p-3 rounded-md text-sm">
+                          {commentText || ""}
+                        </div>
+                      </div>
+                      <DialogFooter className="sm:justify-between">
+                        <DialogClose asChild>
+                          <Button type="button" variant="secondary">
+                            Cancel
+                          </Button>
+                        </DialogClose>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            ToComment(props.agentid, commentText)
+                            setCommentText("");
+                            setShowCommentDialog(false);
+                          }}
+                        >
+                          Confirm
                         </Button>
-                      </DialogClose>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          // Add submit comment logic here
-                          // alert("Comment submitted: " + commentText);
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog> */}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </>
 
-                          ToComment(props.agentid, commentText)
-                          setCommentText("");
-                          setShowCommentDialog(false);
-                        }}
-                      >
-                        Confirm
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </div>
-            )}
-          </div>
-        </CardContent>
       )}
 
       {/* Share dialog */}
