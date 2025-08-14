@@ -5,6 +5,10 @@ import { Label } from '@/components/ui/label';
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
   const { payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url } = props;
+  const truncateNumber = (number) => {
+    if (!number) return '--'
+    return `${number.slice(0, 3)}***${number.slice(-4)}`
+  }
   function resolve_status_response(p_status) {
     title = "Please scan the QR code to complete the payment."
     if (payment_type == "paypal") {
@@ -21,10 +25,12 @@ export default function ShoppingPayment() {
                 </div>
 
               ) : payment_type == "wechat" ? (
-                <img src={qr_url} alt="QR for payment" className="h-auto rounded-md object-cover" style={{ width:'160px',height:'160px' }} />
+                <div className="pt-[20px]" style={{ paddingTop: '20px' }}>
+                  <img src={qr_url} alt="QR for payment" className="h-auto rounded-md object-cover" style={{ width: '160px', height: '160px' }} />
+                </div>
               ) : payment_type == "paypal" ? (
-                  <div style={{ paddingTop: '20px' }} >
-                <iframe height="80px" width="410px" src={qr_url} ></iframe>
+                <div style={{ paddingTop: '20px' }} >
+                  <iframe height="80px" width="410px" src={qr_url} ></iframe>
                 </div>
               ) : ""}
             </div>
@@ -56,7 +62,10 @@ export default function ShoppingPayment() {
                 </>
 
               )}
-            </>)
+            </>
+
+
+          )
         };
       case "canceled":
         return { "title": "Payment canceled", "response": (<p className="" style={{ paddingTop: '20px' }}>Operation timed out, transaction canceled.</p>) };
@@ -75,37 +84,42 @@ export default function ShoppingPayment() {
       </CardHeader>
       <CardContent className='p-0 pt-6'>
         {current_response.response}
-
-
         {status == "finish" && (
           <CardDescription className='pt-3'>
-            <hr style={{ magin: '20px 0' }} />
+            <hr style={{ margin: '20px 0' }} />
 
-            <div className="shopConfirmShow">
-              <CardDescription className='pt-3'>
-                <img
-                  alt={name}
-                  src={image_url}
-                  className="h-auto object-cover " // Adjust size and add float/margin
-                  style={{ margin: '0 24px 20px 0', width: '124px', height: 'auto' }}
-                />
-              </CardDescription>
-              <CardDescription>
-                <div className=" ShopConfirmInfos " style={{ paddingTop: '50px' }} >
-                  <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
-                  <div>
-                    <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
-                  </div>
-                  <div>
-                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText' style={{ "color": "var(--shopPrice)" }}>{price}</span>
-                  </div>
-                </div>
-              </CardDescription>
+            <div className=" flex items-center  ">
+              <img
+                src={image_url}
+                alt={name}
+                width={80}
+                style={{ margin: '0 24px 20px 0' }}
+                className=" object-cover"
+              />
+              <div className="goodsDetail flex flex-col">
+                <div> {name || '--'}</div>
+              </div>
+              <div className="flex flex-col items-end goodsDetailInfo">
+                <span className="text-lg font-semibold">{price || '--'}</span>
+                <span className="text-sm text-gray-500">×1</span>
+              </div>
+
             </div>
             <hr />
             <CardDescription className='p-0'>
               <Label className="ShopLabelValueText" style={{ padding: '20px 0', display: 'inline-block' }}>Recipient information:</Label>
-              <div className="ShopMarkTopInfo">
+              <div style={{ padding: '16px 0 20px 0' }}>
+                <div className="shopRecipientDom">
+                  <div className="userDom">
+                    <span>{username}</span>
+                    <span>{truncateNumber(mobile)}</span>
+                  </div>
+                  <div className="addressDom">
+                    {address}
+                  </div>
+                </div>
+              </div>
+              {/* <div className="ShopMarkTopInfo">
                 <div className='' style={{ marginRight: '16px' }}>
                   <div className="ShopConfirmLabelText ">Name:</div>
                   <div className="ShopMarkValueShow ">{username}</div>
@@ -120,7 +134,7 @@ export default function ShoppingPayment() {
               <div className="ShopMarkBottomInfo " style={{ paddingTop: '20px' }}>
                 <div className="ShopConfirmLabelText ">Address:</div>
                 <div className="ShopMarkValueShow ">{address}</div>
-              </div>
+              </div> */}
             </CardDescription>
           </CardDescription>
         )}
