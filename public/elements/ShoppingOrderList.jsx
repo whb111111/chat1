@@ -16,6 +16,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from '@/components/ui/card'; // Import the Card component
 
@@ -40,6 +42,46 @@ export default function ShoppingOrderList() {
       </div>
     )
   }
+  const cookies = document.cookie;
+
+  // 解析 Cookie
+  function getCookieValue(name) {
+    const value = `; ${cookies}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+
+  // 获取 cl_access_token 的值
+  const clAccessToken = getCookieValue('cl_access_token');
+  // const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
+  const Token = `55502f40dc8b7c769880b10874abc9d0`
+  const FetchUrl = ``
+
+    const getLogisticsTrackList = async (orderId) => {
+    try {
+      const response = await fetch(`${FetchUrl}/app/index/order/logistics_track_list?orderid=${orderId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+           "Token": Token
+        },
+        // body: JSON.stringify({
+        //   agent_id: id,
+        // }),
+      })
+      if (response.ok && response.status === 200) {
+       
+      } else {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+
+
+
 
   return (
     <Accordion type="single" collapsible className="orderListContainer">
@@ -120,28 +162,7 @@ export default function ShoppingOrderList() {
 
               </div>
 
-              {/* <div className="mt-4 p-4 bg-gray-100 rounded-lg">
-                <h3 className=" font-bold mb-2">Logistical Info</h3>
-                <p>Tracking Number: {order.logistics.number}</p>
-                <p>Carrier: {order.logistics.name}</p>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Time</TableHead>
-                      <TableHead className="w-[100px]">Delivered time</TableHead>
-                      <TableHead className="w-[100px]">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow>
-                      <TableCell>{order.logistics.track.time}</TableCell>
-                      <TableCell>{order.logistics.track.ftime}</TableCell>
-                      <TableCell>{order.logistics.track.status}</TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-                <p>{order.logistics.track.context}</p>
-              </div> */}
+            <Button onClick={event => getLogisticsTrackList(order.id)} className='w-[120px] h-[40px]' >OrderLIst</Button>
             </div>
           </AccordionContent>
         </AccordionItem>
