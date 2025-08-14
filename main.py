@@ -476,16 +476,15 @@ async def on_click_checkout(action: cl.Action):
         
         return        
 
-    id_index = resolve_shopping_item_id_index(id)
     pay_prefix_url = "https://sr007.com"
-    pay_url = f"{pay_prefix_url}/checkout/item{id_index}?payment_method={payment_type}"
+    pay_url = f"{pay_prefix_url}/checkout/orders/{order_mall_id}?payment_method={payment_type}"
 
     try:
         res = requests.get(pay_url)
         if res.ok: 
             data = res.json()
             props = {"payment_type": payment_type, "qr_url": data["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
-            order_id = data["order_id"]
+            order_id = order_mall_id
             logger.info(f"Order id: {order_id}")
             logger.info(f"Status: {props["status"]}, Props: {props}")
             handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])

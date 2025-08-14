@@ -146,7 +146,7 @@ async def mall_user_register(request: Request):
         session_state = ShoppingMall.session_aware(wallet_address=wallet_address, username=email, password=password)
         if session_state:
             logger.info(f"Registered user_id: {session_state.user_id}, token: {session_state.token}")
-            return {"status": "success"}
+            return {"status": "success", "user_id": session_state.user_id, "token": session_state.token}
         return {"status": "failed", "msg": "Failed to register user."}
     except Exception as e:
         logger.error(f"Failed to request to register mall user.")
@@ -158,7 +158,14 @@ async def is_user_registered(request: Request):
         logger.info(f"Check wallet_address: {wallet_address} if already registered.")
         mall_account_session = ShoppingMall.get_account_session(wallet_address=wallet_address)
         if mall_account_session:
-            return {"is_registered": True}
+            # Try to produce a JSON-serializable representation of the session
+            if isinstance(mall_account_session, dict):
+                session_data = mall_account_session
+            elif hasattr(mall_account_session, "__dict__"):
+                session_data = vars(mall_account_session)
+            else:
+                session_data = {"value": str(mall_account_session)}
+            return {"is_registered": True, "mall_account_session": session_data}
         return {"is_registered": False}
     except Exception as e:
         logger.error(f"Failed to request to check register user.")
