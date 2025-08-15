@@ -208,9 +208,16 @@ export default function ShoppingConfirm() {
       });
       let is_registered = false;
       if (res.status == 200 && res.data["is_registered"]) {
-        console.log(`res.data["is_registered"]: ${res.data["is_registered"]}`)
+        console.log(res.data);
         setRegistered(true);
         is_registered = true;
+        const { mall_account_session } = res.data
+        if (mall_account_session) {
+          const { token } = mall_account_session
+          if (token) {
+            localStorage.setItem('TOKEN', token)
+          }
+        }
       }
 
       if (is_registered) {
@@ -283,6 +290,8 @@ export default function ShoppingConfirm() {
     console.log(`Response register: ${resp.data["status"]}`);
     if (resp.data["status"] === "success") {
       setRegistered(true);
+      const { token } = resp.data
+      localStorage.setItem('TOKEN', token)
     } else {
       setErrors({ "email": resp.data["msg"] });
     }
@@ -393,7 +402,7 @@ export default function ShoppingConfirm() {
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
       {
-        !isRegistered && 
+        !isRegistered &&
         (
           <>
             <Label className="font-bold" style={{ padding: '20px 0', display: 'inline-block' }}>Please register a account first:</Label>&nbsp;&nbsp;
@@ -404,7 +413,7 @@ export default function ShoppingConfirm() {
                 {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
               </div>
               <div className="ShopMarkTopInfo">
-                <div style={{marginRight:'16px'}}>
+                <div style={{ marginRight: '16px' }}>
                   <Label htmlFor="txtPassword" className="ShopConfirmLabelText">Password:</Label>&nbsp;
                   <Input id="txtPassword" style={{}} value={txtPassword} onChange={handlePassword} required /> {/* Add required attribute */}
                   {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
@@ -417,7 +426,7 @@ export default function ShoppingConfirm() {
 
                 </div>
               </div>
-            
+
             </div>
             <Button onClick={handleRegister} className='buyButton w-[120px] h-[40px]' style={{ width: '120px', height: '40px', margin: '20px 0' }}>Register</Button>
           </>
