@@ -70,6 +70,34 @@ class ShoppingMall:
     @classmethod
     def user_exists(cls, wallet_address: str) -> dict[str, Any]:
         return cls._handle_request(name="user_exists", method="get", url_path=f"/app/index/user/info?wallet_address={wallet_address}")
+
+    @classmethod
+    def session_from_wallet(cls, wallet_address: str):
+        """Attempt to create a session only via wallet address lookup.
+
+        If backend returns user info containing at least id, username, token, reuse it directly
+        and cache in redis. Returns ShoppingMall instance or None.
+        """
+        try:
+            res = cls.user_exists(wallet_address)
+            if res.get("status") == "success":
+                data = res.get("data") or {}
+                user_id = data.get("id") or data.get("user_id")
+                username = data.get("username")
+                token = data.get("token")
+                if user_id and username and token:
+                    payload = {"user_id": user_id, "username": username, "token": token}
+                    key = f"{cls.prefix}{wallet_address}"
+                    redis_client.set(key, json.dumps(payload))
+                    logger.info(f"=== session_from_wallet reused user: {username} (id={user_id})")
+                    return cls(user_id, token)
+                else:
+                    logger.info("=== session_from_wallet missing fields (need id, username, token)")
+            else:
+                logger.info("=== session_from_wallet user not found by wallet")
+        except Exception as e:
+            logger.error(f"=== session_from_wallet error: {e}")
+        return None
     
     @classmethod
     def get_account_session(cls, wallet_address: str) -> dict[str, Any]:
@@ -90,6 +118,11 @@ class ShoppingMall:
                 token = account_session["token"]
                 return cls(user_id, token)
             else:
+                # First try to derive session only via wallet lookup
+                session = cls.session_from_wallet(wallet_address)
+                if session:
+                    return session
+                # Fallback: need provided username/password to register/login
                 register_res = cls.register(wallet_address=wallet_address, username=username, password=password)
                 if register_res["status"] == "success":
                     logger.info(f"=== Registered new username: {username}")
@@ -98,15 +131,13 @@ class ShoppingMall:
                     user_id = res["data"]["id"]
                     username = res["data"]["username"]
                     token = res["data"]["token"]
-                    payload = {"user_id": user_id, "username": username, "token": token}                    
-
+                    payload = {"user_id": user_id, "username": username, "token": token}
                     key = f"{cls.prefix}{wallet_address}"
                     redis_client.set(key, json.dumps(payload))
-
                     logger.info(f"=== Got user_id: {user_id}, username: {username}, token: {token} for session aware.")
                     return cls(user_id, token)
                 else:
-                    logger.error(f"=== Failed to request session aware user: {username} with response: {res["msg"]}")
+                    logger.error(f"=== Failed to request session aware user: {username} with response: {res.get('msg')}")
                     return None
         except RuntimeError as e:
             logger.error(f"=== Failed to get session info with username: {username} as {e}")

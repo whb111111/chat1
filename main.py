@@ -254,6 +254,8 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
             best = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
             item_selection = mart_item_adapter(best["id"])
             await cl.Message(content=f"智能推荐结果（无模型，启发式）：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+            # Auto create order after recommendation
+            await auto_create_order_and_push(user_id=user_id, chosen=item_selection)
             return
         system_prompt = (
             "You are a shopping decision assistant. Given user_query and candidates, pick EXACTLY ONE best product or state clarification needed. "
@@ -282,6 +284,8 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
             try:
                 item_selection = mart_item_adapter(chosen["id"])
                 await cl.Message(content=f"智能推荐结果：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+                # Auto create order after successful recommendation
+                await auto_create_order_and_push(user_id=user_id, chosen=item_selection)
             except Exception as e:
                 logger.error(f"Failed to fetch chosen product details: {e}")
         elif data.get("need_clarification"):
@@ -289,6 +293,37 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
             await cl.Message(content=f"需要澄清：{q}").send()
     except Exception as e:
         logger.error(f"auto_llm_decide_and_push error: {e}")
+
+async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
+    """Create an order automatically for the chosen item and push order info to user."""
+    try:
+        product_id = chosen.get("id")
+        if not product_id:
+            return
+        # Derive a deterministic username/password for auto session bootstrap
+        base_wallet = user_id.lower()
+        auto_username = f"{base_wallet[:10]}@auto.mall"  # shorten to avoid length issues
+        auto_password = os.getenv("AUTO_ORDER_PASSWORD", "1234")
+        session = ShoppingMall.session_aware(wallet_address=user_id, username=auto_username, password=auto_password)
+        if not session:
+            await cl.Message(content="自动下单失败：无法获取商城账户会话。" ).send()
+            return
+        # Use / create default address via create_order logic
+        address_name = "auto_addr"
+        address = os.getenv("AUTO_ORDER_ADDRESS", "Auto Generated Address")
+        mobile = os.getenv("AUTO_ORDER_MOBILE", "13800000000")
+        resp = session.create_order(address_name=address_name, address=address, mobile=mobile, product_id=product_id, quantity=1)
+        if resp.get("status") == "success":
+            order_number = resp["data"].get("order_number")
+            price = chosen.get("price")
+            name = chosen.get("name") or chosen.get("title")
+            await cl.Message(content=f"已自动为您下单：\n订单号: {order_number}\n商品: {name}\n价格: {price}\n地址: {address}\n手机号: {mobile}\n(请在订单列表中查看并完成支付)").send()
+        else:
+            msg = resp.get("msg", "未知错误")
+            await cl.Message(content=f"自动下单失败：{msg}").send()
+    except Exception as e:
+        logger.error(f"auto_create_order_and_push error: {e}")
+        await cl.Message(content="自动下单过程中出现错误。" ).send()
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
