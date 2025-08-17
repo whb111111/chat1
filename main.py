@@ -28,6 +28,7 @@ from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
 
 import json
+from openai import OpenAI
 
 load_dotenv()
 
@@ -38,6 +39,16 @@ REDIS_DB = os.environ.get("REDIS_DB", 0)
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
+DECISION_MODEL_NAME = os.getenv("DECISION_MODEL_NAME", "gpt-4o-mini")
+DECISION_MODEL_BASE_URL = os.getenv("DECISION_MODEL_BASE_URL")
+DECISION_MODEL_API_KEY = os.getenv("DECISION_MODEL_API_KEY")
+decision_client = None
+if DECISION_MODEL_API_KEY:
+    try:
+        decision_client = OpenAI(api_key=DECISION_MODEL_API_KEY, base_url=DECISION_MODEL_BASE_URL)
+    except Exception as e:
+        logger.error(f"Failed to init decision model client: {e}")
 
 JWT_BLACKLIST = set()
 user_memories = {}
@@ -233,6 +244,52 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             logger.error(f"Failed to load search result content: {e}")
     return None, None
 
+async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list[dict[str, Any]]):
+    """Run LLM decision asynchronously after list display and push chosen item."""
+    try:
+        if not products:
+            return
+        # If model not configured fallback heuristic
+        if not decision_client:
+            best = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
+            item_selection = mart_item_adapter(best["id"])
+            await cl.Message(content=f"智能推荐结果（无模型，启发式）：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+            return
+        system_prompt = (
+            "You are a shopping decision assistant. Given user_query and candidates, pick EXACTLY ONE best product or state clarification needed. "
+            "Return STRICT JSON with keys: intent,constraints,candidates,analysis,chosen,confidence,need_clarification,clarification_question. "
+            "chosen must be a full object from candidates." )
+        payload = {"user_query": user_query, "candidates": products}
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}
+        ]
+        resp = decision_client.chat.completions.create(model=DECISION_MODEL_NAME, messages=messages, temperature=0.2)
+        raw = resp.choices[0].message.content.strip()
+        data = json.loads(raw)
+        chosen = data.get("chosen")
+        if isinstance(chosen, (int, str)):
+            chosen = next((p for p in products if str(p.get("id")) == str(chosen)), None)
+        if not chosen and isinstance(chosen, dict):
+            # ensure has id
+            if "id" not in chosen:
+                chosen = None
+        if not chosen:
+            # fallback heuristic if no chosen and no clarification
+            if not data.get("need_clarification"):
+                chosen = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
+        if chosen:
+            try:
+                item_selection = mart_item_adapter(chosen["id"])
+                await cl.Message(content=f"智能推荐结果：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+            except Exception as e:
+                logger.error(f"Failed to fetch chosen product details: {e}")
+        elif data.get("need_clarification"):
+            q = data.get("clarification_question") or "请提供更多偏好信息（如预算/颜色）。"
+            await cl.Message(content=f"需要澄清：{q}").send()
+    except Exception as e:
+        logger.error(f"auto_llm_decide_and_push error: {e}")
+
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
         base_url = MALL_API_BASE_URL
@@ -309,11 +366,26 @@ async def start(m: cl.Message):
                 logger.info(f"Search products, element: {element}, props: {props}")
                 await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
 
-        elif tool_name == "summarize_and_format_results":
-            # await final_answer.remove()
-            element, props = resolve_shopping_mall_search_results(tool_output)
-            logger.info(f"Search products, element: {element}, props: {props}")
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "shopping_decision_results":
+            # Stage 1: show list; Stage 2: auto invoke LLM decision (no extra user input)
+            try:
+                data = json.loads(tool_output)
+                if isinstance(data, list):
+                    element, props = resolve_shopping_mall_search_results(tool_output)
+                    if element and props:
+                        await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+                    user_query = question  # current input as intent context
+                    asyncio.create_task(auto_llm_decide_and_push(user_id=user_id, user_query=user_query, products=data))
+                else:
+                    element, props = resolve_shopping_mall_search_results(tool_output)
+                    if element and props:
+                        await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+            except Exception as e:
+                logger.error(f"Failed staged decision handling: {e}")
+                element, props = resolve_shopping_mall_search_results(tool_output)
+                if element and props:
+                    await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+            
         elif tool_name == "get_order_list":
             wallet_address = user_id
             element, props = resolve_shopping_mall_order_list(wallet_address)
