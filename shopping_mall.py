@@ -152,23 +152,3 @@ class ShoppingMall:
     
     def list_order(self) -> dict[str, Any]:
         return ShoppingMall._handle_request(name="list_order", method="post", url_path="app/index/order/user_order_list", token=self.token)
-    
-    
-if __name__ == "__main__":
-    # resp = ShoppingMall.register(wallet_address="0x1234567890", username="wknet123@zen8.com", password="1234")
-    # logger.info(f"Response: {resp}")
-    # resp = ShoppingMall.login(username="wang@zen1.com", password="1234")
-    # logger.info(f"Response: {resp}")    
-    # resp = ShoppingMall.session_aware(username="wknet123@zen6.com", password="1234").create_user_address(address_name="my_address2", address="Shanghai", mobile="1335556666")
-    # logger.info(f"Response: {resp}")
-    # resp = ShoppingMall.session_aware(wallet_address="0x1234567890", username="wknet123@zen6.com", password="1234").list_user_address()
-    # logger.info(f"Response: {resp}")
-    # resp = ShoppingMall.session_aware(username="wknet123@zen11.com", password="1234").create_order(address_name="my_address1", address="Sjz", mobile="1335556666", product_id=82, quantity=1)
-    # logger.info(f"Response: {resp}")
-    # resp = ShoppingMall.get_account_session("0x840708dafdf68f8a66ea822b93b8b7dadc3010f5")
-    # logger.info(f"Response: {resp}")
-
-    # payload = {"user_id": 17, "username": "wang@zen1.com", "token": "ff594c46d90ee2d988270e40f9ccea61"}
-    # redis_client.set("mall_0x840708dafdf68f8a66ea822b93b8b7dadc3010f5_1", json.dumps(payload))
-    resp = redis_client.get("mall_0x840708dafdf68f8a66ea822b93b8b7dadc3010f5_18")
-    logger.info(f"Resp: {resp}")
