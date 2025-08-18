@@ -6,16 +6,10 @@ import json
 
 from dotenv import load_dotenv
 import os
-import redis
 
 load_dotenv()
 
-REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
-REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
-REDIS_DB = os.environ.get("REDIS_DB", 0)
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
-
-redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
 class ShoppingMall:
    
@@ -74,11 +68,14 @@ class ShoppingMall:
     @classmethod
     def get_account_session(cls, wallet_address: str) -> dict[str, Any]:
         key = f"{cls.prefix}{wallet_address}"
-        stored_account = redis_client.get(key)
-        if stored_account:
-            payload = json.loads(stored_account)
-            logger.info(f"=== Got account from stored_account: {payload}")
-            return payload
+        res = cls._handle_request(name="user_info",method="get", url_path=f"/app/index/user/info?wallet_address={wallet_address}")
+        if res["status"] == "success":
+            stored_account = {
+                "user_id": res["data"]["id"],
+                "token": res["data"]["token"]
+            }
+            logger.info(f"=== Got account from stored_account: {stored_account}")
+            return stored_account
         return None
 
     @classmethod
@@ -98,10 +95,6 @@ class ShoppingMall:
                     user_id = res["data"]["id"]
                     username = res["data"]["username"]
                     token = res["data"]["token"]
-                    payload = {"user_id": user_id, "username": username, "token": token}                    
-
-                    key = f"{cls.prefix}{wallet_address}"
-                    redis_client.set(key, json.dumps(payload))
 
                     logger.info(f"=== Got user_id: {user_id}, username: {username}, token: {token} for session aware.")
                     return cls(user_id, token)
