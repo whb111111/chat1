@@ -72,7 +72,8 @@ class ShoppingMall:
         if res["status"] == "success":
             stored_account = {
                 "user_id": res["data"]["id"],
-                "token": res["data"]["token"]
+                "token": res["data"]["token"],
+                "username": res["data"]["username"]
             }
             logger.info(f"=== Got account from stored_account: {stored_account}")
             return stored_account
