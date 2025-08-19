@@ -337,7 +337,7 @@ def mart_item_adapter(id: str) -> dict[str, Any]:
         item_info["price"] = payload["price"]
         item_info["shop"] = "Mall"
         item_info["thumbnail"] = os.path.basename(payload["cover"])
-        item_info["image_url"] = urljoin(base_url, payload["cover"])
+        item_info["image_url"] = payload["cover"]
         item_attr_list = payload["product_attributes"]
         specs = {}
         for item_attr in item_attr_list:
