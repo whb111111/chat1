@@ -111,6 +111,9 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     elif chat_profile and chat_profile == "gpt-oss-120b":
         # Shortcut to use Cerebras 120B model explicitly via chat_profile
         model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key, max_retries=1)
+    elif chat_profile and chat_profile == "qwen-3-coder-480b":
+        # Shortcut to use Cerebras 120B model explicitly via chat_profile
+        model = ChatOpenAI(model="qwen-3-coder-480b", base_url=cerebras_base_url, api_key=cerebras_api_key)
     else:
         # Fallback to default model configuration
         model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
