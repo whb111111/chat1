@@ -27,6 +27,7 @@ from urllib.parse import urljoin
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
 from a2a.ui_adapter import normalize_tool_output, render_ui
+from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
 
 import json
 from openai import OpenAI
@@ -166,7 +167,12 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
         if not decision_client:
             best = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
             item_selection = ShoppingMall.mart_item_adapter(best["id"])
-            await cl.Message(content=f"智能推荐结果（无模型，启发式）：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+            logger.info(f"[Decision] Fallback heuristic chosen id={item_selection.get('id')} name={item_selection.get('name')}")
+            try:
+                await cl.Message(content=f"智能推荐结果（无模型，启发式）：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+                logger.info("[Decision] ShoppingMart element sent (heuristic)")
+            except Exception as e:
+                logger.error(f"[Decision] Failed to send ShoppingMart element (heuristic): {e}")
             # Auto create order after recommendation
             await auto_create_order_and_push(user_id=user_id, chosen=item_selection)
             return
@@ -196,7 +202,12 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
         if chosen:
             try:
                 item_selection = ShoppingMall.mart_item_adapter(chosen["id"])
-                await cl.Message(content=f"智能推荐结果：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+                logger.info(f"[Decision] Model chosen id={item_selection.get('id')} name={item_selection.get('name')}")
+                try:
+                    await cl.Message(content=f"智能推荐结果：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
+                    logger.info("[Decision] ShoppingMart element sent (model)")
+                except Exception as send_err:
+                    logger.error(f"[Decision] Failed to send ShoppingMart element (model): {send_err}")
                 # Auto create order after successful recommendation
                 await auto_create_order_and_push(user_id=user_id, chosen=item_selection)
             except Exception as e:
@@ -283,12 +294,39 @@ async def start(m: cl.Message):
     await final_answer.send()
     logger.info(f"tool call store: {tool_call_store[user_id]}")
     if len(tool_call_store[user_id]) > 0:
-        tool_info = tool_call_store[user_id].pop()
-        tool_name = tool_info["name"]
-        tool_output = tool_info["output"]
-        logger.info(f"call tool_name: {tool_name}, Tool output: {tool_output}")
-        normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
-        await render_ui(normalized)
+        pending = tool_call_store[user_id]
+        plans: list[tuple[str, Any]] = []
+        logger.info(f"[ToolRenderQueue] pending_count={len(pending)}")
+        while pending:
+            tool_info = pending.pop(0)
+            tool_name = tool_info["name"]
+            tool_output = tool_info["output"]
+            needs_task_plan = tool_info.get("needs_task_plan")
+            logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
+            normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+            try:
+                await render_ui(normalized)
+                logger.info(f"[ToolRenderQueue] Rendered ui_hint={normalized.get('ui_hint')}")
+            except Exception as e:
+                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
+            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
+                plans.append((tool_name, tool_output))
+        # After all UI components rendered, start task plans
+        for tool_name, tool_output in plans:
+            try:
+                logger.info(f"[TaskPlan] Creating after render for tool={tool_name}")
+                task_context = TaskContext(
+                    user_id=user_id,
+                    session_id=user_id,
+                    user_query=question,
+                    current_state={"tool_output": tool_output}
+                )
+                task_manager = get_task_manager(user_id)
+                plan = await task_manager.handle_mcp_tool_result(tool_name, tool_output, task_context)
+                if plan:
+                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+            except Exception as e:
+                logger.error(f"[TaskPlan] Failed to create for tool={tool_name}: {e}")
             
 
 
