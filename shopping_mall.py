@@ -23,6 +23,38 @@ class ShoppingMall:
     prefix: str = "mall_"
 
     @classmethod
+    def mart_item_adapter(cls, id: str) -> dict[str, Any]:
+        base_url = cls.base_url
+        request_url = f"{base_url}/app/index/thing/detail?id={id}"
+        res = requests.get(request_url)
+        logger.info(f"requested url: {request_url} with status: {res.status_code}")
+        if res.ok:
+            content = res.content.decode("utf-8")
+            data = json.loads(content)
+            item_info = {"id": id}
+            payload = data["data"]
+            item_info["brand"] = payload["brand"]
+            item_info["name"] = payload["title"]
+            item_info["description"] = payload["description"]
+            item_info["type"] = payload["brand"]
+            item_info["price"] = payload["price"]
+            item_info["shop"] = "Mall"
+            item_info["thumbnail"] = os.path.basename(payload["cover"])
+            item_info["image_url"] = urljoin(base_url, payload["cover"])
+            item_attr_list = payload["product_attributes"]
+            specs = {}
+            for item_attr in item_attr_list:
+                key = item_attr["code"]
+                val = item_attr["value"]
+                specs[key] = val
+            item_info["specs"] = specs
+            logger.info(f"item_info in mart_adapter: {item_info}")
+            return item_info
+        else:
+            raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
+
+
+    @classmethod
     def _handle_request(cls, name: str, method: str, url_path: str, payload: dict[str, Any] = None, token: str = None, content_type: str = "application/json") -> dict[str, Any] | RuntimeError:
         request_url = urljoin(cls.base_url, url_path)
         headers = {"Content-Type": content_type}

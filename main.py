@@ -26,6 +26,7 @@ from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
+from a2a.ui_adapter import normalize_tool_output, render_ui
 
 import json
 from openai import OpenAI
@@ -147,70 +148,6 @@ def resolve_shopping_item_id_index(item_id: str) -> int:
     logger.info(f"Resolve shopping item for index: {id_index} with item_id: {item_id}")
     return id_index
 
-def parse_agent_data(data_string: str):
-    agents = []
-    
-    # First, try to parse as JSON array (new format)
-    try:
-        # Check if it's a JSON array format
-        data_string_stripped = data_string.strip()
-        if data_string_stripped.startswith('[') and data_string_stripped.endswith(']'):
-            json_data = json.loads(data_string_stripped)
-            if isinstance(json_data, list):
-                for agent in json_data:
-                    if isinstance(agent, dict):
-                        # Process config field if it exists and is a string
-                        if "config" in agent and isinstance(agent["config"], str):
-                            try:
-                                agent["config"] = json.loads(agent["config"])
-                            except json.JSONDecodeError:
-                                pass  # Keep as string if decoding fails
-                        agents.append(agent)
-                return agents
-    except json.JSONDecodeError:
-        pass  # Fall back to text parsing
-    
-    # Fall back to original text parsing format
-    # Split the data by "---" to get individual agent blocks
-    skip_len = data_string.find(":")
-    agent_blocks = data_string[skip_len + 1:].strip().split("---")
-
-    for block in agent_blocks:
-        if not block.strip():
-            continue
-
-        agent_info = {}
-        lines = block.strip().split('\n')
-        for line in lines:
-            line = line.strip()
-            if ": " in line:
-                key, value = line.split(": ", 1)
-                # Clean up key and value by removing quotes and trailing commas
-                clean_key = key.strip('"')
-                clean_value = value.strip().rstrip(',').strip('"')
-                agent_info[clean_key] = clean_value
-        
-        # Manually parse the "Config" field as it might contain escaped JSON
-        if "Config" in agent_info:
-            try:
-                # Replace escaped quotes to make it a valid JSON string
-                config_str = agent_info["Config"].replace('\\"', '"')
-                # Load the config string as a JSON object
-                agent_info["Config"] = json.loads(config_str)
-            except json.JSONDecodeError as e:
-                pass # Keep as string if decoding fails
-        elif "config" in agent_info:
-            try:
-                # Handle lowercase config field
-                config_str = agent_info["config"].replace('\\"', '"')
-                agent_info["config"] = json.loads(config_str)
-            except json.JSONDecodeError as e:
-                pass # Keep as string if decoding fails
-        
-        agents.append(agent_info)
-        
-    return agents
-
 def convert_keys_to_dash(obj):
     if isinstance(obj, dict):
         return {k.lower().replace(" ", "_"): convert_keys_to_dash(v) for k, v in obj.items()}
@@ -219,30 +156,6 @@ def convert_keys_to_dash(obj):
     else:
         return obj
     
-def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list]:
-    if search_results:
-        logger.info(f"Shopping mall search result: {search_results}")
-        try:
-            data = json.loads(search_results)
-            if isinstance(data, str):
-                data = json.loads(data)
-            if isinstance(data, dict):
-                id = data["id"]
-                item_selection = mart_item_adapter(id)
-                return "ShoppingMart", item_selection
-            elif isinstance(data, list):
-                item_show_list = []
-                for item in data:
-                    item_show_list.append({
-                        "id": item["id"],
-                        "name": item["title"],
-                        "image_url": item["cover"],
-                        "price": item["price"],
-                    })
-                return "ShoppingCarousel", {"items": item_show_list}
-        except Exception as e:
-            logger.error(f"Failed to load search result content: {e}")
-    return None, None
 
 async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list[dict[str, Any]]):
     """Run LLM decision asynchronously after list display and push chosen item."""
@@ -252,7 +165,7 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
         # If model not configured fallback heuristic
         if not decision_client:
             best = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
-            item_selection = mart_item_adapter(best["id"])
+            item_selection = ShoppingMall.mart_item_adapter(best["id"])
             await cl.Message(content=f"智能推荐结果（无模型，启发式）：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
             # Auto create order after recommendation
             await auto_create_order_and_push(user_id=user_id, chosen=item_selection)
@@ -282,7 +195,7 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list
                 chosen = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
         if chosen:
             try:
-                item_selection = mart_item_adapter(chosen["id"])
+                item_selection = ShoppingMall.mart_item_adapter(chosen["id"])
                 await cl.Message(content=f"智能推荐结果：{item_selection['name']}", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
                 # Auto create order after successful recommendation
                 await auto_create_order_and_push(user_id=user_id, chosen=item_selection)
@@ -325,30 +238,6 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
         logger.error(f"auto_create_order_and_push error: {e}")
         await cl.Message(content="自动下单过程中出现错误。" ).send()
 
-def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
-    try:
-        base_url = MALL_API_BASE_URL
-        result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
-        order_list = []
-        if result["status"] == "success":
-            logger.info(f"Order data: {result["data"]["orders"]}, type: {type(result["data"]["orders"])}")
-            order_results = result["data"]["orders"]
-            for item in order_results:
-                track = json.loads(item["logistics_track"].replace("'", "\""))
-                details = Details(name=item["title"], image_url=urljoin(base_url, item["cover"]),
-                                 quantity=item["count"], order_time=item["order_time"],
-                                 amount=item["price"], status=item["status"])
-                if track:
-                    track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
-                                 area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
-                logistics = Logistics(number=item["logistics_number"], name=item["logistics_name"], track=track)
-                receiver = Receiver(name=item["receiver_name"], address=item["receiver_address"], phone=item["receiver_phone"])
-                order = Order(id=item["order_number"], details=details, logistics=logistics, receiver=receiver)
-                order_list.append(json.loads(order.model_dump_json()))
-        return "ShoppingOrderList", {"items": order_list}
-    except Exception as e:
-        logger.error(f"Failed to load order list: {e}")
-    return None, None
 
 @cl.on_chat_start
 async def start_chat():
@@ -386,89 +275,24 @@ async def start(m: cl.Message):
         tool_info = tool_call_store[user_id].pop()
         tool_name = tool_info["name"]
         tool_output = tool_info["output"]
-        if tool_name in ["get_recent_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
-            await final_answer.remove()
-            element = "AgentList"
-            data = parse_agent_data(tool_output)
-            props = {"agents": data}
-            logger.info(f"Search agents, element: {element}, props: {props}")
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif tool_name == "obtain_the_actual_product_name_to_search":
-            logger.info(f"type: {type(tool_output)}, tool_output: {tool_output}")
-            if len(tool_output) > 0:
-                result = tool_output[0].content.text
-                element, props = resolve_shopping_mall_search_results(result)
-                logger.info(f"Search products, element: {element}, props: {props}")
-                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
-
-        elif tool_name == "shopping_decision_results":
-            # Stage 1: show list; Stage 2: auto invoke LLM decision (no extra user input)
-            try:
-                data = json.loads(tool_output)
-                if isinstance(data, list):
-                    element, props = resolve_shopping_mall_search_results(tool_output)
-                    if element and props:
-                        await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-                    user_query = question  # current input as intent context
-                    asyncio.create_task(auto_llm_decide_and_push(user_id=user_id, user_query=user_query, products=data))
-                else:
-                    element, props = resolve_shopping_mall_search_results(tool_output)
-                    if element and props:
-                        await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-            except Exception as e:
-                logger.error(f"Failed staged decision handling: {e}")
-                element, props = resolve_shopping_mall_search_results(tool_output)
-                if element and props:
-                    await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-            
-        elif tool_name == "get_order_list":
-            wallet_address = user_id
-            element, props = resolve_shopping_mall_order_list(wallet_address)
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        logger.info(f"call tool_name: {tool_name}, Tool output: {tool_output}")
+        normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+        await render_ui(normalized)
             
 
-def mart_item_adapter(id: str) -> dict[str, Any]:
-    base_url = MALL_API_BASE_URL
-    request_url = f"{base_url}/app/index/thing/detail?id={id}"
-    res = requests.get(request_url)
-    logger.info(f"requested url: {request_url} with status: {res.status_code}")
-    if res.ok:
-        content = res.content.decode("utf-8")
-        data = json.loads(content)
-        item_info = {"id": id}
-        payload = data["data"]
-        item_info["brand"] = payload["brand"]
-        item_info["name"] = payload["title"]
-        item_info["description"] = payload["description"]
-        item_info["type"] = payload["brand"]
-        item_info["price"] = payload["price"]
-        item_info["shop"] = "Mall"
-        item_info["thumbnail"] = os.path.basename(payload["cover"])
-        item_info["image_url"] = urljoin(base_url, payload["cover"])
-        item_attr_list = payload["product_attributes"]
-        specs = {}
-        for item_attr in item_attr_list:
-            key = item_attr["code"]
-            val = item_attr["value"]
-            specs[key] = val
-        item_info["specs"] = specs
-        logger.info(f"item_info in mart_adapter: {item_info}")
-        return item_info
-    else:
-        raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
 
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
     logger.info(f"Payload of shopping_carousel: {action.payload}")
     id = action.payload["id"]
-    item_selection = mart_item_adapter(id)
+    item_selection = ShoppingMall.mart_item_adapter(id)
     await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingMart", props=item_selection)]).send()
 
 @cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):
     logger.info(f"Payload of shopping_confirm: {action.payload}")
     id = action.payload["id"]
-    item_selection = mart_item_adapter(id)
+    item_selection = ShoppingMall.mart_item_adapter(id)
     id_index = resolve_shopping_item_id_index(id)
     props = {"id": id, "name": item_selection["name"], "price": item_selection["price"], 
             "image_url": item_selection["image_url"], "id_index": id_index}
@@ -495,7 +319,7 @@ async def on_click_checkout(action: cl.Action):
     address = action.payload["address"]
     mobile = action.payload["mobile"]
 
-    item_selection = mart_item_adapter(id)
+    item_selection =  ShoppingMall.mart_item_adapter(id)
 
     user = cl.user_session.get("user")
     wallet_address = user.identifier
