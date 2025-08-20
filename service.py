@@ -32,6 +32,9 @@ from langchain_core.messages import (
     AnyMessage
 )
 
+# Import task manager
+from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+
 load_dotenv()
 
 class ChatInput(BaseModel):
@@ -143,6 +146,25 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
         elif event_type == "on_tool_end":
             tool_name = event.get("name")
             tool_output = event['data'].get('output')
+            
+            # New: Check if tool requires task planning
+            if tool_name in TASK_PLANNING_TRIGGERS:
+                logger.info(f"Tool {tool_name} requires task planning")
+                task_context = TaskContext(
+                    user_id=user_id,
+                    session_id=user_id,  # Using user_id as session_id for simplicity
+                    user_query=input_store.get(user_id, ""),
+                    current_state={"tool_output": tool_output}
+                )
+                
+                # Get task manager and handle the tool result
+                task_manager = get_task_manager(user_id)
+                plan = await task_manager.handle_mcp_tool_result(tool_name, tool_output, task_context)
+                
+                if plan:
+                    logger.info(f"Created and executed task plan: {plan.plan_id}")
+            
+            # Store tool call for UI rendering
             tool_call_store[user_id].append({"name": tool_name, "output": tool_output})
             logger.info(f"Tool name was: {tool_name}")
             logger.info(f"Tool output was: {tool_output}")

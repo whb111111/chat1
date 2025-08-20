@@ -239,6 +239,17 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
         await cl.Message(content="自动下单过程中出现错误。" ).send()
 
 
+@cl.on_chat_end
+async def end_chat():
+    """Cleanup when chat session ends."""
+    user = cl.user_session.get("user")
+    if user and user.identifier:
+        user_id = user.identifier
+        logger.info(f"Cleaning up chat session for user: {user_id}")
+        # Note: We don't clean up individual user task managers here
+        # as they might have running tasks that need to complete
+
+
 @cl.on_chat_start
 async def start_chat():
     user = cl.user_session.get("user")

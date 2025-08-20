@@ -213,6 +213,15 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             "obtain_the_actual_product_name_to_search",
             "shopping_decision_results",
         ]:
+            # Check if task management will handle this
+            try:
+                from .task_manager import TASK_PLANNING_TRIGGERS
+                if tool_name in TASK_PLANNING_TRIGGERS:
+                    # Task management will handle the auto decision, just show the UI
+                    logger.info(f"Task management will handle {tool_name}, showing UI only")
+            except ImportError:
+                pass  # Task management not available
+            
             # Use local resolve function directly
             element_name = None
             props_obj: Dict[str, Any] | None = None
@@ -227,8 +236,8 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
                     return {"ui_hint": "mart", "payload": props_obj}
                 if element_name == "ShoppingCarousel":
                     return {"ui_hint": "carousel", "payload": props_obj}
-                else:
-                    return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
+            # fallback textual
+            return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
 
         if tool_name == "get_order_list":
             # Use local resolve function directly
@@ -242,55 +251,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             # fallback empty list
             return {"ui_hint": "order_list", "payload": {"items": []}}
 
-        # --- 2+. Generic normalization pipeline ---
-        if isinstance(raw_output, dict) and "ui_hint" in raw_output and "payload" in raw_output:
-            ui_hint = raw_output["ui_hint"]
-            if ui_hint not in VALID_UI_HINTS:
-                ui_hint = "text"
-            return {"ui_hint": ui_hint, "payload": raw_output.get("payload", {})}
-
-        # Some tools may directly set ui_hint at top-level plus data
-        if isinstance(raw_output, dict) and "ui_hint" in raw_output and "payload" not in raw_output:
-            ui_hint = raw_output.get("ui_hint") or "text"
-            payload = {k: v for k, v in raw_output.items() if k != "ui_hint"}
-            if ui_hint not in VALID_UI_HINTS:
-                ui_hint = "text"
-            return {"ui_hint": ui_hint, "payload": payload}
-
-        ui_hint = LEGACY_TOOL_UI_MAP.get(tool_name)
-        if not ui_hint:
-            ui_hint = _detect_ui_hint_from_output(raw_output) or "text"
-
-        # Build payload depending on hint
-        payload: Dict[str, Any]
-        if ui_hint == "carousel":
-            # Expect list of product-like dicts → items
-            if isinstance(raw_output, dict) and "items" in raw_output:
-                payload = {"items": raw_output.get("items", [])}
-            else:
-                items = raw_output if isinstance(raw_output, list) else []
-                payload = {"items": items}
-        elif ui_hint == "order_list":
-            if isinstance(raw_output, dict) and "items" in raw_output:
-                payload = {"items": raw_output.get("items", [])}
-            else:
-                payload = {"items": []}
-        elif ui_hint == "agent_list":
-            if isinstance(raw_output, dict) and "agents" in raw_output:
-                payload = {"agents": raw_output.get("agents", [])}
-            else:
-                payload = {"agents": []}
-        elif ui_hint in {"mart", "confirm", "payment"}:
-            payload = raw_output if isinstance(raw_output, dict) else {}
-        else:  # text
-            if isinstance(raw_output, str):
-                payload = {"content": raw_output}
-            elif isinstance(raw_output, dict) and "content" in raw_output:
-                payload = {"content": raw_output["content"]}
-            else:
-                payload = {"content": str(raw_output)}
-        logger.info(f"\nNormalized to ui_hint: {ui_hint}, payload: {payload}")
-        return {"ui_hint": ui_hint, "payload": payload}
+        return {"ui_hint": "text", "payload": {"content": "没有找到合适的工具结果!"}}
     except Exception as e:  # pragma: no cover
         logger.error(f"normalize_tool_output failed: {e}")
         return {"ui_hint": "text", "payload": {"content": "(解析工具结果失败)"}}
