@@ -101,16 +101,22 @@ class TaskQueue:
 
 class TaskManager:
     """Task planning and execution manager for automatic shopping workflow."""
-    
+
     def __init__(self):
-        self.task_queue = TaskQueue()
+        # Queues & registries
+        self.task_queue: TaskQueue = TaskQueue()
         self.executors: Dict[str, TaskExecutor] = {}
         self.running_tasks: Dict[str, Task] = {}
         self.completed_tasks: Dict[str, Task] = {}
         self.task_plans: Dict[str, TaskPlan] = {}
-        self._worker_running = False
+
+        # Worker control
+        self._worker_running: bool = False
         self._worker_task: Optional[asyncio.Task] = None
-        
+
+        # UI notification dedupe
+        self._notified_plans: set[str] = set()
+
         # Register default executors
         self._register_default_executors()
     
@@ -233,11 +239,37 @@ class TaskManager:
     async def execute_task_plan(self, plan: TaskPlan):
         """Execute a task plan."""
         plan.status = TaskStatus.RUNNING
-        
+
+        # --- New: Notify user (UI) with upcoming task list before actual enqueue ---
+        try:  # import lazily to avoid hard dependency in non-UI contexts
+            import chainlit as cl  # type: ignore
+        except Exception:
+            cl = None  # type: ignore
+
+        if cl and plan.plan_id not in self._notified_plans:
+            try:
+                # Streamed notification to reduce duplicate header bursts and allow early visibility
+                msg = cl.Message(content="")
+                header = "即将自动执行以下购物任务(无需手动操作，将自动推进)：\n\n"
+                await msg.stream_token(header)
+                for idx, t in enumerate(plan.tasks, start=1):
+                    line = (
+                        f"{idx}. 任务ID: {t.task_id}\n"
+                        f"   类型: {t.task_type.value}\n"
+                        f"   执行器: {t.executor_name}\n\n"
+                    )
+                    await msg.stream_token(line)
+                await msg.stream_token("如果不希望自动执行，请输入 '取消自动任务'。\n")
+                await msg.send()
+                self._notified_plans.add(plan.plan_id)
+            except Exception as e:
+                logger.warning(f"Failed to stream pre-task notification: {e}")
+
+        # Enqueue after notification
         for task in plan.tasks:
             await self.task_queue.enqueue(task)
             logger.info(f"Enqueued task: {task.task_id}")
-        
+
         # Start worker if not running
         await self.start_worker()
     

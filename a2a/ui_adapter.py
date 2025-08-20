@@ -251,7 +251,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             # fallback empty list
             return {"ui_hint": "order_list", "payload": {"items": []}}
 
-        return {"ui_hint": "text", "payload": {"content": "没有找到合适的工具结果!"}}
+        return {"ui_hint": "text", "payload": {"content": "没有找到合适的工具结果: ".format(tool_name)}}
     except Exception as e:  # pragma: no cover
         logger.error(f"normalize_tool_output failed: {e}")
         return {"ui_hint": "text", "payload": {"content": "(解析工具结果失败)"}}
