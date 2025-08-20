@@ -243,7 +243,7 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
             order_results = result["data"]["orders"]
             for item in order_results:
                 track = json.loads(item["logistics_track"].replace("'", "\""))
-                details = Details(name=item["title"], image_url=urljoin(base_url, item["cover"]),
+                details = Details(name=item["title"], image_url=item["cover"],
                                  quantity=item["count"], order_time=item["order_time"],
                                  amount=item["price"], status=item["status"])
                 if track:
