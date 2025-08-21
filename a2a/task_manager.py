@@ -116,6 +116,9 @@ class TaskManager:
 
         # UI notification dedupe
         self._notified_plans: set[str] = set()
+        # Additional lightweight dedupe: avoid repeating the same task type notification in a short window
+        self._notified_task_types: set[TaskType] = set()
+        self._last_notify_ts: Optional[float] = None
 
         # Register default executors
         self._register_default_executors()
@@ -247,23 +250,34 @@ class TaskManager:
             cl = None  # type: ignore
 
         if cl and plan.plan_id not in self._notified_plans:
-            try:
-                # Streamed notification to reduce duplicate header bursts and allow early visibility
-                msg = cl.Message(content="")
-                header = "即将自动执行以下购物任务(无需手动操作，将自动推进)：\n\n"
-                await msg.stream_token(header)
-                for idx, t in enumerate(plan.tasks, start=1):
-                    line = (
-                        f"{idx}. 任务ID: {t.task_id}\n"
-                        f"   类型: {t.task_type.value}\n"
-                        f"   执行器: {t.executor_name}\n\n"
-                    )
-                    await msg.stream_token(line)
-                await msg.stream_token("如果不希望自动执行，请输入 '取消自动任务'。\n")
-                await msg.send()
-                self._notified_plans.add(plan.plan_id)
-            except Exception as e:
-                logger.warning(f"Failed to stream pre-task notification: {e}")
+            # Decide whether to suppress due to recent same-type notification
+            now_ts = time.time()
+            plan_task_types = {t.task_type for t in plan.tasks}
+            suppress = False
+            if self._last_notify_ts and (now_ts - self._last_notify_ts) < 5 and plan_task_types & self._notified_task_types:
+                suppress = True
+                logger.info("Suppressing duplicate auto-execution notification within debounce window")
+            if not suppress:
+                try:
+                    await asyncio.sleep(2)  # Delay notification by 2 seconds as requested
+                    # Follow user on_message pattern: create message, stream tokens, then send once
+                    msg = cl.Message(content="")
+                    header = "即将自动执行以下购物任务(无需手动操作，将自动推进)：\n\n"
+                    await msg.stream_token(header)
+                    for idx, t in enumerate(plan.tasks, start=1):
+                        line = (
+                            f"{idx}. 任务ID: {t.task_id}\n"
+                            f"   类型: {t.task_type.value}\n"
+                            f"   执行器: {t.executor_name}\n\n"
+                        )
+                        await msg.stream_token(line)
+                    await msg.stream_token("如果不希望自动执行，请输入 '取消自动任务'。\n")
+                    await msg.send()
+                    self._notified_plans.add(plan.plan_id)
+                    self._notified_task_types.update(plan_task_types)
+                    self._last_notify_ts = now_ts
+                except Exception as e:
+                    logger.warning(f"Failed to stream pre-task notification: {e}")
 
         # Enqueue after notification
         for task in plan.tasks:

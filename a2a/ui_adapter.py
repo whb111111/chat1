@@ -210,7 +210,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
 
         # Product name → search results (may become carousel or mart)
         if tool_name in [
-            "obtain_the_actual_product_name_to_search",
+            # "obtain_the_actual_product_name_to_search",
             "shopping_decision_results",
         ]:
             # Check if task management will handle this
@@ -237,7 +237,8 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
                 if element_name == "ShoppingCarousel":
                     return {"ui_hint": "carousel", "payload": props_obj}
             # fallback textual
-            return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
+            logger.info(f"\nFallback to text for {tool_name}, {raw_output}")
+            # return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
 
         if tool_name == "get_order_list":
             # Use local resolve function directly
@@ -251,7 +252,8 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             # fallback empty list
             return {"ui_hint": "order_list", "payload": {"items": []}}
 
-        return {"ui_hint": "text", "payload": {"content": "没有找到合适的工具结果: ".format(tool_name)}}
+        logger.info(f"No suitable tool results found.: {tool_name}")
+
     except Exception as e:  # pragma: no cover
         logger.error(f"normalize_tool_output failed: {e}")
         return {"ui_hint": "text", "payload": {"content": "(解析工具结果失败)"}}
