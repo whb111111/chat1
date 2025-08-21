@@ -259,16 +259,20 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
         return {"ui_hint": "text", "payload": {"content": "(解析工具结果失败)"}}
 
 
-async def render_ui(normalized: Dict[str, Any]):
-    """Render a normalized object through Chainlit.
+async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
+    """Render UI elements via Chainlit.
+
     This is the ONLY place UI components are emitted.
+    Parameters:
+      ui_hint: hint name (e.g. 'carousel', 'mart', 'text')
+      payload: props/payload for the UI element
     """
     if cl is None:
         logger.warning("Chainlit not available; render skipped.")
         return
 
-    ui_hint = normalized.get("ui_hint", "text")
-    payload = normalized.get("payload", {})
+    ui_hint = ui_hint or "text"
+    payload = payload or {}
     logger.info(f"Rendering UI with hint: {ui_hint}, payload: {payload}")
 
     try:
@@ -276,6 +280,8 @@ async def render_ui(normalized: Dict[str, Any]):
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingCarousel", props=payload)]).send()
         elif ui_hint == "mart":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingMart", props=payload)]).send()
+        elif ui_hint == "product":
+            await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingProduct", props=payload)]).send()
         elif ui_hint == "confirm":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=payload)]).send()
         elif ui_hint == "payment":

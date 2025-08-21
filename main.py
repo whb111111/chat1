@@ -199,7 +199,6 @@ async def start(m: cl.Message):
     if len(tool_call_store[user_id]) > 0:
         # Direct reference (consumed in-place) to this user's queued tool call results
         tool_calls_queue = tool_call_store[user_id]
-        plans: list[tuple[str, Any]] = []
         logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
         while tool_calls_queue:
             tool_info = tool_calls_queue.pop(0)
@@ -210,28 +209,27 @@ async def start(m: cl.Message):
             normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
 
             try:
-                await render_ui(normalized)
-                logger.info(f"[ToolRenderQueue] Rendered ui_hint={normalized.get('ui_hint')}")
+                ui_hint = normalized.get("ui_hint", "text")
+                payload = normalized.get("payload", {})
+                await render_ui(ui_hint, payload)
+                logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
+
             if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                plans.append((tool_name, normalized.get("payload", {})))
-        # After all UI components rendered, start task plans
-        for tool_name, tool_output in plans:
-            try:
-                logger.info(f"[TaskPlan] Creating after render for tool={tool_name}")
+                # If the tool output indicates a need for a task plan, create one
+                payload = normalized.get("payload", {})
                 task_context = TaskContext(
                     user_id=user_id,
                     session_id=user_id,
                     user_query=question,
-                    current_state={"tool_output": tool_output}
+                    current_state={"tool_output": payload},
                 )
                 task_manager = get_task_manager(user_id)
-                plan = await task_manager.handle_mcp_tool_result(tool_name, tool_output, task_context)
+                plan = await task_manager.handle_mcp_tool_result(tool_name, payload, task_context)
                 if plan:
                     logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
-            except Exception as e:
-                logger.error(f"[TaskPlan] Failed to create for tool={tool_name}: {e}")
+
             
 
 

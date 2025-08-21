@@ -15,6 +15,7 @@ from openai import OpenAI  # type: ignore
 from log import logger
 import chainlit as cl  # type: ignore
 from shopping_mall import ShoppingMall  # type: ignore
+from .ui_adapter import render_ui
 
 DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
 DECISION_MODEL_BASE_URL = os.getenv("MODEL_BASE_URL")
@@ -184,34 +185,16 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 		if chosen:
 			try:
 				item_selection = ShoppingMall.mart_item_adapter(chosen["id"])
-				product_json = {
-					"id": item_selection.get("id"),
-					"name": item_selection.get("name"),
-					"price": item_selection.get("price"),
-					"image_url": item_selection.get("image_url"),
-					"brand": item_selection.get("brand"),
-					"specs": item_selection.get("specs"),
-					"description": item_selection.get("description"),
-				}
+				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
+				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
+				payload = item_selection
 				cl.user_session.set("last_decision", {
-					"chosen_id": product_json["id"],
+					"chosen_id": item_selection.get("id"),
 					"analysis": explanation,
 					"raw": decision_json if 'decision_json' in locals() else None
 				})
-				await cl.Message(
-					content=(
-						"Click the button below to view details and optionally place an order "
-						"(no automatic order placed)."
-					),
-					actions=[
-						cl.Action(
-							name="shopping_confirm",
-							label="View details / Order",
-							value=str(product_json["id"]),
-							payload={"id": product_json["id"]}
-						)
-					]
-				).send()
+				# Render the ShoppingProduct custom element using item_selection directly
+				await render_ui("product", payload)
 			except Exception as e:
 				logger.error(f"Decision product build error: {e}")
 	except Exception as e:
