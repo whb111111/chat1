@@ -35,8 +35,8 @@ class ShoppingDecisionExecutor(TaskExecutor):
                     error="No valid products found in tool output"
                 )
             
-            # Import here to avoid circular imports
-            from main import auto_llm_decide_and_push
+            # Import from auto_shopping module (migrated from main)
+            from .auto_shopping import auto_llm_decide_and_push
             
             # Call the existing auto_llm_decide_and_push function
             await auto_llm_decide_and_push(user_id, user_query, products)
