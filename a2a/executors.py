@@ -3,12 +3,12 @@
 import json
 from typing import Any, Dict, List
 from .task_manager import TaskExecutor, Task, TaskResult, TaskStatus
-from .auto_shopping import auto_llm_decide_and_push
+from .auto_shopping import auto_llm_decide_and_push, auto_create_order_and_push
 from log import logger
 
 
 class ShoppingDecisionExecutor(TaskExecutor):
-    """Executor for shopping decision and order creation tasks."""
+    """Executor for shopping decision (first stage)."""
     
     async def execute(self, task: Task) -> TaskResult:
         """Execute shopping decision task by calling auto_llm_decide_and_push."""
@@ -25,15 +25,14 @@ class ShoppingDecisionExecutor(TaskExecutor):
                     error="Missing user_id in task input"
                 )            
             
-            # Call the existing auto_llm_decide_and_push function
             await auto_llm_decide_and_push(user_id, user_query, products)
-            
+
             return TaskResult(
                 task_id=task.task_id,
                 status=TaskStatus.COMPLETED,
                 result={
-                    "message": "Shopping decision and order creation completed",
-                    "products_count": len(products),
+                    "message": "Shopping decision completed; waiting for dependent auto order task",
+                    "products_count": len(products) if products else 0,
                     "user_id": user_id
                 }
             )
@@ -46,7 +45,7 @@ class ShoppingDecisionExecutor(TaskExecutor):
                 error=str(e)
             )
 class AutoOrderCreationExecutor(TaskExecutor):
-    """Executor for automatic order creation and management tasks."""
+    """Executor for automatic order creation (second stage)."""
     
     async def execute(self, task: Task) -> TaskResult:
         """Execute auto order creation task."""
@@ -64,10 +63,36 @@ class AutoOrderCreationExecutor(TaskExecutor):
             logger.info(f"Executing auto order creation task for user: {user_id}")
             
             if reminder_type == "payment":
-                # Handle payment reminder logic
                 result = await self._handle_payment_reminder(user_id, task.input_data)
             else:
-                # Handle general order creation
+                # Attempt to fetch the last decision (chosen product) from Chainlit user session
+                try:
+                    import chainlit as cl  # type: ignore
+                    last_decision = cl.user_session.get("last_decision") if cl else None
+                except Exception:
+                    last_decision = None
+                chosen_product = None
+                if last_decision and last_decision.get("chosen_id"):
+                    # Reconstruct minimal 'chosen' dict from provided tool_output list
+                    products = task.input_data.get("tool_output") or []
+                    if isinstance(products, dict) and "items" in products:
+                        products = products["items"]
+                    for p in products or []:
+                        if str(p.get("id")) == str(last_decision.get("chosen_id")):
+                            chosen_product = p
+                            break
+                if not chosen_product:
+                    # Fallback: first product
+                    products = task.input_data.get("tool_output") or []
+                    if isinstance(products, dict) and "items" in products:
+                        products = products["items"]
+                    if products:
+                        chosen_product = products[0]
+                if chosen_product:
+                    try:
+                        await auto_create_order_and_push(user_id, chosen_product)
+                    except Exception as e:
+                        logger.error(f"auto_create_order_and_push failed: {e}")
                 result = await self._handle_order_creation(user_id, task.input_data)
             
             return TaskResult(

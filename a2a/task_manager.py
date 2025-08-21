@@ -154,17 +154,27 @@ class TaskManager:
             logger.info("Task manager worker stopped")
     
     async def _worker_loop(self):
-        """Main worker loop for task execution."""
+        """Main worker loop for task execution with simple dependency gating.
+
+        If a dequeued task has unmet dependencies (not completed successfully), it is re-enqueued
+        (preserving priority ordering) and the loop sleeps briefly to avoid busy spin.
+        """
         while self._worker_running:
             try:
                 task = await self.task_queue.dequeue()
-                if task:
-                    await self._execute_task(task)
-                else:
-                    await asyncio.sleep(0.1)  # Short sleep if no tasks
+                if not task:
+                    await asyncio.sleep(0.1)
+                    continue
+                unmet = [dep for dep in task.dependencies if dep not in self.completed_tasks or self.completed_tasks[dep].status != TaskStatus.COMPLETED]
+                if unmet:
+                    logger.debug(f"Deferring task {task.task_id}; unmet dependencies: {unmet}")
+                    await self.task_queue.enqueue(task)
+                    await asyncio.sleep(0.05)
+                    continue
+                await self._execute_task(task)
             except Exception as e:
                 logger.error(f"Error in task worker loop: {e}")
-                await asyncio.sleep(1)  # Longer sleep on error
+                await asyncio.sleep(1)
     
     async def _execute_task(self, task: Task):
         """Execute a single task."""
@@ -209,10 +219,17 @@ class TaskManager:
             logger.info(f"No task planning trigger for tool: {tool_name}")
             return None
         
-        tasks = []
+        tasks: List[Task] = []
+        ts = int(time.time())
+        name_to_id: Dict[str, str] = {}
+        temp: List[tuple[Dict[str, Any], Task]] = []
+        # First pass create tasks
         for next_task_config in trigger_config["next_tasks"]:
-            task = Task(
-                task_id=f"{context.user_id}_{next_task_config['name']}_{int(time.time())}",
+            task_name = next_task_config['name']
+            task_id = f"{context.user_id}_{task_name}_{ts}"
+            name_to_id[task_name] = task_id
+            t = Task(
+                task_id=task_id,
                 task_type=trigger_config["task_type"],
                 executor_name=next_task_config["executor"],
                 input_data={
@@ -225,7 +242,12 @@ class TaskManager:
                 dependencies=[],
                 priority=next_task_config.get("priority", 1)
             )
-            tasks.append(task)
+            temp.append((next_task_config, t))
+        # Second pass resolve dependencies by name
+        for cfg, t in temp:
+            depends = cfg.get("depends_on") or []
+            t.dependencies = [name_to_id[d] for d in depends if d in name_to_id]
+            tasks.append(t)
         
         plan = TaskPlan(
             plan_id=f"plan_{context.user_id}_{int(time.time())}",
@@ -337,6 +359,13 @@ TASK_PLANNING_TRIGGERS = {
                 "name": "auto_llm_decide_and_push",
                 "executor": "shopping_decision_to_order",
                 "priority": 1,
+                "additional_data": {}
+            },
+            {
+                "name": "auto_create_order_and_push",
+                "executor": "auto_order_creation",
+                "priority": 1,
+                "depends_on": ["auto_llm_decide_and_push"],
                 "additional_data": {}
             }
         ]
