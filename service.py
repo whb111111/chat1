@@ -158,8 +158,7 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
                 "output": tool_output,
                 "needs_task_plan": needs_task_plan
             })
-            logger.info(f"Tool name was: {tool_name}")
-            logger.info(f"Tool output was: {tool_output}")
+            logger.info(f"Stream Chat Tool result -> name: {tool_name}; output: \n{tool_output}")
         
 async def get_graph(user_id: str, chat_profile: str):
     agent_executor = await instance_agent_executor(user_id, chat_profile)

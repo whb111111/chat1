@@ -198,11 +198,18 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 					"analysis": explanation,
 					"raw": decision_json if 'decision_json' in locals() else None
 				})
-				await cl.Message(content="Click the button below to view details and optionally place an order (no auto order performed)." ).send()
 				await cl.Message(
-					content="Next action:",
+					content=(
+						"Click the button below to view details and optionally place an order "
+						"(no automatic order placed)."
+					),
 					actions=[
-						cl.Action(name="shopping_confirm", label="View details / Order", value=str(product_json["id"]), payload={"id": product_json["id"]})
+						cl.Action(
+							name="shopping_confirm",
+							label="View details / Order",
+							value=str(product_json["id"]),
+							payload={"id": product_json["id"]}
+						)
 					]
 				).send()
 			except Exception as e:
@@ -233,24 +240,23 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
 			price = chosen.get("price")
 			name = chosen.get("name") or chosen.get("title")
 			_full_text = (
-				"已自动为您下单：\n"
-				f"订单号: {order_number}\n"
-				f"商品: {name}\n"
-				f"价格: {price}\n"
-				f"地址: {address}\n"
-				f"手机号: {mobile}\n"
-				"(请在订单列表中查看并完成支付)"
+				"Order placed automatically for you:\n"
+				f"Order #: {order_number}\n"
+				f"Product: {name}\n"
+				f"Price: {price}\n"
+				f"Address: {address}\n"
+				f"Mobile: {mobile}\n"
+				"(Please review and complete payment in your order list)"
 			)
 			_msg = cl.Message(content="")
 			for _line in _full_text.split('\n'):
 				await _msg.stream_token(_line + '\n')
 			await _msg.send()
 		else:
-			msg = resp.get("msg", "未知错误")
-			await cl.Message(content=f"自动下单失败：{msg}").send()
+			msg = resp.get("msg", "Unknown error")
 			await cl.Message(content=f"Auto order failed: {msg}").send()
 	except Exception as e:
 		logger.error(f"auto_create_order_and_push error: {e}")
-		await cl.Message(content="自动下单过程中出现错误。" ).send()
-	await cl.Message(content="Error occurred during auto order process." ).send()
+		await cl.Message(content="An error occurred during automatic order creation.").send()
+		await cl.Message(content="Error occurred during auto order process.").send()
 

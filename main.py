@@ -197,23 +197,25 @@ async def start(m: cl.Message):
     await final_answer.send()
     logger.info(f"tool call store: {tool_call_store[user_id]}")
     if len(tool_call_store[user_id]) > 0:
-        pending = tool_call_store[user_id]
+        # Direct reference (consumed in-place) to this user's queued tool call results
+        tool_calls_queue = tool_call_store[user_id]
         plans: list[tuple[str, Any]] = []
-        logger.info(f"[ToolRenderQueue] pending_count={len(pending)}")
-        while pending:
-            tool_info = pending.pop(0)
-            tool_name = tool_info["name"]
-            tool_output = tool_info["output"]
-            needs_task_plan = tool_info.get("needs_task_plan")
+        logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
+        while tool_calls_queue:
+            tool_info = tool_calls_queue.pop(0)
+            tool_name, tool_output, needs_task_plan = (
+                tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
+            )
             logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
             normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+
             try:
                 await render_ui(normalized)
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={normalized.get('ui_hint')}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
             if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                plans.append((tool_name, tool_output))
+                plans.append((tool_name, normalized.get("payload", {})))
         # After all UI components rendered, start task plans
         for tool_name, tool_output in plans:
             try:

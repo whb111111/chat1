@@ -262,16 +262,16 @@ class TaskManager:
                     await asyncio.sleep(2)  # Delay notification by 2 seconds as requested
                     # Follow user on_message pattern: create message, stream tokens, then send once
                     msg = cl.Message(content="")
-                    header = "即将自动执行以下购物任务(无需手动操作，将自动推进)：\n\n"
+                    # Notification header (translated from Chinese to English)
+                    header = "The following shopping tasks will be executed automatically (no manual action required):\n\n"
                     await msg.stream_token(header)
                     for idx, t in enumerate(plan.tasks, start=1):
                         line = (
-                            f"{idx}. 任务ID: {t.task_id}\n"
-                            f"   类型: {t.task_type.value}\n"
-                            f"   执行器: {t.executor_name}\n\n"
+                            f"- [ ] **Task {idx}** `{t.task_id}`  \n"
+                            f"      Type: {t.task_type.value} | Executor: {t.executor_name}\n\n"
                         )
                         await msg.stream_token(line)
-                    await msg.stream_token("如果不希望自动执行，请输入 '取消自动任务'。\n")
+                    await msg.stream_token("If you wish to cancel automatic execution, type 'cancel auto tasks'.\n")
                     await msg.send()
                     self._notified_plans.add(plan.plan_id)
                     self._notified_task_types.update(plan_task_types)
@@ -328,6 +328,7 @@ class TaskManager:
 
 
 # Task planning triggers configuration - simplified for shopping workflow
+# only shopping-related tasks are included , triggered by LLM output messages
 TASK_PLANNING_TRIGGERS = {
     "shopping_decision_results": {
         "task_type": TaskType.DECISION_TO_ORDER,
@@ -337,28 +338,6 @@ TASK_PLANNING_TRIGGERS = {
                 "executor": "shopping_decision_to_order",
                 "priority": 1,
                 "additional_data": {}
-            }
-        ]
-    },
-    "obtain_the_actual_product_name_to_search": {
-        "task_type": TaskType.DECISION_TO_ORDER,
-        "next_tasks": [
-            {
-                "name": "auto_llm_decide_and_push",
-                "executor": "shopping_decision_to_order", 
-                "priority": 1,
-                "additional_data": {}
-            }
-        ]
-    },
-    "get_order_list": {
-        "task_type": TaskType.ORDER_MANAGEMENT,
-        "next_tasks": [
-            {
-                "name": "payment_reminder",
-                "executor": "auto_order_creation",
-                "priority": 2,
-                "additional_data": {"reminder_type": "payment"}
             }
         ]
     }

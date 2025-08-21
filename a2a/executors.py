@@ -23,12 +23,34 @@ class ShoppingDecisionExecutor(TaskExecutor):
                     error="Missing user_id in task input"
                 )
             
+            if tool_output is None or (isinstance(tool_output, str) and not tool_output.strip()):
+                logger.warning(
+                    f"ShoppingDecisionExecutor: tool_output is empty/None for task {task.task_id}; skipping decision"
+                )
+                return TaskResult(
+                    task_id=task.task_id,
+                    status=TaskStatus.FAILED,
+                    error="tool_output is empty or None"
+                )
+
             logger.info(f"Executing shopping decision task for user: {user_id}")
             
             # Parse the shopping decision results
             products = self._parse_shopping_results(tool_output)
             
             if not products:
+                snippet = str(tool_output)
+                if len(snippet) > 240:
+                    snippet = snippet[:237] + '...'
+                logger.warning(
+                    f"ShoppingDecisionExecutor: No valid products parsed (raw snippet: {snippet})"
+                )
+                # Notify user if Chainlit available
+                try:
+                    import chainlit as cl  # type: ignore
+                    await cl.Message(content="Unable to extract product list from tool output. Please refine your query or try again.").send()
+                except Exception:
+                    pass
                 return TaskResult(
                     task_id=task.task_id,
                     status=TaskStatus.FAILED,
@@ -62,20 +84,54 @@ class ShoppingDecisionExecutor(TaskExecutor):
     def _parse_shopping_results(self, tool_output: Any) -> List[Dict[str, Any]]:
         """Parse shopping results from tool output."""
         try:
-            if isinstance(tool_output, str):
-                # Try to parse as JSON
+            data = tool_output
+            # If direct string, attempt JSON parse first
+            if isinstance(data, str):
+                raw_str = data.strip()
+                # Heuristic: if string looks like Python repr list of objects containing a quoted JSON array
+                # e.g. "[PromptMessage(... text='"[{\"id\":110,...}]'")
+                # Extract inner JSON array substring
+                if "[{" not in raw_str and raw_str.startswith("["):
+                    # maybe it's a JSON array already without dict keys
+                    pass
                 try:
-                    data = json.loads(tool_output)
+                    data = json.loads(raw_str)
                 except json.JSONDecodeError:
-                    logger.warning(f"Failed to parse tool_output as JSON: {tool_output}")
-                    return []
-            else:
-                data = tool_output
+                    # Fallback: search for first '[{' and last '}]'
+                    idx_start = raw_str.find('[{')
+                    idx_end = raw_str.rfind('}]')
+                    if idx_start != -1 and idx_end != -1 and idx_end > idx_start:
+                        candidate = raw_str[idx_start:idx_end+2]
+                        # Unescape if appears double-escaped (contains '\\"id\\"')
+                        if '\\"' in candidate:
+                            candidate_unescaped = candidate.encode('utf-8').decode('unicode_escape')
+                            candidate = candidate_unescaped.replace('\"', '"')
+                        try:
+                            data = json.loads(candidate)
+                        except Exception:
+                            logger.warning("Embedded JSON extraction failed; candidate length=%d" % len(candidate))
+                    else:
+                        logger.warning("Failed to parse tool_output as JSON (no extractable array)")
             
             # Handle different data formats
             if isinstance(data, list):
                 # Direct list of products
-                return [item for item in data if isinstance(item, dict) and "id" in item]
+                products = [item for item in data if isinstance(item, dict) and "id" in item]
+                if products:
+                    return products
+                # list but maybe each element wraps JSON string
+                extracted: List[Dict[str, Any]] = []
+                for item in data:
+                    if isinstance(item, str) and item.strip().startswith('{'):
+                        try:
+                            obj = json.loads(item)
+                            if isinstance(obj, dict) and 'id' in obj:
+                                extracted.append(obj)
+                        except Exception:
+                            continue
+                if extracted:
+                    return extracted
+                return []
             
             elif isinstance(data, dict):
                 # Check if it's a single product
@@ -147,7 +203,7 @@ class AutoOrderCreationExecutor(TaskExecutor):
         
         try:
             await cl.Message(
-                content="💳 提醒：您有未完成支付的订单，请及时处理。"
+                content="💳 Reminder: You have unpaid orders pending. Please complete payment."
             ).send()
         except Exception as e:
             logger.warning(f"Failed to send payment reminder message: {e}")
