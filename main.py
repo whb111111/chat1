@@ -187,6 +187,13 @@ async def start(m: cl.Message):
         return
     user_id = user.identifier
     question = m.content
+    # 新增：如果用户输入包含buy关键字，显示预算组件
+    if "buy" in question.lower():
+        await cl.Message(
+            content="Confirm the budget first, then transfer me the money.",
+            elements=[cl.CustomElement(name="SetBudgetBox")]
+        ).send()
+        return
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
     state = MyState(input=question)
