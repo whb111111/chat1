@@ -112,6 +112,15 @@ export default function SetBudgetBox() {
       });
       setSignature(signatureStr);
       console.log('EIP-2612 Permit Signature:', signatureStr);
+      // 通知后端（Chainlit callAction）签名已完成
+      try {
+        callAction({
+          name: 'budget_signed',
+          payload: { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId }
+        });
+      } catch (err) {
+        console.warn('callAction failed:', err);
+      }
     } catch (e) {
       setError(e.message || 'Signature failed');
     } finally {
