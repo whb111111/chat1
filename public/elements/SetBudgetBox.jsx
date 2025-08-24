@@ -20,13 +20,12 @@ const getTypes = () => ({
 });
 
 // Sepolia网络参数
-const SEPOLIA_CHAIN_ID = 11155111;
 const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
 const SEPOLIA_PARAMS = {
   chainId: SEPOLIA_CHAIN_ID_HEX,
   chainName: "Sepolia",
   nativeCurrency: { name: "SepoliaETH", symbol: "ETH", decimals: 18 },
-  rpcUrls: ["https://rpc.sepolia.org"],
+  rpcUrls: ["https://sepolia.infura.io/v3/9511773c563f4094b07478fb1706488b"],
   blockExplorerUrls: ["https://sepolia.etherscan.io"]
 };
 
@@ -62,11 +61,10 @@ export default function SetBudgetBox() {
 
   // 你自己的参数
   const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Sepolia USDC
-  const usdcName = "USD Coin";
-  const usdcVersion = "1";
-  const chainId = SEPOLIA_CHAIN_ID; // Sepolia
-  const spender = "0xB894712a18cE4ab381E0D6EbdB9411D092dE25E4"; // 后端钱包地址
-  const nonce = 0; // 默认0
+  const usdcName = "USDC"; // Hardcoded as per user's request
+  const usdcVersion = "2"; // Hardcoded as per user's request
+  const chainId = 11155111; // Sepolia
+  const spender = "0xd29427Eee41C6cB3BCb58F84820c62E8A9ab324b"; // 后端钱包地址
 
   let expiresAt = "";
   if (deadlineSec && !isNaN(Number(deadlineSec))) {
@@ -89,10 +87,31 @@ export default function SetBudgetBox() {
       // 2. 获取当前账户
       const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
       const owner = accounts[0];
+
+      // --- START: Dynamic Nonce Fetching ---
+      // Get current nonce from USDC contract
+      const nonceData = await window.ethereum.request({
+          method: 'eth_call',
+          params: [{
+              to: usdcAddress, // Use usdcAddress here
+              data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
+          }, 'latest']
+      });
+      const nonce = parseInt(nonceData, 16);
+      console.log('Fetched Nonce:', nonce); // Log fetched nonce
+      // --- END: Dynamic Nonce Fetching ---
+
       // 3. 组装 EIP-712 数据
       const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
       const deadline = Math.floor(Date.now() / 1000) + Number(deadlineSec); // 用户输入秒数
-      const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion);
+      const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
+      // Added logging for domain parameters
+      console.log('EIP-712 Domain Parameters:', {
+          name: domain.name,
+          version: domain.version,
+          chainId: domain.chainId,
+          verifyingContract: domain.verifyingContract,
+      });
       const types = getTypes();
       const message = { owner, spender, value, nonce, deadline };
       // 4. 生成签名
@@ -112,11 +131,20 @@ export default function SetBudgetBox() {
       });
       setSignature(signatureStr);
       console.log('EIP-2612 Permit Signature:', signatureStr);
+
+      // 解析签名
+      const r = signatureStr.slice(0, 66);
+      const s = '0x' + signatureStr.slice(66, 130);
+      const v = parseInt(signatureStr.slice(130, 132), 16);
+
       // 通知后端（Chainlit callAction）签名已完成
       try {
+        const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
+        // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
+        // console.log('Sending budget_signed action with payload:', payloadToSend);
         callAction({
           name: 'budget_signed',
-          payload: { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId }
+          payload: payloadToSend
         });
       } catch (err) {
         console.warn('callAction failed:', err);

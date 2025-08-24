@@ -37,6 +37,7 @@ load_dotenv()
 REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
 REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
 REDIS_DB = os.environ.get("REDIS_DB", 0)
+PAYMENT_API_BASE_URL = os.environ.get("PAYMENT_API_BASE_URL")
 
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
 
