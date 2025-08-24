@@ -261,9 +261,7 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
 					network_map = {11155111: "sepolia", 1: "mainnet", 8453: "base"}
 					network = network_map.get(chain_id, str(chain_id))
 
-					if payment_base and not payment_base.endswith('/'):
-						payment_base += '/'
-					url = urljoin(payment_base, "execute-permit")  # Changed from "/execute-permit"
+					url = urljoin(payment_base, "/api/v1/permit/execute-permit")  # Updated to new path
 					# Added logging for the full payment API URL
 					logger.info(f"[AutoShoppingPayment] Full payment API URL={url}")
 					payload = {
@@ -285,11 +283,10 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
 
 						# --- START: Auto-call transferFrom after successful execute-permit ---
 						try:
-							transfer_url = urljoin(payment_base, "transfer-from") # Assuming /transfer-from endpoint
+							transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from") # Updated to new path
 							transfer_payload = {
 								"owner": owner,
-								"spender": spender,
-								"value": value, # Use the same value from permit
+								"amount": str(value), # Renamed value to amount and converted to string
 								"network": network,
 							}
 							logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
