@@ -278,10 +278,43 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
 					}
 					# Added logging for the request payload
 					logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
-					res = requests.post(url, json=payload, timeout=30)
+					res = requests.post(url, json=payload, timeout=60) # Increased timeout to 60 seconds
 					if res and res.ok:
 						data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
-						await cl.Message(content=f"Payment service response: {json.dumps(data)}").send()
+						# await cl.Message(content=f"Payment service response: {json.dumps(data)}").send() # Removed output to chat
+
+						# --- START: Auto-call transferFrom after successful execute-permit ---
+						try:
+							transfer_url = urljoin(payment_base, "transfer-from") # Assuming /transfer-from endpoint
+							transfer_payload = {
+								"owner": owner,
+								"spender": spender,
+								"value": value, # Use the same value from permit
+								"network": network,
+							}
+							logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
+							logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
+							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=60) # Increased timeout to 60 seconds
+
+							if transfer_res and transfer_res.ok:
+								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
+								await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
+							else:
+								transfer_error_msg = f"TransferFrom service failed: HTTP {transfer_res.status_code}"
+								if "application/json" in transfer_res.headers.get("content-type", ""):
+									try:
+										transfer_error_data = transfer_res.json()
+										transfer_error_msg += f" - Details: {json.dumps(transfer_error_data)}"
+									except Exception:
+										transfer_error_msg += f" - Response text: {transfer_res.text}"
+								else:
+									transfer_error_msg += f" - Response text: {transfer_res.text}"
+								logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
+								await cl.Message(content=transfer_error_msg).send()
+						except Exception as tf_pe:
+							logger.error(f"Auto transferFrom failed: {tf_pe}")
+							await cl.Message(content="Payment service error while executing transferFrom.").send()
+						# --- END: Auto-call transferFrom ---
 					else:
 						# Added detailed logging for failed payment service response
 						error_msg = f"Payment service failed: HTTP {res.status_code}"
