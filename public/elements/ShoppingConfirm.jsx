@@ -201,7 +201,7 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any validation errors
   };
 
-const BASE_MALL_URL = "http://avatar.sr007.com"
+const BASE_MALL_URL = "https://avatar.sr007.com"
 
   useEffect(() => {
     const check_is_registered = async () => {
