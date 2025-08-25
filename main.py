@@ -398,10 +398,10 @@ def mart_item_adapter(spuId: str) -> dict[str, Any]:
         item_info["description"] = payload["spuName"]
         item_info["type"] = payload["brandName"]
         item_info["price"] = payload["priceFee"]
-        item_info["shop"] = "Mall"
+        item_info["shop"] = payload["shopName"]
         item_info["thumbnail"] = os.path.basename(payload["mainImgUrl"])
         item_info["image_url"] = urljoin(base_url, payload["mainImgUrl"])
-        item_attr_list = [{"code":1,"value":""}]
+        item_attr_list =  json.loads(payload['sellingPoint'])
         specs = {}
         for item_attr in item_attr_list:
             key = item_attr["code"]
