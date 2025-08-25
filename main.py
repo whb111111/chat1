@@ -270,14 +270,21 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
                                 track_obj = None
 
                         logger.info(f"Order data1: {item.get('spuName', '')}, {item.get('pic', '')}, {item.get('count', 1)}, {item.get('shopCartTime', '')}, {item.get('price', '')}, {order_data.get('status', '')}")
-                        
+                        status_mapping = {
+                         6: "Pending Payment",
+                         2: "Paid",
+                         7: "Cancelled",
+                         3: "Delivered"
+                       }   
+
+                        order_status = order_data.get('status', '')
                         details = Details(
                             name=item.get("spuName", ""), 
                             image_url=item.get("pic", ""),
                             quantity=item.get("count", 1), 
                             order_time=item.get("shopCartTime", ""),
                             amount=item.get("price", ""), 
-                            status="Pending Payment"
+                            status=status_mapping.get(order_status, "")
                         )
                         
                         logger.info(f"1110000011555555"+str(track_obj))
@@ -401,7 +408,8 @@ def mart_item_adapter(spuId: str) -> dict[str, Any]:
         item_info["shop"] = payload["shopName"]
         item_info["thumbnail"] = os.path.basename(payload["mainImgUrl"])
         item_info["image_url"] = urljoin(base_url, payload["mainImgUrl"])
-        item_attr_list =  json.loads(payload['sellingPoint'])
+        logger.info(f"item_attr_list sellingPoint: {payload['sellingPoint']}")
+        item_attr_list =  json.loads(payload['sellingPoint'])# [{"code":1,"value":""}]
         specs = {}
         for item_attr in item_attr_list:
             key = item_attr["code"]
