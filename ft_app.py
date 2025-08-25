@@ -21,6 +21,8 @@ from contextlib import asynccontextmanager
 from chainlit.utils import mount_chainlit
 from shopping_mall import ShoppingMall
 
+
+
 def verify_signature_with_web3(address: str, message: str, signature: str):
     try:
         encoded_message = encode_defunct(text=message)
@@ -140,7 +142,7 @@ async def mall_user_register(request: Request):
         password = data["password"]
         
         user_exists_resp = ShoppingMall.user_exists(wallet_address=wallet_address)
-        if user_exists_resp["status"] == "success":
+        if user_exists_resp["status"] == "success" and user_exists_resp["data"]["userId"] is not None:
             return {"status": "failed", "msg": f"User: {email} already exists."}
         
         session_state = ShoppingMall.session_aware(wallet_address=wallet_address, username=email, password=password)

@@ -6,7 +6,7 @@ from typing import Optional, Dict
 import jwt
 import os
 import json
-
+from requests.auth import HTTPBasicAuth
 from fastapi import Request, Response
 
 import http.cookies
@@ -36,6 +36,7 @@ REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
 REDIS_DB = os.environ.get("REDIS_DB", 0)
 
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
+MALL_ES_BASE_URL = os.environ.get("MALL_ES_BASE_URL")
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
@@ -216,17 +217,17 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             if isinstance(data, str):
                 data = json.loads(data)
             if isinstance(data, dict):
-                id = data["id"]
-                item_selection = mart_item_adapter(id)
+                spuId = data["spuId"]
+                item_selection = mart_item_adapter(spuId)
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
                 item_show_list = []
                 for item in data:
                     item_show_list.append({
-                        "id": item["id"],
-                        "name": item["title"],
-                        "image_url": item["cover"],
-                        "price": item["price"],
+                        "id": item["spuId"],
+                        "name": item["spuName"],
+                        "image_url": item["mainImgUrl"],
+                        "price": item["priceFee"],
                     })
                 return "ShoppingCarousel", {"items": item_show_list}
         except Exception as e:
@@ -237,26 +238,85 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
         base_url = MALL_API_BASE_URL
         result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
+        logger.info(f"Order list result: {result}")
+
         order_list = []
-        if result["status"] == "success":
-            logger.info(f"Order data: {result["data"]["orders"]}, type: {type(result["data"]["orders"])}")
-            order_results = result["data"]["orders"]
-            for item in order_results:
-                track = json.loads(item["logistics_track"].replace("'", "\""))
-                details = Details(name=item["title"], image_url=item["cover"],
-                                 quantity=item["count"], order_time=item["order_time"],
-                                 amount=item["price"], status=item["status"])
-                if track:
-                    track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
-                                 area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
-                logistics = Logistics(number=item["logistics_number"], name=item["logistics_name"], track=track)
-                receiver = Receiver(name=item["receiver_name"], address=item["receiver_address"], phone=item["receiver_phone"])
-                order = Order(id=item["order_number"], details=details, logistics=logistics, receiver=receiver)
-                order_list.append(json.loads(order.model_dump_json()))
-        return "ShoppingOrderList", {"items": order_list}
+        if result['status'] == 'success':
+            logger.info(f"Order data: {result['data']}, type: {type(result['data'])}")
+            order_results = result['data']
+            
+            for order_data in order_results:
+                for item in order_data["orderItems"]:
+                    try:
+                        # 为每个订单项重新初始化 track 变量
+                        track_obj = None
+                        logistics_track = order_data.get("logisticsTrack")
+                        
+                        if logistics_track and isinstance(logistics_track, str):
+                            try:
+                                track_data = json.loads(logistics_track.replace("'", "\""))['data']
+                                if track_data and isinstance(track_data, list) and len(track_data) > 0:
+                                    first_track = track_data[0]
+                                    track_obj = Track(
+                                        time=first_track.get("time", ""), 
+                                        context=first_track.get("context", ""), 
+                                        ftime=first_track.get("ftime", ""),
+                                        area_code=first_track.get("areaCode", ""), 
+                                        area_name=first_track.get("areaName", ""), 
+                                        status=first_track.get("status", "")
+                                    )
+                            except (json.JSONDecodeError, KeyError, IndexError) as e:
+                                logger.warning(f"Failed to parse logistics track: {e}")
+                                track_obj = None
+
+                        logger.info(f"Order data1: {item.get('spuName', '')}, {item.get('pic', '')}, {item.get('count', 1)}, {item.get('shopCartTime', '')}, {item.get('price', '')}, {order_data.get('status', '')}")
+                        
+                        details = Details(
+                            name=item.get("spuName", ""), 
+                            image_url=item.get("pic", ""),
+                            quantity=item.get("count", 1), 
+                            order_time=item.get("shopCartTime", ""),
+                            amount=item.get("price", ""), 
+                            status="Pending Payment"
+                        )
+                        
+                        logger.info(f"1110000011555555"+str(track_obj))
+                        
+                        # 使用安全的get方法获取物流信息
+                        logistics = Logistics(
+                            number=order_data.get("deliveryNumber", ""),
+                            name=order_data.get("deliveryName", ""),
+                            track=track_obj
+                        )
+                        
+                        receiver = Receiver(
+                            name=order_data.get("consignee", ""),
+                            address=order_data.get("addr", ""),
+                            phone=order_data.get("mobile", "")
+                        )
+                        
+                        order = Order(
+                            id=str(order_data.get("orderId", "")),
+                            details=details,
+                            logistics=logistics,
+                            receiver=receiver
+                        )
+                        
+                        order_list.append(json.loads(order.model_dump_json()))
+                        
+                    except Exception as item_error:
+                        logger.error(f"Error processing order item: {item_error}")
+                        continue
+            logger.info(f"Order order_list: {order_list}")
+            return "ShoppingOrderList", {"items": order_list}
+            
     except Exception as e:
         logger.error(f"Failed to load order list: {e}")
-    return None, None
+        import traceback
+        logger.error(traceback.format_exc())
+    
+    # 返回空列表而不是None
+    return "ShoppingOrderList", {"items": []}
 
 @cl.on_chat_start
 async def start_chat():
@@ -320,25 +380,28 @@ async def start(m: cl.Message):
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
             
 
-def mart_item_adapter(id: str) -> dict[str, Any]:
+def mart_item_adapter(spuId: str) -> dict[str, Any]:
     base_url = MALL_API_BASE_URL
-    request_url = f"{base_url}/app/index/thing/detail?id={id}"
-    res = requests.get(request_url)
-    logger.info(f"requested url: {request_url} with status: {res.status_code}")
+
+    request_url = f"{MALL_ES_BASE_URL}/product/_search?q=spuId:{spuId}&pretty"
+    res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
+    #res = requests.get(request_url)
+    logger.info(f"requested url: {request_url} with status: ")
     if res.ok:
         content = res.content.decode("utf-8")
         data = json.loads(content)
-        item_info = {"id": id}
-        payload = data["data"]
-        item_info["brand"] = payload["brand"]
-        item_info["name"] = payload["title"]
-        item_info["description"] = payload["description"]
-        item_info["type"] = payload["brand"]
-        item_info["price"] = payload["price"]
+        item_info = {"id": spuId}
+        payload =  data['hits']['hits'][0]['_source']
+        item_info["shopId"] = payload["shopId"]
+        item_info["brand"] = payload["brandName"]
+        item_info["name"] = payload["spuName"]
+        item_info["description"] = payload["spuName"]
+        item_info["type"] = payload["brandName"]
+        item_info["price"] = payload["priceFee"]
         item_info["shop"] = "Mall"
-        item_info["thumbnail"] = os.path.basename(payload["cover"])
-        item_info["image_url"] = payload["cover"]
-        item_attr_list = payload["product_attributes"]
+        item_info["thumbnail"] = os.path.basename(payload["mainImgUrl"])
+        item_info["image_url"] = urljoin(base_url, payload["mainImgUrl"])
+        item_attr_list = [{"code":1,"value":""}]
         specs = {}
         for item_attr in item_attr_list:
             key = item_attr["code"]
@@ -348,7 +411,7 @@ def mart_item_adapter(id: str) -> dict[str, Any]:
         logger.info(f"item_info in mart_adapter: {item_info}")
         return item_info
     else:
-        raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
+        raise RuntimeError(f"Failed to request api: {request_url} with status code: ")
 
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
@@ -359,11 +422,11 @@ async def on_click_shopping_selection(action: cl.Action):
 
 @cl.action_callback("shopping_confirm")
 async def on_click_show_details(action: cl.Action):
-    logger.info(f"Payload of shopping_confirm: {action.payload}")
-    id = action.payload["id"]
+    logger.info(f"Payload of shopping_confirm: {action}")
+    id =  action.payload["id"]
     item_selection = mart_item_adapter(id)
     id_index = resolve_shopping_item_id_index(id)
-    props = {"id": id, "name": item_selection["name"], "price": item_selection["price"], 
+    props = {"id": id, "shopId": item_selection["shopId"], "name": item_selection["name"], "price": item_selection["price"], 
             "image_url": item_selection["image_url"], "id_index": id_index}
  
     user = cl.user_session.get("user")
@@ -404,7 +467,7 @@ async def on_click_checkout(action: cl.Action):
 
     order_mall_id = None
     if res_order_mall["status"] == "success":
-        order_mall_id = res_order_mall["data"]["order_number"]
+        order_mall_id = res_order_mall["data"][0]
         logger.info(f"Got order_mall_id: {order_mall_id}")
 
     if payment_type == "usdc" and "status" in action.payload:
@@ -477,8 +540,9 @@ async def on_click_checkout(action: cl.Action):
         return        
 
     pay_prefix_url = "https://sr007.com"
-    pay_url = f"{pay_prefix_url}/checkout/orders/{order_mall_id}?payment_method={payment_type}"
+    pay_url = f"{pay_prefix_url}/checkout/orders/{order_mall_id}?payment_method={payment_type}&source=b2b2c"
 
+    retries = 600
     try:
         res = requests.get(pay_url)
         if res.ok: 
@@ -490,7 +554,6 @@ async def on_click_checkout(action: cl.Action):
             handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
             await handle_0.send()
             handle_1 = cl.Message(content="")
-            retries = 60
             while retries > 0:
                 if payment_type == "alipay":
                     res_pay = requests.get(f"{pay_prefix_url}/alipay/get_order_payment/{order_id}")

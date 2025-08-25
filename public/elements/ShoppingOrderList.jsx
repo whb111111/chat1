@@ -112,7 +112,7 @@ function AccordionCard({ order }) {
     )
   }
   const Token = localStorage.getItem('TOKEN') || ''
-  const FetchUrl = `https://ai.sr007.com`
+  const FetchUrl = `https://avatar.sr007.com`
   const [trackList, settrackList] = useState([])
   const [totalItemsNum, settotalItemsNum] = useState(0)
   const truncateNumber = (number) => {
@@ -122,18 +122,29 @@ function AccordionCard({ order }) {
   const getLogisticsTrackList = useCallback(
     async (orderId) => {
       try {
-        const response = await fetch(`${FetchUrl}/app/index/order/logistics_track_list?orderid=${orderId}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            "Token": Token
-          },
-        })
+        const params = new URLSearchParams();
+        params.append('orderId', orderId);   
+        const response = await fetch(`${FetchUrl}/mall4cloud_order/p/myOrder/ua/get_logistics_track_by_orderid`, {
+         method: 'POST',
+         headers: {
+         'Content-Type': 'application/json',
+         "Authorization": Token,
+         "Token": Token
+        },
+        body: JSON.stringify({
+         "orderId": orderId // 确保键名正确
+      })
+})
+        console.log(response, 'response');
         if (response.ok && response.status === 200) {
           const result = await response.json();
-          const { logistics_track } = result.data
+          console.log(result, 'result');
+          const logistics_track = result.data.logisticsTrack
+          console.log(logistics_track, 'logistics_track');
           if (logistics_track) {
+            console.log(logistics_track, 'logistics_track1');
             let data = JSON.parse(logistics_track)
+            console.log(data, 'data');
             console.log(isExpanded, 'isExpanded');
             settotalItemsNum(data.length)
             if (isExpanded) {
