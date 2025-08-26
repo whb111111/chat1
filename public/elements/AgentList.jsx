@@ -129,14 +129,14 @@ function AgentCard({ props, className }) {
   }
 
   // 获取 cl_access_token 的值
-  const clAccessToken = getCookieValue('cl_access_token');
+  // const clAccessToken = getCookieValue('cl_access_token');
   // console.log(clAccessToken, 'clAccessToken');
-  // const userStr = localStorage.getItem('userToken');
+  const userStr = localStorage.getItem('userToken');
 
-  // const Authorization = userStr ? `Bearer ${userStr}` : ''
+  const Authorization = userStr ? `Bearer ${userStr}` : ''
   // console.log(Authorization, 'Authorization');
 
-  const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
+  // const Authorization = clAccessToken ? `Bearer ${clAccessToken}` : ''
   // const Authorization = `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTUxNzA1OTIsInN1YiI6ImQ3MzQwMjFlLWFhZjktNDRjNy1hYWI0LTlmYWM2N2M0MWIxOCIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJyb2xlIjoiYWRtaW4ifQ.O7Fl7DyUMC9KTUitATm_E-y-QUu9McWzpvlqE_tDviY`
 
   const Tabs = ["Overview", 'Content', 'Tools', 'Trade Info', "Server Config", "Comments"];
