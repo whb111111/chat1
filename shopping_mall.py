@@ -180,4 +180,4 @@ class ShoppingMall:
                                              url_path=f"/mall4cloud_payment/pay/paySuccess", token=self.token)
     
     def list_order(self) -> dict[str, Any]:
-        return ShoppingMall._handle_request(name="list_order", method="get", url_path="/mall4cloud_order/p/myOrder/ua/search_order_userid_chat?pageNum=1&pageSize=10&token=" + str(self.token), token=self.token)
+        return ShoppingMall._handle_request(name="list_order", method="get", url_path="/mall4cloud_order/p/myOrder/ua/search_order_userid_chat?pageNum=0&pageSize=100&token=" + str(self.token), token=self.token)

@@ -104,7 +104,7 @@ function AccordionCard({ order }) {
       "Paid": { color: "orderstatus orderstatus3", text: "Paid" },
       "Cancelled": { color: "orderstatus orderstatus4", text: "Cancelled" }
     }
-    const config = statusConfig[status]
+    const config = statusConfig[status] || { color: "", text: status || "" };
     return (
       <div className={config.color}>
         {config.text}
