@@ -201,51 +201,45 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any validation errors
   };
 
-const BASE_MALL_URL = "https://avatar.sr007.com"
+  const BASE_MALL_URL = "https://avatar.sr007.com"
 
   useEffect(() => {
     const check_is_registered = async () => {
-     const res = await axios.post(
-      BASE_MALL_URL + "/mall4cloud_user/ua/user/get_info_wallet_address",
-      { "walletAddress": wallet_address }, // 第二个参数：请求体数据
-      { // 第三个参数：配置对象（包含headers）
-        headers: { 
-         "Content-Type": "application/json" 
+      const res = await axios.post(
+        BASE_MALL_URL + "/mall4cloud_user/ua/user/get_info_wallet_address",
+        { "walletAddress": wallet_address }, // 第二个参数：请求体数据
+        { // 第三个参数：配置对象（包含headers）
+          headers: {
+            "Content-Type": "application/json"
+          }
         }
-       }
-     );
-      
-   console.log("re111111s"+JSON.stringify(res));
-
+      );
       let is_registered = false;
       if (res.data['success'] == true && res.data.data['userId']) {//res.data["is_registered"]
         setRegistered(true);
         is_registered = true;
-        const  mall_account_session  = res.data['token']
-      console.log("mall_account_session"+mall_account_session);
+        const mall_account_session = res.data.data['token']
         if (mall_account_session) {
-          const  token  = mall_account_session
-           console.log("token1"+token);
+          const token = mall_account_session
           if (token) {
-             console.log("token"+token);
             localStorage.setItem('TOKEN', token)
           }
         }
 
 
-      } 
+      }
 
       if (is_registered) {
         const res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/useraddrlist",
           { "walletAddress": wallet_address }, // 第二个参数：请求体数据
-      { // 第三个参数：配置对象（包含headers）
-        headers: { 
-            "Authorization": localStorage.getItem('TOKEN'),
-            "Content-Type": "application/json" 
-        }
-       }
-     );
-     
+          { // 第三个参数：配置对象（包含headers）
+            headers: {
+              "Authorization": localStorage.getItem('TOKEN'),
+              "Content-Type": "application/json"
+            }
+          }
+        );
+
         if (res.data['success'] == true && res.data) {
           const address_list = res.data.data;
           setAddresses(address_list);
@@ -256,7 +250,7 @@ const BASE_MALL_URL = "https://avatar.sr007.com"
             value: addr.addrId
           })));
           if (address_list.length > 0) {
-            
+
             setSelectedValue(address_list[0].addrId);
             setSelectedLabel(address_list[0].addr);
             setVisible(true)
@@ -310,34 +304,29 @@ const BASE_MALL_URL = "https://avatar.sr007.com"
       "userName": txtEmail.trim(),
       "password": txtPassword.trim()
     };
-console.log(`newRegister:  ${JSON.stringify(newRegister)}`);
-    const resp = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/chatregister", 
-        newRegister, // 第二个参数：请求体数据
+    const resp = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/chatregister",
+      newRegister, // 第二个参数：请求体数据
       { // 第三个参数：配置对象（包含headers）
-        headers: { 
-            "Content-Type": "application/json" 
+        headers: {
+          "Content-Type": "application/json"
         }
-       }
-     );
+      }
+    );
 
-    console.log(`ssssResponse register: ${JSON.stringify(resp)}`);
-    console.log(`Response register: `+resp.data["success"]);
     if (resp.data["success"] === true) {
       setRegistered(true);
-      const token  = resp.data.data["accessToken"]
-      console.log(`Response register - token: ${token}`);
+      const token = resp.data.data["accessToken"]
       localStorage.setItem('TOKEN', token)
 
-console.log(`newRegister111112221:  `+newRegister.userName);
-      const resplogin = await axios.post(BASE_MALL_URL + "/mall4cloud_auth/ua/login_chat", 
-        {"principal":newRegister.userName,"credentials":newRegister.password,"sysType":0}, // 第二个参数：请求体数据
-      { // 第三个参数：配置对象（包含headers）
-        headers: { 
-            "Content-Type": "application/json" 
+      const resplogin = await axios.post(BASE_MALL_URL + "/mall4cloud_auth/ua/login_chat",
+        { "principal": newRegister.userName, "credentials": newRegister.password, "sysType": 0 }, // 第二个参数：请求体数据
+        { // 第三个参数：配置对象（包含headers）
+          headers: {
+            "Content-Type": "application/json"
+          }
         }
-       }
-     );
-   console.log(`resploginResponse register: ${JSON.stringify(resplogin)}`);
+      );
+      console.log(`resploginResponse register: ${JSON.stringify(resplogin)}`);
 
     } else {
       setErrors({ "email": resp["msg"] });
@@ -370,28 +359,26 @@ console.log(`newRegister111112221:  `+newRegister.userName);
       "addr": txtAddress.trim(),
       "mobile": txtMobile.trim()
     };
-console.log("TOKEN"+localStorage.getItem('TOKEN'))
     const res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/user_addr/createUserAddress", newAddress,
-         { // 第三个参数：配置对象（包含headers）
-        headers: { 
-            "Authorization":localStorage.getItem('TOKEN'),
-            "Content-Type": "application/json" 
+      { // 第三个参数：配置对象（包含headers）
+        headers: {
+          "Authorization": localStorage.getItem('TOKEN'),
+          "Content-Type": "application/json"
         }
-       }
+      }
     )
-    console.log('res 对象的完整内容1:', JSON.stringify(res, null, 2)+wallet_address);
-    //console.log(`Response of create user address - id: ${res.data["id"]}, name: ${res.data["name"]}`)
 
     new_created_address = newAddress//res.data
     // setAddresses([...addresses, new_created_address]);
     const address_res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/useraddrlist",
-       { "walletAddress": wallet_address },
-       {headers:{ 
-            "Authorization": localStorage.getItem('TOKEN'),
-            "Content-Type": "application/json" 
-         }
-       });
-     if (address_res.data['success'] == true && address_res.data) {
+      { "walletAddress": wallet_address },
+      {
+        headers: {
+          "Authorization": localStorage.getItem('TOKEN'),
+          "Content-Type": "application/json"
+        }
+      });
+    if (address_res.data['success'] == true && address_res.data) {
       const address_list = address_res.data.data;
       setAddresses(address_list);
       setVisible(true)
