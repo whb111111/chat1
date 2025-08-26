@@ -8,6 +8,8 @@ from __future__ import annotations
 from typing import Any
 import os
 import json
+import requests
+from urllib.parse import urljoin
 
 from langchain_openai import OpenAI
 from openai import OpenAI  # type: ignore
@@ -15,6 +17,7 @@ from openai import OpenAI  # type: ignore
 from log import logger
 import chainlit as cl  # type: ignore
 from shopping_mall import ShoppingMall  # type: ignore
+import redis
 from .ui_adapter import render_ui
 
 DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
@@ -235,6 +238,98 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any]):
 			for _line in _full_text.split('\n'):
 				await _msg.stream_token(_line + '\n')
 			await _msg.send()
+
+			# Auto-call execute-permit backend to create payment and render payment UI
+			try:
+				payment_base = os.getenv("PAYMENT_API_BASE_URL")
+				permit_payload = cl.user_session.get("last_budget_signature") or {}
+				# Added logging for payment_base and permit_payload
+				logger.info(f"[AutoShoppingPayment] PAYMENT_API_BASE_URL={payment_base}")
+				logger.info(f"[AutoShoppingPayment] permit_payload_keys={list(permit_payload.keys())}")
+				# Added logging for full signature string
+				logger.info(f"[AutoShoppingPayment] Full signature string: {permit_payload.get("signature")}")
+				if payment_base and permit_payload.get("signature"):
+					# Directly use r, s, v from frontend payload (no re-parsing or normalization)
+					v = permit_payload.get("v")
+					r = permit_payload.get("r")
+					s = permit_payload.get("s")
+					owner = permit_payload.get("owner")
+					spender = permit_payload.get("spender")
+					value = permit_payload.get("value")
+					deadline = permit_payload.get("deadline")
+					chain_id = permit_payload.get("chainId")
+					network_map = {11155111: "sepolia", 1: "mainnet", 8453: "base"}
+					network = network_map.get(chain_id, str(chain_id))
+
+					url = urljoin(payment_base, "/api/v1/permit/execute-permit")  # Updated to new path
+					# Added logging for the full payment API URL
+					logger.info(f"[AutoShoppingPayment] Full payment API URL={url}")
+					payload = {
+						"owner": owner,
+						"spender": spender,
+						"value": str(value),  # Convert value to string
+						"deadline": deadline,
+						"v": v,
+						"r": r,
+						"s": s,
+						"network": network,
+					}
+					# Added logging for the request payload
+					logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
+					res = requests.post(url, json=payload, timeout=60) # Increased timeout to 60 seconds
+					if res and res.ok:
+						data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
+						# await cl.Message(content=f"Payment service response: {json.dumps(data)}").send() # Removed output to chat
+
+						# --- START: Auto-call transferFrom after successful execute-permit ---
+						try:
+							transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from") # Updated to new path
+							transfer_payload = {
+								"owner": owner,
+								"amount": str(value), # Renamed value to amount and converted to string
+								"network": network,
+							}
+							logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
+							logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
+							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=60) # Increased timeout to 60 seconds
+
+							if transfer_res and transfer_res.ok:
+								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
+								await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
+							else:
+								transfer_error_msg = f"TransferFrom service failed: HTTP {transfer_res.status_code}"
+								if "application/json" in transfer_res.headers.get("content-type", ""):
+									try:
+										transfer_error_data = transfer_res.json()
+										transfer_error_msg += f" - Details: {json.dumps(transfer_error_data)}"
+									except Exception:
+										transfer_error_msg += f" - Response text: {transfer_res.text}"
+								else:
+									transfer_error_msg += f" - Response text: {transfer_res.text}"
+								logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
+								await cl.Message(content=transfer_error_msg).send()
+						except Exception as tf_pe:
+							logger.error(f"Auto transferFrom failed: {tf_pe}")
+							await cl.Message(content="Payment service error while executing transferFrom.").send()
+						# --- END: Auto-call transferFrom ---
+					else:
+						# Added detailed logging for failed payment service response
+						error_msg = f"Payment service failed: HTTP {res.status_code}"
+						if "application/json" in res.headers.get("content-type", ""):
+							try:
+								error_data = res.json()
+								error_msg += f" - Details: {json.dumps(error_data)}"
+							except Exception:
+								error_msg += f" - Response text: {res.text}"
+						else:
+							error_msg += f" - Response text: {res.text}"
+						logger.error(f"[AutoShoppingPayment] {error_msg}")
+						await cl.Message(content=error_msg).send()
+				else:
+					await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
+			except Exception as pe:
+				logger.error(f"Auto execute-permit failed: {pe}")
+				await cl.Message(content="Payment service error while executing permit.").send()
 		else:
 			msg = resp.get("msg", "Unknown error")
 			await cl.Message(content=f"Auto order failed: {msg}").send()
