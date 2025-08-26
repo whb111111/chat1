@@ -381,6 +381,11 @@ async def start(m: cl.Message):
             element, props = resolve_shopping_mall_search_results(tool_output)
             logger.info(f"Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "shopping_decision_results":
+            # await final_answer.remove()
+            element, props = resolve_shopping_mall_search_results(tool_output)
+            logger.info(f"Search products, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name == "get_order_list":
             wallet_address = user_id
             element, props = resolve_shopping_mall_order_list(wallet_address)
