@@ -123,29 +123,23 @@ function AccordionCard({ order }) {
     async (orderId) => {
       try {
         const params = new URLSearchParams();
-        params.append('orderId', orderId);   
+        params.append('orderId', orderId);
         const response = await fetch(`${FetchUrl}/mall4cloud_order/p/myOrder/ua/get_logistics_track_by_orderid`, {
-         method: 'POST',
-         headers: {
-         'Content-Type': 'application/json',
-         "Authorization": Token,
-         "Token": Token
-        },
-        body: JSON.stringify({
-         "orderId": orderId // 确保键名正确
-      })
-})
-        console.log(response, 'response');
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            "Authorization": Token,
+            "Token": Token
+          },
+          body: JSON.stringify({
+            "orderId": orderId // 确保键名正确
+          })
+        })
         if (response.ok && response.status === 200) {
           const result = await response.json();
-          console.log(result, 'result');
           const logistics_track = result.data.logisticsTrack
-          console.log(logistics_track, 'logistics_track');
           if (logistics_track) {
-            console.log(logistics_track, 'logistics_track1');
             let data = JSON.parse(logistics_track)
-            console.log(data, 'data');
-            console.log(isExpanded, 'isExpanded');
             settotalItemsNum(data.length)
             if (isExpanded) {
               settrackList(data)
@@ -225,97 +219,81 @@ function AccordionCard({ order }) {
                 <div className="value">{order.logistics.name}</div>
                 <div className="value">{order.logistics.number}</div>
               </p>
-              {/* <p className='LogisticalItem'>
-              <div className="label">Logistical Info</div>
-              <div className="value">{order.logistics.number}</div>
-            </p>
-            <p className='LogisticalItem'>
-              <div className="label">Carrier</div>
-              <div className="value">{order.logistics.name}</div>
-            </p>
-            <p className='LogisticalItem'>
-              <div className="label">Time</div>
-              <div className="value">{order.logistics.track.time}</div>
-            </p>
-            <p className='LogisticalItem'>
-              <div className="label">Delivered time</div>
-              <div className="value">{order.logistics.track.ftime}</div>
-            </p>
-            <p className='LogisticalItem'>
-              <div className="label">Status</div>
-              <div className="value">{order.logistics.track.status}</div>
-            </p> */}
-
-              {/* <p className='LogisticalInfo'>{order.logistics.track.context}</p> */}
-
             </div>
           }
 
 
         </div>
-        <div className="trackListDom">
-
-          {
-            trackList.map((item, index) => {
-              const isLast = index === trackList.length - 1
-              return (
-                <div key={index} className="trackListItem transition-all duration-500 ease-in-out"
-                  style={{
-                    transitionDelay: `${(index - 1) * 100}ms`,
-                  }}
-                >
-                  {/* Timeline line */}
-                  {!isLast && <div className={`absolute  h-full timeLine transition-all duration-300 ${!isLast ? "h-full opacity-100" : "h-0 opacity-0"
-                    }`} />}
-                  {/* Timeline dot */}
-                  <div
-                    className={`relative z-10 flex items-center justify-center dotDom ${index === 0 ? 'active' : ''} `}
-                  >
-                    <div className={``} />
-                  </div>
-                  {/* Content */}
-                  <div className="content">
-                    <div className={`flex  items-center ${index == 0 ? 'activeItemDom' : ''} `}>
-                      <div className={`status`}>
-                        {/* { index === 0 &&  <PackageCheck  /> } */}
-                        {item.status}</div>
-                      <div className={`ftime`}>{item.ftime}</div>
-                    </div>
-                    <p className="context">
-                      {item.context}
-                    </p>
-                  </div>
-
-                </div>
-              )
-            })
-          }
-
-
-
-        </div>
-        {/* Expand/Collapse Button */}
         {
-          totalItemsNum > 1 && (
-            <button
-              onClick={
-                () => {
-                  setIsExpanded(!isExpanded)
-                  getLogisticsTrackList(order.id)
-                }
-              }
-              className="w-full flex items-center justify-center viewMoreDom"
-            >
-              <span> {
-                isExpanded ? ' View more logistics information ' : 'Hide the logistics information'
-                
-                } </span>
+          order.details.status !== 'Pending Payment' && <>
+
+            <div className="trackListDom">
               {
-                isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />
+                trackList.map((item, index) => {
+                  const isLast = index === trackList.length - 1
+                  return (
+                    <div key={index} className="trackListItem transition-all duration-500 ease-in-out"
+                      style={{
+                        transitionDelay: `${(index - 1) * 100}ms`,
+                      }}
+                    >
+                      {/* Timeline line */}
+                      {!isLast && <div className={`absolute  h-full timeLine transition-all duration-300 ${!isLast ? "h-full opacity-100" : "h-0 opacity-0"
+                        }`} />}
+                      {/* Timeline dot */}
+                      <div
+                        className={`relative z-10 flex items-center justify-center dotDom ${index === 0 ? 'active' : ''} `}
+                      >
+                        <div className={``} />
+                      </div>
+                      {/* Content */}
+                      <div className="content">
+                        <div className={`flex  items-center ${index == 0 ? 'activeItemDom' : ''} `}>
+                          <div className={`status`}>
+                            {/* { index === 0 &&  <PackageCheck  /> } */}
+                            {item.status}</div>
+                          <div className={`ftime`}>{item.ftime}</div>
+                        </div>
+                        <p className="context">
+                          {item.context}
+                        </p>
+                      </div>
+
+                    </div>
+                  )
+                })
               }
-            </button>
-          )
+
+
+
+            </div>
+            {/* Expand/Collapse Button */}
+            {
+              totalItemsNum > 1 && (
+                <button
+                  onClick={
+                    () => {
+                      setIsExpanded(!isExpanded)
+                      getLogisticsTrackList(order.id)
+                    }
+                  }
+                  className="w-full flex items-center justify-center viewMoreDom"
+                >
+                  <span> {
+                    isExpanded ? ' View more logistics information ' : 'Hide the logistics information'
+
+                  } </span>
+                  {
+                    isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />
+                  }
+                </button>
+              )
+            }
+
+
+          </>
         }
+
 
 
 
