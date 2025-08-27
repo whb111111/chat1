@@ -17,7 +17,7 @@ import { Plus, ChevronDown, ChevronUp } from "lucide-react"
 
 
 export default function SelectAddress() {
-    const { Token,wallet_address } = props;
+    const { Token ,wallet_address} = props;
     // const Token = 'ZDhkMWYzOGZmYjhmNDBiM2JiNWUyM2Q3ZmYzZmZlZTQxNzU2MTkxNzYyNjAxMA=='
     // const wallet_address = '0xb180184D8F46f0a0bAa2FA937f038F9AEF2c3B0D'
     const BASE_MALL_URL = "https://avatar.sr007.com"
@@ -113,6 +113,15 @@ export default function SelectAddress() {
                 const { data } = result
                 setSelectedValue(data.addrId);
                 setSelectedLabel(data.addr);
+                callAction({
+                    name: "SelectAddress",
+                    payload: {
+                        username:data.consignee,
+                        address: data.addr,
+                        mobile:  data.mobile,
+                        userid:data.userId
+                    }
+                });
 
             } else {
                 throw new Error('Network response was not ok');
