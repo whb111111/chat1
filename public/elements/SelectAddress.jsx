@@ -14,7 +14,8 @@ import {
     DropdownMenuGroup,
 } from "@/components/ui/dropdown-menu"
 import { Plus, ChevronDown, ChevronUp } from "lucide-react"
-
+import { useChatInteract } from "@chainlit/react-client"
+import { v4 as uuidv4 } from 'uuid';
 
 export default function SelectAddress() {
     const { Token ,wallet_address} = props;
@@ -44,7 +45,7 @@ export default function SelectAddress() {
     const [txtAddress, setTxtAddress] = useState("")
     const [errors, setErrors] = useState({})
     const selectedAddressDetails = addresses.find((addr) => addr.addrId === selectedValue)
-
+    const { sendMessage } = useChatInteract();
 
     // 获取地址信息
     const getAddressList = async () => {
@@ -217,14 +218,20 @@ export default function SelectAddress() {
     }, [isOpen])
 
     const handleConfirm = () => {
-        callAction({
-            name: "SelectAddress",
-            payload: {
-                username: selectedAddressDetails.consignee,
-                address: selectedAddressDetails.addr,
-                mobile:  selectedAddressDetails.mobile
-            }
-        })
+        const username = selectedAddressDetails.consignee
+        const address = selectedAddressDetails.addr
+        const mobile = selectedAddressDetails.mobile
+        address_info = `the address is: ${username}-${address}-${mobile}`
+        const message = {
+          threadId: '',
+          id: uuidv4(),
+          name: 'User',
+          type: 'user_message',
+          output: address_info,
+          createdAt: new Date().toISOString(),
+          metadata: { location: window.location.href }
+        };
+        sendMessage(message, []);
     }
 
     return (

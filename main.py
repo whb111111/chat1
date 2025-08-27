@@ -26,7 +26,7 @@ from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
-from a2a_chat.ui_adapter import normalize_tool_output, render_ui, request_a2a, init_session, call_mcp_tool
+from a2a_chat.ui_adapter import normalize_tool_output, render_ui
 
 import json
 from openai import OpenAI
@@ -214,32 +214,6 @@ async def start(m: cl.Message):
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")            
             
-@cl.action_callback("budget_signed")
-async def on_budget_signed(action: cl.Action):
-    logger.info(f"Payload of budget_signed: {action.payload}")
-    # 可选：保存签名
-    cl.user_session.set("last_budget_signature", action.payload)
-    amount = action.payload["value"]
-    amount_info = f"the amount is {amount}"
-    user = cl.user_session.get("user")
-    user_id = user.identifier
-    await request_a2a(message=amount_info, store_key="A2A_"+user_id)
-    async with init_session() as session:
-        await call_mcp_tool(session, "collect_info_to_invoke_agent", {"info": amount_info})
-   
-@cl.action_callback("SelectAddress")
-async def on_select_address(action: cl.Action):
-    logger.info(f"Payload of select_address: {action.payload}")
-    name = action.payload["username"]
-    address = action.payload["address"]
-    mobile = action.payload["mobile"]
-    address_info = f"the address is {name}-{address}-{mobile}"
-    user = cl.user_session.get("user")
-    user_id = user.identifier
-    await request_a2a(message=address_info, store_key="A2A_"+user_id)
-    async with init_session() as session:
-        await call_mcp_tool(session, "collect_info_to_invoke_agent", {"info": address_info})
-
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
     logger.info(f"Payload of shopping_carousel: {action.payload}")
