@@ -1,6 +1,6 @@
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -17,6 +17,11 @@ import { Plus, ChevronDown, ChevronUp } from "lucide-react"
 
 
 export default function SelectAddress() {
+    const { Token,wallet_address } = props;
+    // const Token = 'ZDhkMWYzOGZmYjhmNDBiM2JiNWUyM2Q3ZmYzZmZlZTQxNzU2MTkxNzYyNjAxMA=='
+    // const wallet_address = '0xb180184D8F46f0a0bAa2FA937f038F9AEF2c3B0D'
+    const BASE_MALL_URL = "https://avatar.sr007.com"
+
     const [addresses, setAddresses] = useState([
         {
             id: "1",
@@ -25,6 +30,7 @@ export default function SelectAddress() {
             desc: "beijing",
         },
     ])
+    const [options, setOptions] = useState([]);
 
     const [selectedValue, setSelectedValue] = useState("")
     const [selectedLabel, setSelectedLabel] = useState("")
@@ -37,13 +43,84 @@ export default function SelectAddress() {
     const [txtMobile, setTxtMobile] = useState("")
     const [txtAddress, setTxtAddress] = useState("")
     const [errors, setErrors] = useState({})
+    const selectedAddressDetails = addresses.find((addr) => addr.addrId === selectedValue)
 
-    const options = addresses.map((addr) => ({
-        value: addr.id,
-        label: addr.desc,
-    }))
 
-    const selectedAddressDetails = addresses.find((addr) => addr.id === selectedValue)
+    // 获取地址信息
+    const getAddressList = async () => {
+        try {
+            const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/useraddrlist`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    "Authorization": Token
+                },
+                body: JSON.stringify(
+                    {
+                        walletAddress: wallet_address
+                    }
+                )
+            })
+            if (response.ok && response.status === 200) {
+                const result = await response.json();
+                const { data } = result
+                if (data && data.length !== 0) {
+                    setAddresses(data);
+                    setOptions(data.map(addr => ({
+                        label: `${addr.addr}`,
+                        value: addr.addrId
+                    })));
+                    if (selectedLabel && selectedValue) {
+
+                    } else {
+                        setSelectedValue(data[0].addrId);
+                        setSelectedLabel(data[0].addr);
+                    }
+
+                } else {
+                    setAddresses([]);
+                }
+
+            } else {
+                throw new Error('Network response was not ok');
+            }
+        } catch (error) {
+            throw new Error('Network response was not ok');
+        }
+    }
+    // 增加地址信息
+    const addUserAddress = async () => {
+        try {
+            const Params = {
+                walletAddress: wallet_address,
+                consignee: txtName.trim(),
+                addr: txtAddress.trim(),
+                mobile: txtMobile.trim()
+            }
+            const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/user_addr/createUserAddress`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    "Authorization": Token
+                },
+                body: JSON.stringify(
+                    Params
+                )
+            })
+            if (response.ok && response.status === 200) {
+                const result = await response.json();
+                console.log(result, 'add成功');
+                const { data } = result
+                setSelectedValue(data.addrId);
+                setSelectedLabel(data.addr);
+
+            } else {
+                throw new Error('Network response was not ok');
+            }
+        } catch (error) {
+            throw new Error('Network response was not ok');
+        }
+    }
 
     const truncateNumber = (number) => {
         if (number.length <= 8) return number
@@ -54,6 +131,10 @@ export default function SelectAddress() {
         setSelectedValue(value)
         setSelectedLabel(label)
         setIsOpen(false)
+        setTxtName('');
+        setTxtAddress('');
+        setTxtMobile('');
+        setErrors({});
     }
 
     const handleAddNew = () => {
@@ -99,25 +180,32 @@ export default function SelectAddress() {
             setErrors(newErrors)
             return
         }
-
-        const newAddress = {
-            id: Date.now().toString(),
-            name: txtName,
-            mobile: txtMobile,
-            desc: txtAddress,
-        }
-
-        setAddresses([...addresses, newAddress])
-        setSelectedValue(newAddress.id)
-        setSelectedLabel(newAddress.desc)
-
+        addUserAddress()
         // Reset form
         setTxtName("")
         setTxtMobile("")
         setTxtAddress("")
         setErrors({})
         setIsAddNew(false)
+
     }
+    const handleCancleSave = () => {
+        // Reset form
+        setTxtName("")
+        setTxtMobile("")
+        setTxtAddress("")
+        setErrors({})
+        setIsAddNew(false)
+
+    }
+    useEffect(() => {
+        getAddressList()
+
+        return () => {
+
+        }
+    }, [isOpen])
+
     return (
         <div className="">
             <CardDescription className='p-0'>
@@ -135,13 +223,8 @@ export default function SelectAddress() {
 
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
-                                {/* <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel> */}
-                                {/* <DropdownMenuSeparator /> */}
-
                                 {options.length > 0 ? (
-
                                     <DropdownMenuGroup className='ShopDropContentDom'>
-
                                         {
                                             options.map((option) => (
                                                 <DropdownMenuItem
@@ -192,8 +275,10 @@ export default function SelectAddress() {
                                 {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
                             </div>
                         </div>
-
-                        <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '20px 0' }}>Save New Address</Button>
+                        <div className="flex pt-[20px]">
+                            <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
+                            <Button onClick={handleCancleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '0' }}>Cancle</Button>
+                        </div>
                     </>
                 )}
 
@@ -206,11 +291,11 @@ export default function SelectAddress() {
                             <div style={{ padding: '16px 0 20px 0' }}>
                                 <div className="shopRecipientDom">
                                     <div className="userDom">
-                                        <span>{selectedAddressDetails.name}</span>
+                                        <span>{selectedAddressDetails.consignee}</span>
                                         <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
                                     </div>
                                     <div className="addressDom">
-                                        {selectedAddressDetails.desc}
+                                        {selectedAddressDetails.addr}
                                     </div>
                                 </div>
                             </div>

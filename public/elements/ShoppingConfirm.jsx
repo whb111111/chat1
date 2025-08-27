@@ -151,8 +151,8 @@ export default function ShoppingConfirm() {
       payload: {
         id: itemId,
         payment_type: "paypal",
-        username: selectedAddressDetails.name,
-        address: selectedAddressDetails.desc,
+        username: selectedAddressDetails.consignee,
+        address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
       }
     });
@@ -166,8 +166,8 @@ export default function ShoppingConfirm() {
       payload: {
         id: itemId,
         payment_type: "wechat",
-        username: selectedAddressDetails.name,
-        address: selectedAddressDetails.desc,
+        username: selectedAddressDetails.consignee,
+        address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
       }
     });
@@ -181,8 +181,8 @@ export default function ShoppingConfirm() {
       payload: {
         id: itemId,
         payment_type: "alipay",
-        username: selectedAddressDetails.name,
-        address: selectedAddressDetails.desc,
+        username: selectedAddressDetails.consignee,
+        address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
       }
     });
@@ -201,40 +201,58 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any validation errors
   };
 
+  const BASE_MALL_URL = "https://avatar.sr007.com"
+
   useEffect(() => {
     const check_is_registered = async () => {
-      const res = await axios.get("/mall/user/register", {
-        params: { "wallet_address": wallet_address }
-      });
+      const res = await axios.post(
+        BASE_MALL_URL + "/mall4cloud_user/ua/user/get_info_wallet_address",
+        { "walletAddress": wallet_address }, // 第二个参数：请求体数据
+        { // 第三个参数：配置对象（包含headers）
+          headers: {
+            "Content-Type": "application/json"
+          }
+        }
+      );
       let is_registered = false;
-      if (res.status == 200 && res.data["is_registered"]) {
-        console.log(res.data);
+      if (res.data['success'] == true && res.data.data['userId']) {//res.data["is_registered"]
         setRegistered(true);
         is_registered = true;
-        const { mall_account_session } = res.data
+        const mall_account_session = res.data.data['token']
         if (mall_account_session) {
-          const { token } = mall_account_session
+          const token = mall_account_session
           if (token) {
             localStorage.setItem('TOKEN', token)
           }
         }
+
+
       }
 
       if (is_registered) {
-        const res = await axios.get("/mall/user/address",
-          { params: { "wallet_address": wallet_address } });
-        if (res.status == 200 && res.data) {
-          const address_list = res.data;
+        const res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/useraddrlist",
+          { "walletAddress": wallet_address }, // 第二个参数：请求体数据
+          { // 第三个参数：配置对象（包含headers）
+            headers: {
+              "Authorization": localStorage.getItem('TOKEN'),
+              "Content-Type": "application/json"
+            }
+          }
+        );
+
+        if (res.data['success'] == true && res.data) {
+          const address_list = res.data.data;
           setAddresses(address_list);
           setAddNewVisible(true);
 
           setOptions(address_list.map(addr => ({
-            label: `${addr.name}`,
-            value: addr.id
+            label: `${addr.addr}`,
+            value: addr.addrId
           })));
           if (address_list.length > 0) {
-            setSelectedValue(address_list[0].id);
-            setSelectedLabel(address_list[0].name);
+
+            setSelectedValue(address_list[0].addrId);
+            setSelectedLabel(address_list[0].addr);
             setVisible(true)
           } else {
             setVisible(false)
@@ -264,9 +282,9 @@ export default function ShoppingConfirm() {
       registerErrors.email = "Email is required.";
     }
     regex = /[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i;
-    if (!regex.test(txtEmail.trim())) {
-      registerErrors.email = "Invalid email address.";
-    }
+    //if (!regex.test(txtEmail.trim())) {
+    //  registerErrors.email = "Invalid email address.";
+    //}
     if (!txtPassword.trim()) {
       registerErrors.password = "Password is required.";
     }
@@ -281,19 +299,37 @@ export default function ShoppingConfirm() {
     setErrors({});
 
     const newRegister = {
-      "wallet_address": wallet_address,
-      "email": txtEmail.trim(),
+      "walletAddress": wallet_address,
+      "nickName": txtEmail.trim(),
+      "userName": txtEmail.trim(),
       "password": txtPassword.trim()
     };
+    const resp = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/chatregister",
+      newRegister, // 第二个参数：请求体数据
+      { // 第三个参数：配置对象（包含headers）
+        headers: {
+          "Content-Type": "application/json"
+        }
+      }
+    );
 
-    const resp = await axios.post("/mall/user/register", newRegister);
-    console.log(`Response register: ${resp.data["status"]}`);
-    if (resp.data["status"] === "success") {
+    if (resp.data["success"] === true) {
       setRegistered(true);
-      const { token } = resp.data
+      const token = resp.data.data["accessToken"]
       localStorage.setItem('TOKEN', token)
+
+      const resplogin = await axios.post(BASE_MALL_URL + "/mall4cloud_auth/ua/login_chat",
+        { "principal": newRegister.userName, "credentials": newRegister.password, "sysType": 0 }, // 第二个参数：请求体数据
+        { // 第三个参数：配置对象（包含headers）
+          headers: {
+            "Content-Type": "application/json"
+          }
+        }
+      );
+      console.log(`resploginResponse register: ${JSON.stringify(resplogin)}`);
+
     } else {
-      setErrors({ "email": resp.data["msg"] });
+      setErrors({ "email": resp["msg"] });
     }
   }
 
@@ -318,36 +354,47 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any previous errors
 
     const newAddress = {
-      "wallet_address": wallet_address,
-      "address_name": txtName.trim(),
-      "address": txtAddress.trim(),
+      "walletAddress": wallet_address,
+      "consignee": txtName.trim(),
+      "addr": txtAddress.trim(),
       "mobile": txtMobile.trim()
     };
+    const res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/user_addr/createUserAddress", newAddress,
+      { // 第三个参数：配置对象（包含headers）
+        headers: {
+          "Authorization": localStorage.getItem('TOKEN'),
+          "Content-Type": "application/json"
+        }
+      }
+    )
 
-    const res = await axios.post("/mall/user/address", newAddress)
-    console.log(`Response of create user address - id: ${res.data["id"]}, name: ${res.data["name"]}`)
-
-    new_created_address = res.data
+    new_created_address = newAddress//res.data
     // setAddresses([...addresses, new_created_address]);
-    const address_res = await axios.get("/mall/user/address",
-      { params: { "wallet_address": wallet_address } });
-    if (address_res.status == 200 && address_res.data) {
-      const address_list = address_res.data;
+    const address_res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/useraddrlist",
+      { "walletAddress": wallet_address },
+      {
+        headers: {
+          "Authorization": localStorage.getItem('TOKEN'),
+          "Content-Type": "application/json"
+        }
+      });
+    if (address_res.data['success'] == true && address_res.data) {
+      const address_list = address_res.data.data;
       setAddresses(address_list);
       setVisible(true)
       setOptions(address_list.map(addr => ({
-        label: `${addr.name}`,
-        value: addr.id
+        label: `${addr.addr}`,
+        value: addr.addrId
       })));
     }
-    setSelectedValue(new_created_address.id);
+    setSelectedValue(new_created_address.addrId);
     setSelectedLabel(new_created_address.name);
 
     setAddNew(false);
     setAddNewVisible(true);
   };
 
-  const selectedAddressDetails = addresses.find(address => address.id === selectedValue);
+  const selectedAddressDetails = addresses.find(address => address.addrId === selectedValue);
 
   // USDC支付并查询商品信息
   const handleUSDCCheckout = async (event, itemId) => {
@@ -367,8 +414,8 @@ export default function ShoppingConfirm() {
             id: itemId,
             payment_type: "usdc",
             status: "finish",
-            username: selectedAddressDetails.name,
-            address: selectedAddressDetails.desc,
+            username: selectedAddressDetails.consignee,
+            address: selectedAddressDetails.addr,
             mobile: selectedAddressDetails.mobile
           }
         });
@@ -542,11 +589,11 @@ export default function ShoppingConfirm() {
                     <div style={{ padding: '16px 0 20px 0' }}>
                       <div className="shopRecipientDom">
                         <div className="userDom">
-                          <span>{selectedAddressDetails.name}</span>
+                          <span>{selectedAddressDetails.consignee}</span>
                           <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
                         </div>
                         <div className="addressDom">
-                          {selectedAddressDetails.desc}
+                          {selectedAddressDetails.addr}
                         </div>
                       </div>
                       {/* <div className="ShopMarkTopInfo">
