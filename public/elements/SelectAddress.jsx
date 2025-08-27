@@ -1,4 +1,4 @@
-import type React from "react"
+import React from "react"
 
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -207,6 +207,7 @@ export default function SelectAddress() {
         setIsAddNew(false)
 
     }
+
     useEffect(() => {
         getAddressList()
 
@@ -214,6 +215,17 @@ export default function SelectAddress() {
 
         }
     }, [isOpen])
+
+    const handleConfirm = () => {
+        callAction({
+            name: "SelectAddress",
+            payload: {
+                username: selectedAddressDetails.consignee,
+                address: selectedAddressDetails.addr,
+                mobile:  selectedAddressDetails.mobile
+            }
+        })
+    }
 
     return (
         <div className="">
@@ -259,6 +271,7 @@ export default function SelectAddress() {
                             </DropdownMenuContent>
 
                         </DropdownMenu>
+                        <Button onClick={handleConfirm} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Confirm</Button>
                     </div>
                 )}
                 {isAddNew && (
@@ -286,7 +299,7 @@ export default function SelectAddress() {
                         </div>
                         <div className="flex pt-[20px]">
                             <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
-                            <Button onClick={handleCancleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '0' }}>Cancle</Button>
+                            <Button onClick={handleCancleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '0' }}>Cancel</Button>
                         </div>
                     </>
                 )}

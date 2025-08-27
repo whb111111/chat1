@@ -28,6 +28,30 @@ from a2a.types import (
     TaskState
 )
 
+from contextlib import asynccontextmanager
+from mcp import ClientSession
+from mcp.client.sse import sse_client
+from mcp.types import CallToolResult
+
+a2a_mcp_url = os.getenv("A2A_MCP_URL")
+
+@asynccontextmanager
+async def init_session():
+    async with sse_client(a2a_mcp_url) as (read_stream, write_stream):
+        async with ClientSession(read_stream=read_stream, write_stream=write_stream) as session:
+            logger.info('SSE ClientSession created, initializing...')
+            await session.initialize()
+            logger.info('SSE ClientSession initialized successfully.')
+            yield session
+
+async def call_mcp_tool(session: ClientSession, tool_name: str, item: any = None) -> CallToolResult:
+    """Call the 'find_agent' tool on the connected MCP Server"""
+    logger.info(f"Calling tool: {tool_name} with item: {item}")
+    arguments = {}
+    if item:
+        arguments = item
+    return await session.call_tool(name=tool_name, arguments=arguments)
+
 try:
     import chainlit as cl  # type: ignore
 except Exception:  # pragma: no cover
@@ -426,6 +450,11 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                         if element_name == "ShoppingCarousel":
                             return {"ui_hint": "carousel", "payload": props_obj}
                 except JSONDecodeError:
+                    shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
+                    if result == "PROVIDE_ADDRESS":
+                        return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
+                    elif result == "PROVIDE_AMOUNT":
+                        return {"ui_hint": "set_budget_box", "payload": {}}
                     return {"ui_hint": result, "payload": {"items": {"response": result}}}
             except Exception as e:
                 logger.error(f"Failed to loads message to collect_info_to_invoke_agent: {e}")
@@ -468,6 +497,10 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingOrderList", props=payload)]).send()
         elif ui_hint == "agent_list":
             await cl.Message(content="", elements=[cl.CustomElement(name="AgentList", props=payload)]).send()
+        elif ui_hint == "select_address":
+            await cl.Message(content="", elements=[cl.CustomElement(name="SelectAddress", props=payload)]).send()
+        elif ui_hint == "set_budget_box":
+            await cl.Message(content="", elements=[cl.CustomElement(name="SetBudgetBox", props=payload)]).send()
         else:  # text
             content = payload.get("content") or payload.get("summary") or str(payload)
             await cl.Message(content=content).send()
