@@ -53,7 +53,7 @@ export default function SelectAddress() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    "Authorization": Token
+                    "Authorization": Token ? Token : localStorage.getItem('TOKEN')
                 },
                 body: JSON.stringify(
                     {
@@ -101,7 +101,7 @@ export default function SelectAddress() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    "Authorization": Token
+                    "Authorization": Token ? Token : localStorage.getItem('TOKEN')
                 },
                 body: JSON.stringify(
                     Params
