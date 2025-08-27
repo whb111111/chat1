@@ -13,7 +13,21 @@ import logging
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
 from urllib.parse import urljoin
+from a2a_chat.task_manager import TaskContext, get_task_manager
 import json, os
+from json import JSONDecodeError
+import httpx
+
+from uuid import uuid4
+import redis
+
+from a2a.client import A2ACardResolver, A2AClient
+from a2a.types import (
+    SendMessageRequest,
+    MessageSendParams,
+    TaskState
+)
+
 try:
     import chainlit as cl  # type: ignore
 except Exception:  # pragma: no cover
@@ -36,6 +50,15 @@ LEGACY_TOOL_UI_MAP = {
     "get_order_list": "order_list",
 }
 
+A2A_BASE_URL = os.getenv("A2A_BASE_URL")
+
+
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
 def _detect_ui_hint_from_output(output: Any) -> str | None:
     """Heuristic detection when upstream didn't set ui_hint.
     Adjust rules as real payload formats stabilize.
@@ -56,6 +79,70 @@ def _detect_ui_hint_from_output(output: Any) -> str | None:
         if output and isinstance(output[0], dict) and {"id", "name"} <= set(output[0].keys()):
             return "carousel"
     return None
+
+
+es_base_url = os.getenv("ES_BASE_URL")
+threshold = 0.35
+
+async def query_products(keyword: str, field_list: Optional[list[str]] = None):
+    url = f"{es_base_url}/products_index_new/_search"
+    params = {"q": keyword}
+
+    try:
+        async with httpx.AsyncClient(auth=("elastic", "zen7.0804"), timeout=10.0) as client:
+            resp = await client.get(url, params=params)
+
+        if resp.status_code == 200:
+            data = resp.json()
+            max_score = data["hits"]["max_score"]
+            hits = data["hits"]["hits"]
+            results = []
+
+            if hits:
+                logger.info(f"hits: {hits}")
+                for row in hits:
+                    score = row["_score"]
+                    logger.info(f"Max score: {max_score}, current score: {score}")
+
+                    if max_score - score > threshold:
+                        logger.info(f"Skip to collect as the diff is: {max_score - score}")
+                        continue
+
+                    record = row["_source"]
+                    attributes_raw = record.get("attributes_data")
+
+                    if attributes_raw:
+                        try:
+                            attributes = json.loads(attributes_raw)
+                            record["attributes_data"] = attributes
+                        except json.JSONDecodeError:
+                            logger.warning(f"Invalid JSON in attributes_data: {attributes_raw}")
+                            record["attributes_data"] = []
+                    else:
+                        record["attributes_data"] = []
+
+                    logger.info(f"field_list: {field_list}")
+                    if field_list:
+                        item_store = {}
+                        for field in field_list:
+                            if field == "price":
+                                item_store[field] = float(record[field])
+                            else:
+                                item_store[field] = record[field]
+                        logger.info(f"Item store: {item_store}")
+                        results.append(item_store)
+                    else:
+                        results.append(record)
+
+                    logger.info(f"Query results: {results}")
+            return results
+        else:
+            logger.error(f"Failed to request search products API with status code: {resp.status_code}")
+
+    except httpx.RequestError as e:
+        logger.error(f"HTTP request error occurred: {e}")
+
+    return []
 
 def parse_agent_data(data_string: str):
     agents = []
@@ -173,7 +260,83 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
     return None, None
 
 
-def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None) -> Dict[str, Any]:
+def generate_id() -> str:
+    return uuid4().hex
+
+async def request_a2a(message: str, store_key: str) -> tuple[TaskState, str]:
+    async with httpx.AsyncClient(timeout=20) as httpx_client:
+        resolver = A2ACardResolver(
+            httpx_client=httpx_client,
+            base_url=A2A_BASE_URL
+        )
+        agent_card = await resolver.get_agent_card()
+        logger.info(f"Fetched agent card: {agent_card}")
+
+        client = A2AClient(
+            httpx_client=httpx_client,
+            agent_card=agent_card,
+        )
+        logger.info(f"A2AClient initialized.")
+        send_message_payload: dict[str, any] = {
+            "message": {
+                "role": "user",
+                "parts": [{"kind": "text", "text": message}],
+                "message_id": generate_id() 
+            }
+        }
+
+        context_id: str | None = None
+        task_id: str | None = None
+        payload = redis_client.get(store_key)
+        if payload:
+            try:
+                context_info = json.loads(payload)
+                context_id = context_info["context_id"]
+                task_id = context_info["task_id"]
+            except Exception as e:
+                logger.error(f"Failed to loads context_info from payload: {e}")
+
+        logger.info(f"Obtain context_id: {context_id}, task_id: {task_id}.")
+        if context_id:
+            send_message_payload["message"]["context_id"] = context_id
+            logger.info(f"Set context_id: {context_id} to the send_message_payload")
+        if task_id:
+            send_message_payload["message"]["task_id"] = task_id
+            logger.info(f"Set task_id: {task_id} to the send_message_payload")
+
+        request = SendMessageRequest(
+            id=generate_id(), params=MessageSendParams(**send_message_payload)
+        )
+        try:
+            response = await client.send_message(request)
+            result = response.root.result
+            if result:
+                state = result.status.state
+                logger.info(f"**result.status.state: {state}")
+                if isinstance(state, TaskState) and state == TaskState.completed:
+                    for artifact in result.artifacts:
+                        for part in artifact.parts:
+                            section = part.root
+                            if section.kind == "text":
+                                logger.info(f"**task state: {state}, text: {section.text}")
+                                return (state, section.text)
+                elif isinstance(state, TaskState) and (state == TaskState.input_required or state == TaskState.working):
+                    context_id = result.context_id
+                    task_id = result.id
+                    context_info = {"context_id": context_id, "task_id": task_id}
+                    redis_client.set(store_key, json.dumps(context_info))
+                    logger.info(f"Set key: {store_key}, context_info: {context_info}")
+                    for part in result.status.message.parts:
+                        section = part.root
+                        if section.kind == "text":
+                            logger.info(f"**task state: {state}, text: {section.text}")
+                            return (state, section.text)
+        except Exception as e:
+            logger.error(f"Failed to request a2a server: {e}")
+        return TaskState.unknown, ""
+
+
+async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None) -> Dict[str, Any]:
     """Convert arbitrary tool output to unified {ui_hint, payload} structure.
 
     增强: 为特定工具（代理检索/商品检索/决策结果/订单列表）复刻原先在主流程中的 props 组装逻辑，避免在主逻辑里分支。
@@ -207,39 +370,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
                 agents = [a for a in raw_output if isinstance(a, dict)]
             payload = {"agents": agents}
             return {"ui_hint": "agent_list", "payload": payload}
-
-        # Product name → search results (may become carousel or mart)
-        if tool_name in [
-            # "obtain_the_actual_product_name_to_search",
-            "shopping_decision_results",
-        ]:
-            # Check if task management will handle this
-            try:
-                from .task_manager import TASK_PLANNING_TRIGGERS
-                if tool_name in TASK_PLANNING_TRIGGERS:
-                    # Task management will handle the auto decision, just show the UI
-                    logger.info(f"Task management will handle {tool_name}, showing UI only")
-            except ImportError:
-                pass  # Task management not available
-            
-            # Use local resolve function directly
-            element_name = None
-            props_obj: Dict[str, Any] | None = None
-            try:
-                element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
-            except Exception as e:  # pragma: no cover
-                logger.error(f"resolve_shopping_mall_search_results failed: {e}")
-
-            if element_name and props_obj:
-                # Map element name to ui_hint
-                if element_name == "ShoppingMart":
-                    return {"ui_hint": "mart", "payload": props_obj}
-                if element_name == "ShoppingCarousel":
-                    return {"ui_hint": "carousel", "payload": props_obj}
-            # fallback textual
-            logger.info(f"\nFallback to text for {tool_name}, {raw_output}")
-            # return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
-
+        
         if tool_name == "get_order_list":
             # Use local resolve function directly
             if user_id:
@@ -251,7 +382,54 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
                     logger.error(f"resolve_shopping_mall_order_list failed: {e}")
             # fallback empty list
             return {"ui_hint": "order_list", "payload": {"items": []}}
+        
+        if tool_name == "collect_info_to_invoke_agent":
+            try:
+                resp_content = json.loads(raw_output)
+                message = resp_content["response"]
+                store_key = "A2A_" + user_id
+                _, result = await request_a2a(message, store_key)
+                try:
+                    result_data = json.loads(result)
 
+                    redis_client.delete(store_key)
+                    logger.info(f"Deleting last stored A2A context session by key: {store_key}")
+                    
+                    arguments = json.loads(result_data["arguments"])
+                    logger.info(f"** arguments: {arguments}")
+                    
+                    filtered_products = await query_products(keyword=arguments["product_name"])
+                    raw_output = json.dumps(filtered_products)
+                    # Use local resolve function directly
+                    element_name = None
+                    props_obj: Dict[str, Any] | None = None
+                    try:
+                        element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
+                    except Exception as e:  # pragma: no cover
+                        logger.error(f"resolve_shopping_mall_search_results failed: {e}")
+
+                    task_context = TaskContext(
+                        user_id=user_id,
+                        session_id=user_id,
+                        user_query={"question": question, "recipient_address": arguments["recipient_address"], "spend_quote": ["spend_quote"]},
+                        current_state={"tool_output": filtered_products},
+                    )
+                    task_manager = get_task_manager(user_id)
+                    plan = await task_manager.handle_mcp_tool_result("shopping_decision_results", filtered_products, task_context)
+                    if plan:
+                        logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+
+                    if element_name and props_obj:
+                        # Map element name to ui_hint
+                        if element_name == "ShoppingMart":
+                            return {"ui_hint": "mart", "payload": props_obj}
+                        if element_name == "ShoppingCarousel":
+                            return {"ui_hint": "carousel", "payload": props_obj}
+                except JSONDecodeError:
+                    return {"ui_hint": result, "payload": {"items": {"response": result}}}
+            except Exception as e:
+                logger.error(f"Failed to loads message to collect_info_to_invoke_agent: {e}")
+        
         logger.info(f"No suitable tool results found.: {tool_name}")
 
     except Exception as e:  # pragma: no cover

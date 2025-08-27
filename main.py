@@ -26,8 +26,7 @@ from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
-from a2a.ui_adapter import normalize_tool_output, render_ui
-from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+from a2a_chat.ui_adapter import normalize_tool_output, render_ui
 
 import json
 from openai import OpenAI
@@ -42,8 +41,6 @@ PAYMENT_API_BASE_URL = os.environ.get("PAYMENT_API_BASE_URL")
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
-
-
 
 JWT_BLACKLIST = set()
 user_memories = {}
@@ -176,7 +173,7 @@ async def start_chat():
         cl.user_session.set("default_graph", default_graph)
         default_config = {"configurable": {"session_id": user_id}}
         cl.user_session.set("default_config", default_config)    
-
+    
 @cl.on_message
 async def start(m: cl.Message):
     user = cl.user_session.get("user")
@@ -188,15 +185,6 @@ async def start(m: cl.Message):
         return
     user_id = user.identifier
     question = m.content
-    # 新增：如果用户输入包含buy关键字，显示预算组件
-    if "buy" in question.lower():
-        # 保存当前用户的问题，待签名完成后继续
-        cl.user_session.set("pending_buy_question", question)
-        await cl.Message(
-            content="Confirm the budget first, then transfer me the money.",
-            elements=[cl.CustomElement(name="SetBudgetBox")]
-        ).send()
-        return
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
     state = MyState(input=question)
@@ -216,7 +204,7 @@ async def start(m: cl.Message):
                 tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
             )
             logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
-            normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+            normalized = await normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
 
             try:
                 ui_hint = normalized.get("ui_hint", "text")
@@ -224,83 +212,8 @@ async def start(m: cl.Message):
                 await render_ui(ui_hint, payload)
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
-                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
-
-            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                # If the tool output indicates a need for a task plan, create one
-                payload = normalized.get("payload", {})
-                task_context = TaskContext(
-                    user_id=user_id,
-                    session_id=user_id,
-                    user_query=question,
-                    current_state={"tool_output": payload},
-                )
-                task_manager = get_task_manager(user_id)
-                plan = await task_manager.handle_mcp_tool_result(tool_name, payload, task_context)
-                if plan:
-                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")            
             
-
-@cl.action_callback("budget_signed")
-async def on_budget_signed(action: cl.Action):
-    """Continue the conversation after EIP-2612 signature in SetBudgetBox."""
-    user = cl.user_session.get("user")
-    payload = (action.payload or {}) if action else {}
-    logger.info(f"[BudgetSigned] payload={payload}")
-
-    # 可选：保存签名
-    cl.user_session.set("last_budget_signature", payload)
-
-    pending_question = cl.user_session.get("pending_buy_question")
-    if not pending_question:
-        await cl.Message(content="Budget confirmed. What would you like to do next?").send()
-        return
-
-    # 清空 pending 并继续执行 graph
-    cl.user_session.set("pending_buy_question", None)
-
-    user_id = user.identifier
-    question = pending_question
-    graph = cl.user_session.get("default_graph")
-    config = cl.user_session.get("default_config")
-    state = MyState(input=question)
-    final_answer = cl.Message(content="")
-    async for message, _ in graph.astream(state, config=config, stream_mode="messages"):
-        if message.content:
-            await final_answer.stream_token(token=message.content)
-    await final_answer.send()
-    logger.info(f"tool call store: {tool_call_store[user_id]}")
-    if len(tool_call_store[user_id]) > 0:
-        tool_calls_queue = tool_call_store[user_id]
-        logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
-        while tool_calls_queue:
-            tool_info = tool_calls_queue.pop(0)
-            tool_name, tool_output, needs_task_plan = (
-                tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
-            )
-            logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
-            normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
-
-            try:
-                ui_hint = normalized.get("ui_hint", "text")
-                payload_norm = normalized.get("payload", {})
-                await render_ui(ui_hint, payload_norm)
-                logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
-            except Exception as e:
-                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
-
-            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                task_context = TaskContext(
-                    user_id=user_id,
-                    session_id=user_id,
-                    user_query=question,
-                    current_state={"tool_output": payload_norm},
-                )
-                task_manager = get_task_manager(user_id)
-                plan = await task_manager.handle_mcp_tool_result(tool_name, payload_norm, task_context)
-                if plan:
-                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
-
 
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):

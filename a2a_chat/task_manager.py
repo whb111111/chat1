@@ -8,6 +8,9 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 from log import logger
 
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class TaskType(Enum):
     DECISION_TO_ORDER = "decision_to_order"
@@ -45,7 +48,7 @@ class Task:
 class TaskContext:
     user_id: str
     session_id: str
-    user_query: str
+    user_query: Dict[str, Any]
     current_state: Dict[str, Any]
 
 
@@ -201,6 +204,7 @@ class TaskManager:
             self.completed_tasks[task.task_id] = task
             
             logger.info(f"Task completed: {task.task_id} - Status: {task.status}")
+            
             
         except Exception as e:
             task.status = TaskStatus.FAILED
@@ -372,10 +376,8 @@ TASK_PLANNING_TRIGGERS = {
     }
 }
 
-
 # Global task manager instance
 _task_manager_instances: Dict[str, TaskManager] = {}
-
 
 def get_task_manager(user_id: str) -> TaskManager:
     """Get or create a task manager instance for a user."""
@@ -383,9 +385,10 @@ def get_task_manager(user_id: str) -> TaskManager:
         _task_manager_instances[user_id] = TaskManager()
     return _task_manager_instances[user_id]
 
-
 async def cleanup_task_managers():
     """Cleanup all task manager instances."""
     for manager in _task_manager_instances.values():
         await manager.stop_worker()
     _task_manager_instances.clear()
+
+
