@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 
 export default function RegistAvatar() {
     const { wallet_address } = props;
-    // const wallet_address = '0xD88f3c5519703ff3662A279d2B6bF7b6D8532827'
+    // const wallet_address = '0xAb91aDFa0D308a21EF13d495f924a8114BcB784b'
     const BASE_MALL_URL = "https://avatar.sr007.com"
     const [isRegister, setisRegister] = useState(false)
     const [userAvatarInfo, setuserAvatarInfo] = useState('')
@@ -75,7 +75,17 @@ export default function RegistAvatar() {
             if (response.ok && response.status === 200) {
                 const result = await response.json();
                 console.log(result, '登录成功');
-
+                if (result && result.data) {
+                    const { uid, userId, userName } = result.data
+                    callAction({
+                        name: "RegistAvatar",
+                        payload: {
+                            username: userName,
+                            uid: uid,
+                            userid: userId
+                        }
+                    });
+                }
 
             } else {
                 throw new Error('Network response was not ok');
