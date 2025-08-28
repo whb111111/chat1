@@ -33,7 +33,7 @@ from langchain_core.messages import (
 )
 
 # Import task manager
-from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+from a2a_chat.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
 
 load_dotenv()
 
@@ -70,6 +70,10 @@ input_store: dict[str, str] = {}
 
 mcp_config = {
     "mcpServers": {
+        "shopping_agent": {
+            "url": "http://127.0.0.1:8016/sse",
+            "transport": "sse"
+        },
         "shopping_agent": {
             "url": "http://127.0.0.1:8011/sse",
             "transport": "sse"
