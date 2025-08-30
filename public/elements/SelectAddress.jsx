@@ -1,6 +1,4 @@
-import React from "react"
-
-import { useEffect, useState } from "react"
+import { useState,useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -117,6 +115,7 @@ export default function SelectAddress() {
                 callAction({
                     name: "SelectAddress",
                     payload: {
+                        addrid:data.addrid,
                         username:data.consignee,
                         address: data.addr,
                         mobile:  data.mobile,
@@ -218,9 +217,12 @@ export default function SelectAddress() {
     }, [isOpen])
 
     const handleConfirm = () => {
+        console.log("ddddddddddddrrrddd333d" +JSON.stringify(selectedAddressDetails))
         const username = selectedAddressDetails.consignee
         const address = selectedAddressDetails.addr
         const mobile = selectedAddressDetails.mobile
+        const addrid = selectedAddressDetails.addrId
+       
         address_info = `the address is: ${username}-${address}-${mobile}`
         const message = {
           threadId: '',
@@ -231,7 +233,18 @@ export default function SelectAddress() {
           createdAt: new Date().toISOString(),
           metadata: { location: window.location.href }
         };
-        sendMessage(message, []);
+
+         callAction({
+                    name: "SelectAddress",
+                    payload: {
+                        addrid:addrid,
+                        username:username,
+                        address: address,
+                        mobile:  mobile
+                    }
+                });
+
+       // sendMessage(message, []);
     }
 
     return (
@@ -251,8 +264,13 @@ export default function SelectAddress() {
 
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                                {/* <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel> */}
+                                {/* <DropdownMenuSeparator /> */}
+
                                 {options.length > 0 ? (
+
                                     <DropdownMenuGroup className='ShopDropContentDom'>
+
                                         {
                                             options.map((option) => (
                                                 <DropdownMenuItem

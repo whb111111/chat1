@@ -15,7 +15,7 @@ class ShoppingDecisionExecutor(TaskExecutor):
         logger.info(f"Executing shopping decision task & input: {task.input_data}")
         try:
             products = task.input_data.get("tool_output")
-            user_query = task.input_data.get("user_query", {})
+            user_query = task.input_data.get("user_query", "")
             user_id = task.input_data.get("user_id")
             
             if not user_id:
@@ -90,8 +90,9 @@ class AutoOrderCreationExecutor(TaskExecutor):
                         chosen_product = products[0]
                 if chosen_product:
                     try:
-                        user_query = task.input_data.get("user_query", {})
-                        await auto_create_order_and_push(user_id, user_query, chosen_product)
+                        chosen_address = task.input_data["tool_output"].get("user_select_address_info") or {}
+
+                        await auto_create_order_and_push(user_id, chosen_product, chosen_address)
                     except Exception as e:
                         logger.error(f"auto_create_order_and_push failed: {e}")
                 result = await self._handle_order_creation(user_id, task.input_data)

@@ -7,6 +7,7 @@ import json
 from dotenv import load_dotenv
 import os
 import redis
+from requests.auth import HTTPBasicAuth
 
 load_dotenv()
 
@@ -14,6 +15,7 @@ REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
 REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
 REDIS_DB = os.environ.get("REDIS_DB", 0)
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
+MALL_ES_BASE_URL = os.environ.get("MALL_ES_BASE_URL")
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
@@ -23,25 +25,29 @@ class ShoppingMall:
     prefix: str = "mall_"
 
     @classmethod
-    def mart_item_adapter(cls, id: str) -> dict[str, Any]:
-        base_url = cls.base_url
-        request_url = f"{base_url}/app/index/thing/detail?id={id}"
-        res = requests.get(request_url)
-        logger.info(f"requested url: {request_url} with status: {res.status_code}")
+    def mart_item_adapter(spuId: str) -> dict[str, Any]:
+        base_url = MALL_API_BASE_URL
+
+        request_url = f"{MALL_ES_BASE_URL}/product/_search?q=spuId:{spuId}&pretty"
+        res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
+        #res = requests.get(request_url)
+        logger.info(f"requested url: {request_url} with status: ")
         if res.ok:
             content = res.content.decode("utf-8")
             data = json.loads(content)
-            item_info = {"id": id}
-            payload = data["data"]
-            item_info["brand"] = payload["brand"]
-            item_info["name"] = payload["title"]
-            item_info["description"] = payload["description"]
-            item_info["type"] = payload["brand"]
-            item_info["price"] = payload["price"]
-            item_info["shop"] = "Mall"
-            item_info["thumbnail"] = os.path.basename(payload["cover"])
-            item_info["image_url"] = urljoin(base_url, payload["cover"])
-            item_attr_list = payload["product_attributes"]
+            item_info = {"id": spuId}
+            payload =  data['hits']['hits'][0]['_source']
+            item_info["shopId"] = payload["shopId"]
+            item_info["brand"] = payload["brandName"]
+            item_info["name"] = payload["spuName"]
+            item_info["description"] = payload["spuName"]
+            item_info["type"] = payload["brandName"]
+            item_info["price"] = payload["priceFee"]
+            item_info["shop"] = payload["shopName"]
+            item_info["thumbnail"] = os.path.basename(payload["mainImgUrl"])
+            item_info["image_url"] = urljoin(base_url, payload["mainImgUrl"])
+            logger.info(f"item_attr_list sellingPoint: {payload['sellingPoint']}")
+            item_attr_list =  json.loads(payload['sellingPoint'])
             specs = {}
             for item_attr in item_attr_list:
                 key = item_attr["code"]
@@ -60,6 +66,7 @@ class ShoppingMall:
         headers = {"Content-Type": content_type}
         if token:
             headers["Token"] = token
+            headers["Authorization"] = token
         logger.info(f"Request name: {name}, method: {method}, url: {request_url}, payload: {payload}, headers: {headers}")
         resp = None
         if method == "get":
@@ -78,6 +85,9 @@ class ShoppingMall:
             if code == 0:
                 res["status"] = "success"
                 res["data"] = data["data"]
+            if code == "00000":
+                res["status"] = "success"
+                res["data"] = data["data"]
             elif code == 1:
                 res["status"] = "failed"
                 res["msg"] = data["msg"]
@@ -90,19 +100,19 @@ class ShoppingMall:
 
     @classmethod
     def register(cls, wallet_address: str, username: str, password: str) -> dict[str, Any]:
-        return cls._handle_request(name="register", method="post", url_path="/app/index/user/register", 
-            payload={"wallet_address": wallet_address, "username": username, "password": password, "repassword": password})
+        return cls._handle_request(name="register", method="post", url_path="/mall4cloud_user/ua/user/chatregister", 
+            payload={"walletAddress": wallet_address, "nickName": username,"userName": username, "password": password, "repassword": password})
 
     @classmethod
     def login(cls, username: str, password: str) -> dict[str, Any]:
-        return cls._handle_request(name="login", method="post", url_path="/app/index/user/login", 
-            payload={"username": username, "password": password}, 
-            content_type="application/x-www-form-urlencoded")
+        return cls._handle_request(name="login", method="post", url_path="/mall4cloud_auth//ua/login_chat", 
+            payload={"principal": username, "credentials": password, "sysType": 0}, 
+            content_type="application/json")
 
     @classmethod
     def user_exists(cls, wallet_address: str) -> dict[str, Any]:
-        return cls._handle_request(name="user_exists", method="get", url_path=f"/app/index/user/info?wallet_address={wallet_address}")
-
+        return cls._handle_request(name="user_exists", method="post", url_path=f"/mall4cloud_user/ua/user/get_info_wallet_address",payload={"walletAddress":wallet_address},content_type = "application/json")
+    
     @classmethod
     def session_from_wallet(cls, wallet_address: str):
         """Attempt to create a session only via wallet address lookup.
@@ -122,7 +132,7 @@ class ShoppingMall:
                     key = f"{cls.prefix}{wallet_address}"
                     redis_client.set(key, json.dumps(payload))
                     logger.info(f"=== session_from_wallet reused user: {username} (id={user_id})")
-                    return cls(user_id, token)
+                    return cls(user_id, token,username)
                 else:
                     logger.info("=== session_from_wallet missing fields (need id, username, token)")
             else:
@@ -134,13 +144,40 @@ class ShoppingMall:
     @classmethod
     def get_account_session(cls, wallet_address: str) -> dict[str, Any]:
         key = f"{cls.prefix}{wallet_address}"
-        stored_account = redis_client.get(key)
-        if stored_account:
-            payload = json.loads(stored_account)
-            logger.info(f"=== Got account from stored_account: {payload}")
-            return payload
-        return None
+        res = cls._handle_request(name="user_info",method="post", url_path=f"/mall4cloud_user/ua/user/get_info_wallet_address" ,payload={"walletAddress":wallet_address},content_type = "application/json")
+        logger.info(f"=== get_info_wallet_address: {res}")
+        #已注册并登录了
+        if res["status"] == "success" and res['data']['userId'] is not None and res['data']['token'] is not None: 
+            stored_account = {
+                "user_id":res["data"]["userId"],
+                "token": res["data"]["token"],
+                "username": res["data"]["nickName"]
+            }
+            logger.info(f"=== Got account from stored_account: {stored_account}")
+            return stored_account
+        else:
+           #已注册没有登录
+           if res['data']['userId'] is not None and res['data']['token'] is  None:
+             loginres = cls._handle_request(name="login", method="post", url_path="/mall4cloud_auth/ua/login_chat",  payload={"principal": res['data']['nickName'], "credentials": "password", "sysType": 0}, 
+             content_type="application/json")
+             logger.info(f"=== loginres: {loginres}")
+             if loginres["status"] == "success" and loginres['data']['userId'] is not None and loginres['data']['token'] is not None:
+              stored_account = {
+                "user_id":loginres["data"]["userId"],
+                "token": loginres["data"]["token"],
+                "username": loginres["data"]["userName"]
+              }
 
+              savetokenres = cls._handle_request(name="chatsavetoken", method="post", url_path="/mall4cloud_user/ua/user/chatsavetoken",  payload={"userId": loginres["data"]["userId"], "token": loginres["data"]["token"],"userName":"a","password":"d"},  
+             content_type="application/json")
+              logger.info(f"=== savetokenres: {savetokenres}")
+              return stored_account
+             #没有注册
+             else:
+              logger.error(f"=== Failed to get account session for wallet_address: {wallet_address} with response: {res}")
+              return None
+        return None
+ 
     @classmethod
     def session_aware(cls, wallet_address: str, username: str = None, password: str = None):
         try:
@@ -148,80 +185,67 @@ class ShoppingMall:
             if account_session:
                 user_id = account_session["user_id"]
                 token = account_session["token"]
-                return cls(user_id, token)
+                username = account_session["username"]
+                return cls(user_id, token, username)
             else:
                 # First try to derive session only via wallet lookup
                 session = cls.session_from_wallet(wallet_address)
                 if session:
-                    return session
-                # Fallback: need provided username/password to register/login
-                register_res = cls.register(wallet_address=wallet_address, username=username, password=password)
-                if register_res["status"] == "success":
-                    logger.info(f"=== Registered new username: {username}")
-                res = cls.login(username=username, password=password)
-                if res["status"] == "success":
-                    user_id = res["data"]["id"]
-                    username = res["data"]["username"]
-                    token = res["data"]["token"]
+                    username = session["username"]
                     payload = {"user_id": user_id, "username": username, "token": token}
-                    key = f"{cls.prefix}{wallet_address}"
                     redis_client.set(key, json.dumps(payload))
                     logger.info(f"=== Got user_id: {user_id}, username: {username}, token: {token} for session aware.")
-                    return cls(user_id, token)
+                    return session
                 else:
-                    logger.error(f"=== Failed to request session aware user: {username} with response: {res.get('msg')}")
+                    logger.error(f"=== Failed to request session aware user: {wallet_address} ")
                     return None
         except RuntimeError as e:
-            logger.error(f"=== Failed to get session info with username: {username} as {e}")
+            logger.error(f"=== Failed to get session info with wallet_address: {wallet_address} as {e}")
             None
 
-    def __init__(self, user_id: int, token: str):
+    def __init__(self, user_id: int, token: str, username : str):
         self.user_id = user_id
         self.token = token
+        self.username = username
         
     def create_user_address(self, address_name: str, address: str, mobile: str) -> dict[str, Any]:
         payload = {
-            "user": self.user_id,
-            "name": address_name,
-            "desc": address,
+            "userId": self.user_id,
+            "consignee": address_name,
+            "addr": address,
             "mobile": mobile,
             "default": True
         }
-        return ShoppingMall._handle_request(name="create_user_address", method="post", url_path="/app/index/address/create",
-            payload=payload, content_type="application/x-www-form-urlencoded", token=self.token)
+        return ShoppingMall._handle_request(name="create_user_address", method="post", url_path="/mall4cloud_user/user_addr/createUserAddress",
+            payload=payload, content_type="application/json", token=self.token)
     
     def list_user_address(self) -> list[dict[str, Any]]:
-        return ShoppingMall._handle_request(name="list_user_address", method="get", url_path=f"app/index/address/list?userId={self.user_id}",
-            token=self.token)
+        return ShoppingMall._handle_request(name="list_user_address", method="post", url_path=f"/mall4cloud_user/ua/user/useraddrlist", payload={"userId":self.user_id},content_type = "application/json",token=self.token)
     
-    def create_order(self, address_name: str, address: str, mobile: str, product_id: int, quantity: int) -> dict[str, Any]:
-        resp_address = self.list_user_address()
-        default_address = None
-        for address in resp_address["data"]:
-            if address["name"] == address_name:
-                default_address = address
-                break
-        if not default_address:
-            resp_address = self.create_user_address(address_name, address, mobile)
-            default_address = resp_address["data"]
+    def create_order(self, addrid: str, address_name: str, address: str, mobile: str, product_id: int, quantity: int) -> dict[str, Any]:
+        resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
+        logger.info(f"=== resp_spu: {resp_spu}")
+
         payload = {
-            "user": self.user_id,
-            "thing": product_id,
-            "count": quantity,
-            "receiver_name": default_address["name"],
-            "receiver_phone": default_address["mobile"],
-            "receiver_address": default_address["desc"]
+            "shopCartItem":{
+                "spuId": product_id,
+                "skuId": resp_spu["data"]["skus"][0]["skuId"],
+                "count":1,
+                "shopId":resp_spu["data"]["shopId"]
+            },
+            "userId": self.user_id,
+            "dvyType": 1,
+            "addrId":addrid
         }
-        return ShoppingMall._handle_request(name="create_order", method="post", url_path="/app/index/order/create", 
-            payload=payload, content_type="application/x-www-form-urlencoded", token=self.token)
+        return ShoppingMall._handle_request(name="create_order", method="post", url_path="/mall4cloud_order/a/order/ua/confirm_submit", 
+            payload=payload, content_type="application/json", token=self.token)
     
     def update_order(self, order_id: str) -> dict[str, Any]:
-        return ShoppingMall._handle_request(name="update_order", method="post", payload={},
-                                             url_path=f"/app/admin/order/pay_success?orderid={order_id}", token=self.token)
+        return ShoppingMall._handle_request(name="update_order", method="post", payload={"orderIds":[order_id]},
+                                             url_path=f"/mall4cloud_payment/pay/paySuccess", token=self.token)
     
     def list_order(self) -> dict[str, Any]:
-        return ShoppingMall._handle_request(name="list_order", method="post", url_path="app/index/order/user_order_list", token=self.token)
-    
+        return ShoppingMall._handle_request(name="list_order", method="get", url_path="/mall4cloud_order/p/myOrder/ua/search_order_userid_chat?pageNum=0&pageSize=100&token=" + str(self.token), token=self.token)
     
 if __name__ == "__main__":
     # resp = ShoppingMall.register(wallet_address="0x1234567890", username="wknet123@zen8.com", password="1234")

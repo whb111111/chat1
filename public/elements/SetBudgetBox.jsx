@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useChatInteract } from "@chainlit/react-client"
-import { v4 as uuidv4 } from 'uuid';
 
 // EIP-2612 Permit 域和类型
 const getDomain = (contractAddress, chainId, tokenName, tokenVersion) => ({
@@ -60,7 +58,6 @@ export default function SetBudgetBox() {
   const [signing, setSigning] = useState(false);
   const [signature, setSignature] = useState(null);
   const [error, setError] = useState(null);
-  const { sendMessage } = useChatInteract();
 
   // 你自己的参数
   const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Sepolia USDC
@@ -139,26 +136,16 @@ export default function SetBudgetBox() {
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
       const v = parseInt(signatureStr.slice(130, 132), 16);
-      
+
       // 通知后端（Chainlit callAction）签名已完成
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
         // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
         // console.log('Sending budget_signed action with payload:', payloadToSend);
-        // callAction({
-        //   name: 'budget_signed',
-        //   payload: payloadToSend
-        // });
-        const message = {
-          threadId: '',
-          id: uuidv4(),
-          name: 'User',
-          type: 'user_message',
-          output: `the amount is ${value} CNY`,
-          createdAt: new Date().toISOString(),
-          metadata: { location: window.location.href }
-        };
-        sendMessage(message, [])
+        callAction({
+          name: 'budget_signed',
+          payload: payloadToSend
+        });
       } catch (err) {
         console.warn('callAction failed:', err);
       }

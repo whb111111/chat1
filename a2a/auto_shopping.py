@@ -20,8 +20,6 @@ from shopping_mall import ShoppingMall  # type: ignore
 import redis
 from .ui_adapter import render_ui
 
-from main import redis_client
-
 DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
 DECISION_MODEL_BASE_URL = os.getenv("MODEL_BASE_URL")
 DECISION_MODEL_API_KEY = os.getenv("MODEL_API_KEY")
@@ -34,7 +32,7 @@ if DECISION_MODEL_API_KEY:
         logger.error(f"Failed to init decision model client: {e}")
 
 
-async def auto_llm_decide_and_push(user_id: str, user_query: dict[str, Any], products: list[dict[str, Any]]):
+async def auto_llm_decide_and_push(user_id: str, user_query: str, products: list[dict[str, Any]]):
 	"""Recommend a product without automatic ordering; returns natural language summary + action button.
 
 	Stores decision in Chainlit user_session under key 'last_decision'.
@@ -87,9 +85,7 @@ User wants high‑waist flare jeans with budget <=120. Item 147 offers best styl
 
 STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap output in markdown fences.
 """
-			question = user_query["question"]
-			logger.info(f"** Got question: {question} from user_query.")
-			payload = {"user_query": question, "candidates": products}
+			payload = {"user_query": user_query, "candidates": products}
 			messages = [
 				{"role": "system", "content": system_prompt},
 				{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}
@@ -208,27 +204,26 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 		logger.error(f"auto_llm_decide_and_push error: {e}")
 
 
-async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], chosen: dict[str, Any]):
+async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any] ):
 	"""Create an order automatically for the chosen item and push order info to user."""
 	try:
 		product_id = chosen.get("id")
 		if not product_id:
 			return
-		session = ShoppingMall.session_aware(wallet_address=user_id)
-		recipient_address = user_query["recipient_address"]
-		logger.info(f"** Got recipient address: {recipient_address} from user_query")
-		parts = recipient_address.split("-")
-		address_name = ""
-		address = ""
-		mobile = ""
-		if len(parts) == 3:
-			address_name = parts[0]
-			address = parts[1]
-			mobile = parts[2]
-		logger.info(f"** Resolved address_name: {address_name}, address: {address}, mobile: {mobile}")
-		resp = session.create_order(address_name=address_name, address=address, mobile=mobile, product_id=product_id, quantity=1)
+		base_wallet = user_id.lower()
+		#auto_username = f"{base_wallet[:10]}@auto.mall"
+		#auto_password = os.getenv("AUTO_ORDER_PASSWORD", "1234")
+		session = ShoppingMall.session_aware(wallet_address=user_id, username=None, password=None)
+		if not session:
+			await cl.Message(content="Auto order failed: cannot obtain mall session." ).send()
+			return
+		address_name =chosen_address.get("username")
+		address = chosen_address.get("address")
+		mobile = chosen_address.get("mobile")
+		addrid = chosen_address.get("addrid")
+		resp = session.create_order(addrid = addrid, address_name=address_name, address=address, mobile=mobile, product_id=product_id, quantity=1)
 		if resp.get("status") == "success":
-			order_number = resp["data"].get("order_number")
+			order_number = resp["data"][0]
 			price = chosen.get("price")
 			name = chosen.get("name") or chosen.get("title")
 			_full_text = (
@@ -243,7 +238,8 @@ async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], c
 			_msg = cl.Message(content="")
 			for _line in _full_text.split('\n'):
 				await _msg.stream_token(_line + '\n')
-			await _msg.send()			
+			await _msg.send()
+
 			# Auto-call execute-permit backend to create payment and render payment UI
 			try:
 				payment_base = os.getenv("PAYMENT_API_BASE_URL")
@@ -281,7 +277,7 @@ async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], c
 					}
 					# Added logging for the request payload
 					logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
-					res = requests.post(url, json=payload, timeout=60) # Increased timeout to 60 seconds
+					res = requests.post(url, json=payload, timeout=120) # Increased timeout to 60 seconds
 					if res and res.ok:
 						data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
 						# await cl.Message(content=f"Payment service response: {json.dumps(data)}").send() # Removed output to chat
@@ -296,11 +292,23 @@ async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], c
 							}
 							logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
 							logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
-							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=60) # Increased timeout to 60 seconds
+							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=120) # Increased timeout to 60 seconds
 
 							if transfer_res and transfer_res.ok:
-								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
+								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}							
+								
+                                #props = {"status": "finish", "order_id": "", "payment_type":"" ,"name": item_selection["name"], "price": item_selection["price"],  "image_url": item_selection["image_url"],"username": username, "address": address, "mobile": mobile}
+
+								await render_ui("payment_success",{})
+								
 								await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
+
+                         
+
+								logger.info(f"[update_order] update_order transfer_res.ok order_number={order_number}")
+								# Update order status in mall after successful payment
+								payres = session.update_order(order_id=order_number)
+								logger.info(f"[update_order] update_order transfer_res.ok payres={payres}")
 							else:
 								transfer_error_msg = f"TransferFrom service failed: HTTP {transfer_res.status_code}"
 								if "application/json" in transfer_res.headers.get("content-type", ""):
@@ -335,6 +343,8 @@ async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], c
 			except Exception as pe:
 				logger.error(f"Auto execute-permit failed: {pe}")
 				await cl.Message(content="Payment service error while executing permit.").send()
+
+		
 		else:
 			msg = resp.get("msg", "Unknown error")
 			await cl.Message(content=f"Auto order failed: {msg}").send()
@@ -342,7 +352,4 @@ async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], c
 		logger.error(f"auto_create_order_and_push error: {e}")
 		await cl.Message(content="An error occurred during automatic order creation.").send()
 		await cl.Message(content="Error occurred during auto order process.").send()
-	finally:
-		store_key = "A2A_"+user_id
-		redis_client.delete(store_key)
-		logger.info(f"Deleted stored A2A context session by key: {store_key}")
+

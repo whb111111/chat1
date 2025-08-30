@@ -6,7 +6,7 @@ from typing import Optional, Dict
 import jwt
 import os
 import json
-
+from requests.auth import HTTPBasicAuth
 from fastapi import Request, Response
 
 import http.cookies
@@ -26,7 +26,8 @@ from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
-from a2a_chat.ui_adapter import normalize_tool_output, render_ui
+from a2a.ui_adapter import normalize_tool_output, render_ui
+from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
 
 import json
 from openai import OpenAI
@@ -39,8 +40,11 @@ REDIS_DB = os.environ.get("REDIS_DB", 0)
 PAYMENT_API_BASE_URL = os.environ.get("PAYMENT_API_BASE_URL")
 
 MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
+MALL_ES_BASE_URL = os.environ.get("MALL_ES_BASE_URL")
 
 redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
+
 
 JWT_BLACKLIST = set()
 user_memories = {}
@@ -139,6 +143,70 @@ def resolve_shopping_item_id_index(item_id: str) -> int:
     logger.info(f"Resolve shopping item for index: {id_index} with item_id: {item_id}")
     return id_index
 
+def parse_agent_data(data_string: str):
+    agents = []
+    
+    # First, try to parse as JSON array (new format)
+    try:
+        # Check if it's a JSON array format
+        data_string_stripped = data_string.strip()
+        if data_string_stripped.startswith('[') and data_string_stripped.endswith(']'):
+            json_data = json.loads(data_string_stripped)
+            if isinstance(json_data, list):
+                for agent in json_data:
+                    if isinstance(agent, dict):
+                        # Process config field if it exists and is a string
+                        if "config" in agent and isinstance(agent["config"], str):
+                            try:
+                                agent["config"] = json.loads(agent["config"])
+                            except json.JSONDecodeError:
+                                pass  # Keep as string if decoding fails
+                        agents.append(agent)
+                return agents
+    except json.JSONDecodeError:
+        pass  # Fall back to text parsing
+    
+    # Fall back to original text parsing format
+    # Split the data by "---" to get individual agent blocks
+    skip_len = data_string.find(":")
+    agent_blocks = data_string[skip_len + 1:].strip().split("---")
+
+    for block in agent_blocks:
+        if not block.strip():
+            continue
+
+        agent_info = {}
+        lines = block.strip().split('\n')
+        for line in lines:
+            line = line.strip()
+            if ": " in line:
+                key, value = line.split(": ", 1)
+                # Clean up key and value by removing quotes and trailing commas
+                clean_key = key.strip('"')
+                clean_value = value.strip().rstrip(',').strip('"')
+                agent_info[clean_key] = clean_value
+        
+        # Manually parse the "Config" field as it might contain escaped JSON
+        if "Config" in agent_info:
+            try:
+                # Replace escaped quotes to make it a valid JSON string
+                config_str = agent_info["Config"].replace('\\"', '"')
+                # Load the config string as a JSON object
+                agent_info["Config"] = json.loads(config_str)
+            except json.JSONDecodeError as e:
+                pass # Keep as string if decoding fails
+        elif "config" in agent_info:
+            try:
+                # Handle lowercase config field
+                config_str = agent_info["config"].replace('\\"', '"')
+                agent_info["config"] = json.loads(config_str)
+            except json.JSONDecodeError as e:
+                pass # Keep as string if decoding fails
+        
+        agents.append(agent_info)
+        
+    return agents
+
 def convert_keys_to_dash(obj):
     if isinstance(obj, dict):
         return {k.lower().replace(" ", "_"): convert_keys_to_dash(v) for k, v in obj.items()}
@@ -161,6 +229,123 @@ async def end_chat():
         # Note: We don't clean up individual user task managers here
         # as they might have running tasks that need to complete
 
+ 
+def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list]:
+    if search_results:
+        logger.info(f"Shopping mall search result: {search_results}")
+        try:
+            data = json.loads(search_results)
+            if isinstance(data, str):
+                data = json.loads(data)
+            if isinstance(data, dict):
+                spuId = data["spuId"]
+                item_selection = mart_item_adapter(spuId)
+                return "ShoppingMart", item_selection
+            elif isinstance(data, list):
+                item_show_list = []
+                for item in data:
+                    item_show_list.append({
+                        "id": item["spuId"],
+                        "name": item["spuName"],
+                        "image_url": item["mainImgUrl"],
+                        "price": item["priceFee"],
+                    })
+                return "ShoppingCarousel", {"items": item_show_list}
+        except Exception as e:
+            logger.error(f"Failed to load search result content: {e}")
+    return None, None
+
+def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
+    try:
+        base_url = MALL_API_BASE_URL
+        result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
+        logger.info(f"Order list result: {result}")
+
+        order_list = []
+        if result['status'] == 'success':
+            logger.info(f"Order data: {result['data']}, type: {type(result['data'])}")
+            order_results = result['data']
+            
+            for order_data in order_results:
+                for item in order_data["orderItems"]:
+                    try:
+                        # 为每个订单项重新初始化 track 变量
+                        track_obj = None
+                        logistics_track = order_data.get("logisticsTrack")
+                        
+                        if logistics_track and isinstance(logistics_track, str):
+                            try:
+                                track_data = json.loads(logistics_track.replace("'", "\""))['data']
+                                if track_data and isinstance(track_data, list) and len(track_data) > 0:
+                                    first_track = track_data[0]
+                                    track_obj = Track(
+                                        time=first_track.get("time", ""), 
+                                        context=first_track.get("context", ""), 
+                                        ftime=first_track.get("ftime", ""),
+                                        area_code=first_track.get("areaCode", ""), 
+                                        area_name=first_track.get("areaName", ""), 
+                                        status=first_track.get("status", "")
+                                    )
+                            except (json.JSONDecodeError, KeyError, IndexError) as e:
+                                logger.warning(f"Failed to parse logistics track: {e}")
+                                track_obj = None
+
+                        logger.info(f"Order data1: {item.get('spuName', '')}, {item.get('pic', '')}, {item.get('count', 1)}, {item.get('shopCartTime', '')}, {item.get('price', '')}, {order_data.get('status', '')}")
+                        status_mapping = {
+                         6: "Pending Payment",
+                         1: "Pending Payment",
+                         2: "Paid",
+                         7: "Cancelled",
+                         3: "Delivered"
+                       }   
+
+                        order_status = order_data.get('status', '')
+                        details = Details(
+                            name=item.get("spuName", ""), 
+                            image_url=item.get("pic", ""),
+                            quantity=item.get("count", 1), 
+                            order_time=item.get("shopCartTime", ""),
+                            amount=item.get("price", ""), 
+                            status=status_mapping.get(order_status, "")
+                        )
+                        
+                        logger.info(f"1110000011555555"+str(track_obj))
+                        
+                        # 使用安全的get方法获取物流信息
+                        logistics = Logistics(
+                            number=order_data.get("deliveryNumber", ""),
+                            name=order_data.get("deliveryName", ""),
+                            track=track_obj
+                        )
+                        
+                        receiver = Receiver(
+                            name=order_data.get("consignee", ""),
+                            address=order_data.get("addr", ""),
+                            phone=order_data.get("mobile", "")
+                        )
+                        
+                        order = Order(
+                            id=str(order_data.get("orderId", "")),
+                            details=details,
+                            logistics=logistics,
+                            receiver=receiver
+                        )
+                        
+                        order_list.append(json.loads(order.model_dump_json()))
+                        
+                    except Exception as item_error:
+                        logger.error(f"Error processing order item: {item_error}")
+                        continue
+            logger.info(f"Order order_list: {order_list}")
+            return "ShoppingOrderList", {"items": order_list}
+            
+    except Exception as e:
+        logger.error(f"Failed to load order list: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+    
+    # 返回空列表而不是None
+    return "ShoppingOrderList", {"items": []}
 
 @cl.on_chat_start
 async def start_chat():
@@ -173,7 +358,7 @@ async def start_chat():
         cl.user_session.set("default_graph", default_graph)
         default_config = {"configurable": {"session_id": user_id}}
         cl.user_session.set("default_config", default_config)    
-    
+
 @cl.on_message
 async def start(m: cl.Message):
     user = cl.user_session.get("user")
@@ -184,7 +369,21 @@ async def start(m: cl.Message):
         ).send()
         return
     user_id = user.identifier
+    
+   
+
     question = m.content
+    # 新增：如果用户输入包含buy关键字，显示预算组件
+    if "buy" in question.lower():
+        # 保存当前用户的问题，待签名完成后继续
+        cl.user_session.set("pending_buy_question", question)
+
+        user_memories["wallet_address"] = user_id
+
+        await render_ui("register_avatar", {"Token": "", "wallet_address": user_id})
+
+       
+        return
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
     state = MyState(input=question)
@@ -204,7 +403,7 @@ async def start(m: cl.Message):
                 tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
             )
             logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
-            normalized = await normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+            normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
 
             try:
                 ui_hint = normalized.get("ui_hint", "text")
@@ -212,8 +411,109 @@ async def start(m: cl.Message):
                 await render_ui(ui_hint, payload)
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
-                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")            
-            
+                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
+
+            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
+                # If the tool output indicates a need for a task plan, create one
+                payload = normalized.get("payload", {})
+                task_context = TaskContext(
+                    user_id=user_id,
+                    session_id=user_id,
+                    user_query=question,
+                    current_state={"tool_output": payload},
+                )
+                task_manager = get_task_manager(user_id)
+                plan = await task_manager.handle_mcp_tool_result(tool_name, payload, task_context)
+                if plan:
+                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+
+
+@cl.action_callback("RegistAvatar")
+async def on_regist_avatar(action: cl.Action):
+    # 保存注册信息
+    cl.user_session.set("user_register_token_info", action.payload)
+    logger.info(f"user_memories{user_memories}")
+    await render_ui("select_address", {"Token":action.payload["token"], "wallet_address": user_memories["wallet_address"]})
+
+@cl.action_callback("SelectAddress")
+async def on_select_address(action: cl.Action):
+    # 保存注册信息
+    cl.user_session.set("user_select_address_info", action.payload)
+    await cl.Message(
+            content="Confirm the budget first, then transfer me the money.",
+            elements=[cl.CustomElement(name="SetBudgetBox")]
+    ).send()
+    
+
+
+
+@cl.action_callback("budget_signed")
+async def on_budget_signed(action: cl.Action):
+    """Continue the conversation after EIP-2612 signature in SetBudgetBox."""
+    user = cl.user_session.get("user")
+    user_select_address_info  = cl.user_session.get("user_select_address_info")
+
+    payload = (action.payload or {}) if action else {}
+    logger.info(f"[BudgetSigned] payload={payload}")
+
+    # 可选：保存签名
+    cl.user_session.set("last_budget_signature", payload)
+
+    pending_question = cl.user_session.get("pending_buy_question")
+    if not pending_question:
+        await cl.Message(content="Budget confirmed. What would you like to do next?").send()
+        return
+
+    # 清空 pending 并继续执行 graph
+    cl.user_session.set("pending_buy_question", None)
+
+    user_id = user.identifier
+
+    question = pending_question
+    graph = cl.user_session.get("default_graph")
+    config = cl.user_session.get("default_config")
+    state = MyState(input=question)
+    final_answer = cl.Message(content="")
+    async for message, _ in graph.astream(state, config=config, stream_mode="messages"):
+        if message.content:
+            await final_answer.stream_token(token=message.content)
+    await final_answer.send()
+    logger.info(f"tool call store: {tool_call_store[user_id]}")
+    if len(tool_call_store[user_id]) > 0:
+        tool_calls_queue = tool_call_store[user_id]
+        logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
+        while tool_calls_queue:
+            tool_info = tool_calls_queue.pop(0)
+            tool_name, tool_output, needs_task_plan = (
+                tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
+            )
+            logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
+            normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+
+            try:
+                ui_hint = normalized.get("ui_hint", "text")
+                payload_norm = normalized.get("payload", {})
+
+                payload_norm["user_select_address_info"] = user_select_address_info
+
+                await render_ui(ui_hint, payload_norm)
+                logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
+            except Exception as e:
+                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
+
+            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
+                task_context = TaskContext(
+                    user_id=user_id,
+                    session_id=user_id,
+                    user_query=question,
+                    current_state={"tool_output": payload_norm},
+                )
+                task_manager = get_task_manager(user_id)
+                plan = await task_manager.handle_mcp_tool_result(tool_name, payload_norm, task_context)
+                if plan:
+                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+
+
 @cl.action_callback("shopping_carousel")
 async def on_click_shopping_selection(action: cl.Action):
     logger.info(f"Payload of shopping_carousel: {action.payload}")
@@ -227,7 +527,7 @@ async def on_click_show_details(action: cl.Action):
     id = action.payload["id"]
     item_selection = ShoppingMall.mart_item_adapter(id)
     id_index = resolve_shopping_item_id_index(id)
-    props = {"id": id, "name": item_selection["name"], "price": item_selection["price"], 
+    props = {"id": id, "shopId": item_selection["shopId"], "name": item_selection["name"], "price": item_selection["price"], 
             "image_url": item_selection["image_url"], "id_index": id_index}
  
     user = cl.user_session.get("user")
@@ -268,7 +568,7 @@ async def on_click_checkout(action: cl.Action):
 
     order_mall_id = None
     if res_order_mall["status"] == "success":
-        order_mall_id = res_order_mall["data"]["order_number"]
+        order_mall_id = res_order_mall["data"]["order_id"]
         logger.info(f"Got order_mall_id: {order_mall_id}")
 
     if payment_type == "usdc" and "status" in action.payload:
@@ -341,8 +641,9 @@ async def on_click_checkout(action: cl.Action):
         return        
 
     pay_prefix_url = "https://sr007.com"
-    pay_url = f"{pay_prefix_url}/checkout/orders/{order_mall_id}?payment_method={payment_type}"
+    pay_url = f"{pay_prefix_url}/checkout/orders/{order_mall_id}?payment_method={payment_type}&source=b2b2c"
 
+    retries = 600
     try:
         res = requests.get(pay_url)
         if res.ok: 

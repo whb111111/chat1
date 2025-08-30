@@ -39,6 +39,15 @@ export default function RegistAvatar() {
                             localStorage.setItem('TOKEN', token)
                             setuserAvatarInfo(nickName)
                             setisRegister(true)
+                      callAction({
+                        name: "RegistAvatar",
+                        payload: {
+                            username: nickName,
+                            uid: userId,
+                            userid: userId,
+                            token: token
+                        }
+                    });
 
                         }
                     } else { //没有注册商城
@@ -76,15 +85,30 @@ export default function RegistAvatar() {
                 const result = await response.json();
                 console.log(result, '登录成功');
                 if (result && result.data) {
-                    const { uid, userId, userName } = result.data
+                    const { uid, userId, userName,token } = result.data
                     callAction({
                         name: "RegistAvatar",
                         payload: {
                             username: userName,
                             uid: uid,
-                            userid: userId
+                            userid: userId,
+                            token: token
                         }
                     });
+                
+                const saveParams = {
+                  "userId": result.data["userId"],
+                  "token": token
+                }
+                 const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/chatsavetoken`, {
+                  method: 'POST',
+                   headers: {
+                    'Content-Type': 'application/json',
+                   },
+                    body: JSON.stringify(
+                    saveParams
+                )})
+                console.log(response,'保存token')
                 }
 
             } else {
@@ -103,6 +127,9 @@ export default function RegistAvatar() {
                 "userName": txtEmail.trim(),
                 "password": txtPassword.trim()
             }
+
+           
+
             const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/chatregister`, {
                 method: 'POST',
                 headers: {
@@ -122,7 +149,6 @@ export default function RegistAvatar() {
                     userToLogin(txtEmail.trim(), txtPassword.trim())
                     setuserAvatarInfo(txtEmail)
                 }
-
 
             } else {
                 throw new Error('Network response was not ok');

@@ -132,6 +132,7 @@ function AgentCard({ props, className }) {
   // const clAccessToken = getCookieValue('cl_access_token');
   // console.log(clAccessToken, 'clAccessToken');
   const userStr = localStorage.getItem('userToken');
+
   const Authorization = userStr ? `Bearer ${userStr}` : ''
   // console.log(Authorization, 'Authorization');
 
