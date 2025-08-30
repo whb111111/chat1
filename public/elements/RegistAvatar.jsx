@@ -39,15 +39,7 @@ export default function RegistAvatar() {
                             localStorage.setItem('TOKEN', token)
                             setuserAvatarInfo(nickName)
                             setisRegister(true)
-                      callAction({
-                        name: "RegistAvatar",
-                        payload: {
-                            username: nickName,
-                            uid: userId,
-                            userid: userId,
-                            token: token
-                        }
-                    });
+                
 
                         }
                     } else { //没有注册商城

@@ -294,8 +294,6 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
             await cl.Message(content="", elements=[cl.CustomElement(name="SelectAddress", props=payload)]).send()
         elif ui_hint == "register_avatar":
             await cl.Message(content="", elements=[cl.CustomElement(name="RegistAvatar", props=payload)]).send()
-        elif ui_hint == "payment_success":
-            await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=payload)]).send()
         else:  # text
             content = payload.get("content") or payload.get("summary") or str(payload)
             await cl.Message(content=content).send()

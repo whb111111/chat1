@@ -75,11 +75,11 @@ export default function SetBudgetBox() {
     const dt = new Date(deadlineAt);
     if (!isNaN(dt.getTime())) {
       expiresAt = dt.toLocaleString("en-US", {
-        year: "numeric", month: "short", day: "numeric",
-        hour: "2-digit", minute: "2-digit", second: "2-digit",
-        hour12: true,
-      });
-    }
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: true,
+    });
+  }
   }
 
   async function executePermitSignature() {
@@ -108,7 +108,7 @@ export default function SetBudgetBox() {
       // --- END: Dynamic Nonce Fetching ---
 
       // 3. 组装 EIP-712 数据
-  const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
+      const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
   if (!deadlineAt) throw new Error("Please select a deadline");
   const selectedDate = new Date(deadlineAt);
   if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
@@ -145,7 +145,7 @@ export default function SetBudgetBox() {
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
       const v = parseInt(signatureStr.slice(130, 132), 16);
-      
+
       // 通知后端（Chainlit callAction）签名已完成
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
@@ -155,16 +155,16 @@ export default function SetBudgetBox() {
         //   name: 'budget_signed',
         //   payload: payloadToSend
         // });
-        const message = {
-          threadId: '',
-          id: uuidv4(),
-          name: 'User',
-          type: 'user_message',
-          output: `the amount is ${value} CNY`,
-          createdAt: new Date().toISOString(),
-          metadata: { location: window.location.href }
-        };
-        sendMessage(message, [])
+        // const message = {
+        //   threadId: '',
+        //   id: uuidv4(),
+        //   name: 'User',
+        //   type: 'user_message',
+        //   output: `the amount is ${value} CNY`,
+        //   createdAt: new Date().toISOString(),
+        //   metadata: { location: window.location.href }
+        // };
+        // sendMessage(message, [])
       } catch (err) {
         console.warn('callAction failed:', err);
       }

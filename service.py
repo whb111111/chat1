@@ -143,7 +143,7 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
                 logger.info(f"Found **TOOL_CALL** in data")
                 data["input"]["chat_history"] = []
                 session_store[user_id] = InMemoryChatMessageHistory()
-        elif event_type == "on_tool_end":
+        elif event_type == "on_tool_end" or event_type == "on_chain_end":
             tool_name = event.get("name")
             tool_output = event['data'].get('output')
 

@@ -297,16 +297,8 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 							if transfer_res and transfer_res.ok:
 								
 								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}							
-								
-                                #props = {"status": "finish", "order_id": "", "payment_type":"" ,"name": item_selection["name"], "price": item_selection["price"],  "image_url": item_selection["image_url"],"username": username, "address": address, "mobile": mobile}
-	
-								await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
-				                
-								
-								# Update order status in mall after successful payment
-								payres = session.update_order(order_id=order_number)
-								
-								await render_ui("payment_success", {"status":"finish","payment_type":"usdc","order_id":order_number,"username":address_name,"mobile": mobile,"image_url": chosen.get("image_url"),"name": chosen.get("name"),"price":chosen.get("price")})
+								logger.info(f"transfer_data={transfer_data}")
+								#await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
 							else:
 								transfer_error_msg = f"TransferFrom service failed: HTTP {transfer_res.status_code}"
 								if "application/json" in transfer_res.headers.get("content-type", ""):
@@ -318,12 +310,10 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 								else:
 									transfer_error_msg += f" - Response text: {transfer_res.text}"
 								logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-								#await cl.Message(content=transfer_error_msg).send()
-								await render_ui("payment_success", {"status":"failed"})
+								await cl.Message(content=transfer_error_msg).send()
 						except Exception as tf_pe:
 							logger.error(f"Auto transferFrom failed: {tf_pe}")
-							#await cl.Message(content="Payment service error while executing transferFrom.").send()
-							await render_ui("payment_success", {"status":"failed"})
+							await cl.Message(content="Payment service error while executing transferFrom.").send()
 						# --- END: Auto-call transferFrom ---
 					else:
 						# Added detailed logging for failed payment service response
@@ -337,23 +327,35 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 						else:
 							error_msg += f" - Response text: {res.text}"
 						logger.error(f"[AutoShoppingPayment] {error_msg}")
-						#await cl.Message(content=error_msg).send()
-
-						await render_ui("payment_success", {"status":"failed"})
+						await cl.Message(content=error_msg).send()
+						logger.info(f"[AutoShoppingPay222222222222222222222ment] error_msg error_msg={error_msg}")
 				else:
-					#await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
-					await render_ui("payment_success", {"status":"failed"})
+					await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
 			except Exception as pe:
 				logger.error(f"Auto execute-permit failed: {pe}")
-				#await cl.Message(content="Payment service error while executing permit.").send()
-				await render_ui("payment_success", {"status":"failed"})
-
-		
+				await cl.Message(content="Payment service error while executing permit.").send()
+			try:
+				payres = session.update_order(order_id=order_number)
+				props = {
+					"status": "finish",
+					"payment_type": "usdc", 
+					"order_id": order_number or "",
+					"username": address_name or "",
+					"mobile": mobile or "",
+					"image_url": chosen.get("image_url") or "",
+					"name": chosen.get("name") or "",
+					"price": chosen.get("price") or ""
+					}
+				await render_ui("payment", props)
+			except Exception as e:
+				logger.error(f"auto_create_order_and_push error: {e}")
 		else:
 			msg = resp.get("msg", "Unknown error")
-			await cl.Message(content=f"Auto order failed: {msg}").send()
+			await cl.Message(content=f"Auto order failed: {msg}").send()			
 	except Exception as e:
 		logger.error(f"auto_create_order_and_push error: {e}")
 		await cl.Message(content="An error occurred during automatic order creation.").send()
 		await cl.Message(content="Error occurred during auto order process.").send()
-
+	
+	
+   

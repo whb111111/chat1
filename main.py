@@ -380,7 +380,9 @@ async def start(m: cl.Message):
 
         user_memories["wallet_address"] = user_id
 
-        await render_ui("register_avatar", {"Token": "", "wallet_address": user_id})
+        
+        await render_register_address_ui(user_id)
+   
 
        
         return
@@ -428,12 +430,28 @@ async def start(m: cl.Message):
                     logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
 
 
+
+async def render_register_address_ui(wallet_address : str):
+     res = ShoppingMall.user_exists(wallet_address)
+     if res.get("status") == "success":
+       data = res.get("data", {})
+       if data and data.get("userId"):
+        logger.info(f"render_register_address_ui select_address data={data}")
+        await render_ui("select_address", {"Token":data.get("token"), "wallet_address": wallet_address})
+       else:
+        logger.info(f"render_register_address_ui register_avatar data={data}")
+        await render_ui("register_avatar", {"Token": "", "wallet_address": wallet_address})
+     else:
+         logger.info(f"request user_exists is fail ")
+       
+      
+
+
+
 @cl.action_callback("RegistAvatar")
 async def on_regist_avatar(action: cl.Action):
     # 保存注册信息
     cl.user_session.set("user_register_token_info", action.payload)
-    logger.info(f"user_memories{user_memories}")
-    await render_ui("select_address", {"Token":action.payload["token"], "wallet_address": user_memories["wallet_address"]})
 
 @cl.action_callback("SelectAddress")
 async def on_select_address(action: cl.Action):

@@ -286,15 +286,15 @@ class TaskManager:
                     msg = cl.Message(content="")
                     # Notification header (translated from Chinese to English)
                     header = "The following shopping tasks will be executed automatically (no manual action required):\n\n"
-                    await msg.stream_token(header)
+                    #await msg.stream_token(header)
                     for idx, t in enumerate(plan.tasks, start=1):
                         line = (
                             f"- [ ] **Task {idx}** `{t.task_id}`  \n"
                             f"      Type: {t.task_type.value} | Executor: {t.executor_name}\n\n"
                         )
-                        await msg.stream_token(line)
-                    await msg.stream_token("If you wish to cancel automatic execution, type 'cancel auto tasks'.\n")
-                    await msg.send()
+                        #await msg.stream_token(line)
+                    #await msg.stream_token("If you wish to cancel automatic execution, type 'cancel auto tasks'.\n")
+                    #await msg.send()
                     self._notified_plans.add(plan.plan_id)
                     self._notified_task_types.update(plan_task_types)
                     self._last_notify_ts = now_ts

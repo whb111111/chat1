@@ -46,7 +46,14 @@ export default function ShoppingPayment() {
               </div>
               {payment_type == "usdc" ? (
                 <>
-                  <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+                 <div className='ShopMarkDesContent pb-3'>
+                    <p className="mb-1">
+                      <div className="ShopLabelText">Order No</div>
+                      <Label className='ShopLabelValueText'>{order_id}</Label></p>
+                    <p className="mb-1">
+                      <div className="ShopLabelText">Payment</div>
+                      <Label className='ShopLabelValueText' >{payment_type}</Label></p>
+                  </div>
                 </>
               ) : (
                 <>
