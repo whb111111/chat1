@@ -236,7 +236,7 @@ export default function RegistAvatar() {
             {
                 isRegister && <>
 
-                    <Label className="font-bold" style={{ padding: '20px 0', display: 'inline-block' }}>hello~ {userAvatarInfo}</Label>&nbsp;&nbsp;
+             
                 </>
             }
         </div>

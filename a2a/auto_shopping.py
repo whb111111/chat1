@@ -295,20 +295,18 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=120) # Increased timeout to 60 seconds
 
 							if transfer_res and transfer_res.ok:
+								
 								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}							
 								
                                 #props = {"status": "finish", "order_id": "", "payment_type":"" ,"name": item_selection["name"], "price": item_selection["price"],  "image_url": item_selection["image_url"],"username": username, "address": address, "mobile": mobile}
-
-								await render_ui("payment_success",{})
-								
+	
 								await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
-
-                         
-
-								logger.info(f"[update_order] update_order transfer_res.ok order_number={order_number}")
+				                
+								
 								# Update order status in mall after successful payment
 								payres = session.update_order(order_id=order_number)
-								logger.info(f"[update_order] update_order transfer_res.ok payres={payres}")
+								
+								await render_ui("payment_success", {"status":"finish","payment_type":"usdc","order_id":order_number,"username":address_name,"mobile": mobile,"image_url": chosen.get("image_url"),"name": chosen.get("name"),"price":chosen.get("price")})
 							else:
 								transfer_error_msg = f"TransferFrom service failed: HTTP {transfer_res.status_code}"
 								if "application/json" in transfer_res.headers.get("content-type", ""):
@@ -320,10 +318,12 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 								else:
 									transfer_error_msg += f" - Response text: {transfer_res.text}"
 								logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-								await cl.Message(content=transfer_error_msg).send()
+								#await cl.Message(content=transfer_error_msg).send()
+								await render_ui("payment_success", {"status":"failed"})
 						except Exception as tf_pe:
 							logger.error(f"Auto transferFrom failed: {tf_pe}")
-							await cl.Message(content="Payment service error while executing transferFrom.").send()
+							#await cl.Message(content="Payment service error while executing transferFrom.").send()
+							await render_ui("payment_success", {"status":"failed"})
 						# --- END: Auto-call transferFrom ---
 					else:
 						# Added detailed logging for failed payment service response
@@ -337,12 +337,16 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 						else:
 							error_msg += f" - Response text: {res.text}"
 						logger.error(f"[AutoShoppingPayment] {error_msg}")
-						await cl.Message(content=error_msg).send()
+						#await cl.Message(content=error_msg).send()
+
+						await render_ui("payment_success", {"status":"failed"})
 				else:
-					await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
+					#await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
+					await render_ui("payment_success", {"status":"failed"})
 			except Exception as pe:
 				logger.error(f"Auto execute-permit failed: {pe}")
-				await cl.Message(content="Payment service error while executing permit.").send()
+				#await cl.Message(content="Payment service error while executing permit.").send()
+				await render_ui("payment_success", {"status":"failed"})
 
 		
 		else:

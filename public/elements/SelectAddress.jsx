@@ -1,4 +1,6 @@
-import { useState,useEffect } from "react"
+import React from "react"
+
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -217,12 +219,11 @@ export default function SelectAddress() {
     }, [isOpen])
 
     const handleConfirm = () => {
-        console.log("ddddddddddddrrrddd333d" +JSON.stringify(selectedAddressDetails))
         const username = selectedAddressDetails.consignee
         const address = selectedAddressDetails.addr
         const mobile = selectedAddressDetails.mobile
         const addrid = selectedAddressDetails.addrId
-       
+
         address_info = `the address is: ${username}-${address}-${mobile}`
         const message = {
           threadId: '',
@@ -251,9 +252,8 @@ export default function SelectAddress() {
         <div className="">
             <CardDescription className='p-0'>
                 {!(isAddNew || isConfirm) && (
-                    <div style={{ padding: ' 0' }}>
+                    <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
                         <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
-                        &nbsp;&nbsp;
                         <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
@@ -264,13 +264,8 @@ export default function SelectAddress() {
 
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
-                                {/* <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel> */}
-                                {/* <DropdownMenuSeparator /> */}
-
                                 {options.length > 0 ? (
-
                                     <DropdownMenuGroup className='ShopDropContentDom'>
-
                                         {
                                             options.map((option) => (
                                                 <DropdownMenuItem
@@ -296,7 +291,7 @@ export default function SelectAddress() {
                             </DropdownMenuContent>
 
                         </DropdownMenu>
-                        <Button onClick={handleConfirm} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Confirm</Button>
+                        <Button onClick={handleConfirm} className='buyButton w-[160px] h-[40px] ml-auto' style={{ width: '160px', height: '40px' }}>Confirm</Button>
                     </div>
                 )}
                 {isAddNew && (
