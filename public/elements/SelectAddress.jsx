@@ -112,6 +112,9 @@ export default function SelectAddress() {
                 const result = await response.json();
                 console.log(result, 'add成功');
                 const { data } = result
+                 // 重新获取地址列表
+                await getAddressList();
+
                 setSelectedValue(data.addrId);
                 setSelectedLabel(data.addr);
                 callAction({
