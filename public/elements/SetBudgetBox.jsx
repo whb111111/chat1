@@ -150,11 +150,11 @@ export default function SetBudgetBox() {
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
         // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
-        // console.log('Sending budget_signed action with payload:', payloadToSend);
-        // callAction({
-        //   name: 'budget_signed',
-        //   payload: payloadToSend
-        // });
+        console.log('Sending budget_signed action with payload:', payloadToSend);
+        callAction({
+          name: 'budget_signed',
+          payload: payloadToSend
+        });
         // const message = {
         //   threadId: '',
         //   id: uuidv4(),
