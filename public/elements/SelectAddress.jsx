@@ -102,7 +102,7 @@ export default function SelectAddress() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    "Authorization": Token ? Token : localStorage.getItem('TOKEN')
+                    "Authorization": localStorage.getItem('TOKEN')
                 },
                 body: JSON.stringify(
                     Params
