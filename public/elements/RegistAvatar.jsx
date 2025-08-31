@@ -39,8 +39,6 @@ export default function RegistAvatar() {
                             localStorage.setItem('TOKEN', token)
                             setuserAvatarInfo(nickName)
                             setisRegister(true)
-                
-
                         }
                     } else { //没有注册商城
 
@@ -136,12 +134,14 @@ export default function RegistAvatar() {
             if (response.ok && response.status === 200) {
                 const result = await response.json();
                 console.log(result, '注册');
-                if (result && result.data) {
+                if (result && result.code=="00000" &&　result.data) {
                     const { accessToken } = result.data
                     setisRegister(true)
                     //localStorage.setItem('TOKEN', accessToken)
                     userToLogin(txtEmail.trim(), txtPassword.trim())
                     setuserAvatarInfo(txtEmail)
+                } else {
+                    setErrors({ email: "Username already exists, please use a different email" });
                 }
 
             } else {
