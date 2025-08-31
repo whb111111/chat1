@@ -452,6 +452,10 @@ async def render_register_address_ui(wallet_address : str):
 async def on_regist_avatar(action: cl.Action):
     # 保存注册信息
     cl.user_session.set("user_register_token_info", action.payload)
+    user = cl.user_session.get("user")
+    walletaddress = user.identifier
+    await render_register_address_ui(walletaddress)
+   
 
 @cl.action_callback("SelectAddress")
 async def on_select_address(action: cl.Action):
