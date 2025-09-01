@@ -309,7 +309,6 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
                             status=status_mapping.get(order_status, "")
                         )
                         
-                        logger.info(f"1110000011555555"+str(track_obj))
                         
                         # 使用安全的get方法获取物流信息
                         logistics = Logistics(
@@ -459,7 +458,7 @@ async def on_regist_avatar(action: cl.Action):
 
 @cl.action_callback("SelectAddress")
 async def on_select_address(action: cl.Action):
-    # 保存注册信息
+    # 保存地址信息
     cl.user_session.set("user_select_address_info", action.payload)
     await cl.Message(
             content="Confirm the budget first, then transfer me the money.",
@@ -489,7 +488,7 @@ async def on_budget_signed(action: cl.Action):
         logger.info(f"[BudgetSigned] payload_json={payload_json}")
         redis_client.set("USDC_budget_signature_" + user_id, payload_json)
 
-        redis_client.set("check_status_" + user_id, "finish")
+ 
         
     except Exception as e:
         logger.error(f"Failed to save budget signature to Redis: {e}")

@@ -14,6 +14,8 @@ from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
 from urllib.parse import urljoin
 import json, os
+import redis
+
 try:
     import chainlit as cl  # type: ignore
 except Exception:  # pragma: no cover
@@ -24,6 +26,13 @@ MALL_API_BASE_URL = os.environ.get("MALL_API_BASE_URL")
 logger = logging.getLogger(__name__)
 
 VALID_UI_HINTS = {"carousel", "mart", "confirm", "payment", "order_list", "agent_list", "text"}
+
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
 
 # Optional legacy tool name -> ui_hint fallback map (will be phased out)
 LEGACY_TOOL_UI_MAP = {
@@ -213,6 +222,9 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             # "obtain_the_actual_product_name_to_search"
             # Check if task management will handle this
             try:
+                
+                redis_client.set(f"check_status_{user_id}", "finish")
+
                 from .task_manager import TASK_PLANNING_TRIGGERS
                 if tool_name in TASK_PLANNING_TRIGGERS:
                     # Task management will handle the auto decision, just show the UI
@@ -292,6 +304,8 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
             await cl.Message(content="", elements=[cl.CustomElement(name="SelectAddress", props=payload)]).send()
         elif ui_hint == "register_avatar":
             await cl.Message(content="", elements=[cl.CustomElement(name="RegistAvatar", props=payload)]).send()
+        elif ui_hint == "order_show":
+            await cl.Message(content="", elements=[cl.CustomElement(name="OrderShow", props=payload)]).send()
         else:  # text
             content = payload.get("content") or payload.get("summary") or str(payload)
             await cl.Message(content=content).send()
