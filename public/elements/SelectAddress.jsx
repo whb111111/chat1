@@ -40,7 +40,7 @@ export default function SelectAddress() {
     const [errors, setErrors] = useState({})
     const selectedAddressDetails = addresses.find((addr) => addr.addrId === selectedValue)
     const { sendMessage } = useChatInteract();
-
+    const [isConfirmClicked, setIsConfirmClicked] = useState(false) // 新增：跟踪确认按钮是否已点击
     // 获取地址信息
     const getAddressList = async () => {
         try {

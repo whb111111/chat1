@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useEffect, useRef } from "react"
 
 import { useState } from "react";
 import { Button } from '@/components/ui/button';
@@ -65,6 +65,8 @@ export default function SetBudgetBox() {
   const [error, setError] = useState(null);
   const { sendMessage } = useChatInteract();
   const [waletAddress, setwaletAddress] = useState('')
+  const [orderStatus, setorderStatus] = useState('')
+  const pollTimerRef = useRef(null)
 
   // 你自己的参数
   const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Sepolia USDC
@@ -78,11 +80,11 @@ export default function SetBudgetBox() {
     const dt = new Date(deadlineAt);
     if (!isNaN(dt.getTime())) {
       expiresAt = dt.toLocaleString("en-US", {
-      year: "numeric", month: "short", day: "numeric",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-      hour12: true,
-    });
-  }
+        year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hour12: true,
+      });
+    }
   }
 
   async function executePermitSignature() {
@@ -100,11 +102,11 @@ export default function SetBudgetBox() {
       // --- START: Dynamic Nonce Fetching ---
       // Get current nonce from USDC contract
       const nonceData = await window.ethereum.request({
-          method: 'eth_call',
-          params: [{
-              to: usdcAddress, // Use usdcAddress here
-              data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
-          }, 'latest']
+        method: 'eth_call',
+        params: [{
+          to: usdcAddress, // Use usdcAddress here
+          data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
+        }, 'latest']
       });
       const nonce = parseInt(nonceData, 16);
       console.log('Fetched Nonce:', nonce); // Log fetched nonce
@@ -112,17 +114,17 @@ export default function SetBudgetBox() {
 
       // 3. 组装 EIP-712 数据
       const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
-  if (!deadlineAt) throw new Error("Please select a deadline");
-  const selectedDate = new Date(deadlineAt);
-  if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
-  const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
+      if (!deadlineAt) throw new Error("Please select a deadline");
+      const selectedDate = new Date(deadlineAt);
+      if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
+      const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
       const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
       // Added logging for domain parameters
       console.log('EIP-712 Domain Parameters:', {
-          name: domain.name,
-          version: domain.version,
-          chainId: domain.chainId,
-          verifyingContract: domain.verifyingContract,
+        name: domain.name,
+        version: domain.version,
+        chainId: domain.chainId,
+        verifyingContract: domain.verifyingContract,
       });
       const types = getTypes();
       const message = { owner, spender, value, nonce, deadline };
@@ -132,10 +134,10 @@ export default function SetBudgetBox() {
         params: [owner, JSON.stringify({
           types: {
             ...types, EIP712Domain: [
-            { name: 'name', type: 'string' },
-            { name: 'version', type: 'string' },
-            { name: 'chainId', type: 'uint256' },
-            { name: 'verifyingContract', type: 'address' },
+              { name: 'name', type: 'string' },
+              { name: 'version', type: 'string' },
+              { name: 'chainId', type: 'uint256' },
+              { name: 'verifyingContract', type: 'address' },
             ]
           },
           primaryType: 'Permit',
@@ -145,7 +147,8 @@ export default function SetBudgetBox() {
       });
       setSignature(signatureStr);
       console.log('EIP-2612 Permit Signature:', signatureStr);
-
+      //更新状态
+      updateOrderStatus(accounts[0])
       // 解析签名
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
@@ -181,7 +184,7 @@ export default function SetBudgetBox() {
   }
 
   //设置订单状态
-  const updateOrderStatus = async () => {
+  const updateOrderStatus = async (AccountAddress) => {
     try {
       const response = await fetch(`/front/set_status `, {
         method: 'PUT',
@@ -190,7 +193,7 @@ export default function SetBudgetBox() {
         },
         body: JSON.stringify(
           {
-            walletAddress: waletAddress,
+            wallet_address: AccountAddress,
             status: 'start'
           }
         )
@@ -210,17 +213,17 @@ export default function SetBudgetBox() {
   //轮询拿到订单状态
   const pollOrderStatus = async () => {
     try {
-      const response = await fetch(`/front/get_status?walletAddress=${waletAddress} `, {
-        method: 'PUT',
+      if(!waletAddress)return ;
+      const response = await fetch(`/front/get_status?wallet_address=${waletAddress} `, {
+        method: 'GET',
         headers: {
           'Content-Type': 'application/json',
         },
       })
       if (response.ok && response.status === 200) {
         const result = await response.json();
-        console.log('====================================');
-        console.log(result, 'result');
-        console.log('====================================');
+        const st = result && result.status
+        return st
       } else {
         throw new Error('Network response was not ok');
       }
@@ -228,7 +231,43 @@ export default function SetBudgetBox() {
       throw new Error('Network response was not ok');
     }
   }
-  
+
+
+  const startPollingOrderStatus = () => {
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    pollTimerRef.current = setInterval(async () => {
+      try {
+        const st = await pollOrderStatus();
+        console.log('====================================');
+        console.log(st,'ssstttttt');
+        console.log('====================================');
+        if (st === 'success' || st === 'paid' || st === 'done') {
+          clearInterval(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+      } catch (e) {
+        console.warn('pollOrderStatus error:', e);
+      }
+    }, 5000);
+  }
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    }
+  }, [])
+  useEffect(() => {
+    if (!waletAddress) return;
+    startPollingOrderStatus()
+    return () => {
+
+    }
+  }, [waletAddress,orderStatus])
 
 
 
@@ -244,7 +283,7 @@ export default function SetBudgetBox() {
           placeholder="Enter amount"
         />
       </div>
-  <div className="flex items-center w-full gap-2">
+      <div className="flex items-center w-full gap-2">
         <span>Set Deadline</span>
         {/* <Input
           type="datetime-local"
