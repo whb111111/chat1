@@ -91,7 +91,6 @@ class AutoOrderCreationExecutor(TaskExecutor):
                 if chosen_product:
                     try:
                         chosen_address = task.input_data["tool_output"].get("user_select_address_info") or {}
-
                         await auto_create_order_and_push(user_id, chosen_product, chosen_address)
                     except Exception as e:
                         logger.error(f"auto_create_order_and_push failed: {e}")
