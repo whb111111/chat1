@@ -487,9 +487,6 @@ async def on_budget_signed(action: cl.Action):
         payload_json = json.dumps(payload)
         logger.info(f"[BudgetSigned] payload_json={payload_json}")
         redis_client.set("USDC_budget_signature_" + user_id, payload_json)
-
- 
-        
     except Exception as e:
         logger.error(f"Failed to save budget signature to Redis: {e}")
         # Handle error appropriately
@@ -500,7 +497,7 @@ async def on_budget_signed(action: cl.Action):
         return
 
     # 清空 pending 并继续执行 graph
-    cl.user_session.set("pending_buy_question", None)
+    #cl.user_session.set("pending_buy_question", None)
 
     user_id = user.identifier
 

@@ -358,6 +358,8 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 					"price": chosen.get("price") or ""
 					}
 				await render_ui("payment", props)
+				 # 清空 pending 并继续执行 graph
+				logger.info(f"set redis [pending_buy_question] is None")
 			except Exception as e:
 				logger.error(f"auto_create_order_and_push error: {e}")
 		else:
