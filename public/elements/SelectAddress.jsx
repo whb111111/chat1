@@ -221,7 +221,7 @@ export default function SelectAddress() {
         const username = selectedAddressDetails.consignee
         const address = selectedAddressDetails.addr
         const mobile = selectedAddressDetails.mobile
-        address_info = `the address is: ${username}-${address}-${mobile}`
+        address_info = `The shopping recipient address is: ${username}-${address}-${mobile}`
         const message = {
           threadId: '',
           id: uuidv4(),

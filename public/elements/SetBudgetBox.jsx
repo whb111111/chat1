@@ -154,7 +154,7 @@ export default function SetBudgetBox() {
           id: uuidv4(),
           name: 'User',
           type: 'user_message',
-          output: `the amount is ${value} CNY`,
+          output: `The shopping item spend amount is ${value} CNY`,
           createdAt: new Date().toISOString(),
           metadata: { location: window.location.href }
         };
