@@ -225,6 +225,7 @@ export default function SetBudgetBox() {
       if (response.ok && response.status === 200) {
         const result = await response.json();
         const st = result && result.status
+        setorderStatus(st)
         return st
       } else {
         throw new Error('Network response was not ok');
