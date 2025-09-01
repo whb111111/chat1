@@ -64,6 +64,7 @@ export default function SetBudgetBox() {
   const [signature, setSignature] = useState(null);
   const [error, setError] = useState(null);
   const { sendMessage } = useChatInteract();
+  const [waletAddress, setwaletAddress] = useState('')
 
   // 你自己的参数
   const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Sepolia USDC
@@ -95,7 +96,7 @@ export default function SetBudgetBox() {
       // 2. 获取当前账户
       const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
       const owner = accounts[0];
-
+      setwaletAddress(owner)
       // --- START: Dynamic Nonce Fetching ---
       // Get current nonce from USDC contract
       const nonceData = await window.ethereum.request({
@@ -178,6 +179,58 @@ export default function SetBudgetBox() {
       setSigning(false);
     }
   }
+
+  //设置订单状态
+  const updateOrderStatus = async () => {
+    try {
+      const response = await fetch(`/front/set_status `, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(
+          {
+            walletAddress: waletAddress,
+            status: 'start'
+          }
+        )
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        console.log('====================================');
+        console.log(result, 'result');
+        console.log('====================================');
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  //轮询拿到订单状态
+  const pollOrderStatus = async () => {
+    try {
+      const response = await fetch(`/front/get_status?walletAddress=${waletAddress} `, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+      if (response.ok && response.status === 200) {
+        const result = await response.json();
+        console.log('====================================');
+        console.log(result, 'result');
+        console.log('====================================');
+      } else {
+        throw new Error('Network response was not ok');
+      }
+    } catch (error) {
+      throw new Error('Network response was not ok');
+    }
+  }
+  
+
+
 
   return (
     <div className="flex flex-col items-start space-y-2 w-full">
