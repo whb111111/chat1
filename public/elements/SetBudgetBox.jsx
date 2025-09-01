@@ -225,6 +225,7 @@ export default function SetBudgetBox() {
       if (response.ok && response.status === 200) {
         const result = await response.json();
         const st = result && result.status
+        setorderStatus(st)
         return st
       } else {
         throw new Error('Network response was not ok');
@@ -243,9 +244,6 @@ export default function SetBudgetBox() {
     pollTimerRef.current = setInterval(async () => {
       try {
         const st = await pollOrderStatus();
-        console.log('====================================');
-        console.log(st, 'ssstttttt');
-        console.log('====================================');
         if (st === 'finish' || st === 'paid' || st === 'done') {
           clearInterval(pollTimerRef.current);
           pollTimerRef.current = null;
@@ -301,7 +299,7 @@ export default function SetBudgetBox() {
         <EndTimeFilter endDate={deadlineAt}
           onEndDateChange={setDeadlineAt} displayMode="full"></EndTimeFilter>
         {
-          orderStatus === 'start' ? <Button>  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button> : orderStatus === 'finish' ? <>
+          orderStatus === 'start' ? <Button  className="ml-auto">  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button> : orderStatus === 'finish' ? <>
           
           </> : (
             <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">

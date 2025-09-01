@@ -223,6 +223,9 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             # Check if task management will handle this
             try: 
                 redis_client.set(f"check_status_{user_id}", "finish")
+                result = redis_client.get(f"check_status_{user_id}")
+                logger.info(f"call result: {result}")
+                logger.info(f"call user_id1111: {user_id}")
 
                 from .task_manager import TASK_PLANNING_TRIGGERS
                 if tool_name in TASK_PLANNING_TRIGGERS:
