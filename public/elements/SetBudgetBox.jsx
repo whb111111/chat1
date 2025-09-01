@@ -82,11 +82,11 @@ export default function SetBudgetBox() {
     const dt = new Date(deadlineAt);
     if (!isNaN(dt.getTime())) {
       expiresAt = dt.toLocaleString("en-US", {
-        year: "numeric", month: "short", day: "numeric",
-        hour: "2-digit", minute: "2-digit", second: "2-digit",
-        hour12: true,
-      });
-    }
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: true,
+    });
+  }
   }
 
   async function executePermitSignature() {
@@ -104,11 +104,11 @@ export default function SetBudgetBox() {
       // --- START: Dynamic Nonce Fetching ---
       // Get current nonce from USDC contract
       const nonceData = await window.ethereum.request({
-        method: 'eth_call',
-        params: [{
-          to: usdcAddress, // Use usdcAddress here
-          data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
-        }, 'latest']
+          method: 'eth_call',
+          params: [{
+              to: usdcAddress, // Use usdcAddress here
+              data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
+          }, 'latest']
       });
       const nonce = parseInt(nonceData, 16);
       console.log('Fetched Nonce:', nonce); // Log fetched nonce
@@ -116,17 +116,17 @@ export default function SetBudgetBox() {
 
       // 3. 组装 EIP-712 数据
       const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
-      if (!deadlineAt) throw new Error("Please select a deadline");
-      const selectedDate = new Date(deadlineAt);
-      if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
-      const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
+  if (!deadlineAt) throw new Error("Please select a deadline");
+  const selectedDate = new Date(deadlineAt);
+  if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
+  const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
       const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
       // Added logging for domain parameters
       console.log('EIP-712 Domain Parameters:', {
-        name: domain.name,
-        version: domain.version,
-        chainId: domain.chainId,
-        verifyingContract: domain.verifyingContract,
+          name: domain.name,
+          version: domain.version,
+          chainId: domain.chainId,
+          verifyingContract: domain.verifyingContract,
       });
       const types = getTypes();
       const message = { owner, spender, value, nonce, deadline };
@@ -136,10 +136,10 @@ export default function SetBudgetBox() {
         params: [owner, JSON.stringify({
           types: {
             ...types, EIP712Domain: [
-              { name: 'name', type: 'string' },
-              { name: 'version', type: 'string' },
-              { name: 'chainId', type: 'uint256' },
-              { name: 'verifyingContract', type: 'address' },
+            { name: 'name', type: 'string' },
+            { name: 'version', type: 'string' },
+            { name: 'chainId', type: 'uint256' },
+            { name: 'verifyingContract', type: 'address' },
             ]
           },
           primaryType: 'Permit',
@@ -283,7 +283,7 @@ export default function SetBudgetBox() {
           placeholder="Enter amount"
         />
       </div>
-      <div className="flex items-center w-full gap-2">
+  <div className="flex items-center w-full gap-2">
         <span>Set Deadline</span>
         {/* <Input
           type="datetime-local"
@@ -302,9 +302,9 @@ export default function SetBudgetBox() {
           orderStatus === 'start' ? <Button  className="ml-auto">  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button> : orderStatus === 'finish' ? <>
           
           </> : (
-            <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">
-              {signing ? 'Signing...' : 'Confirm'}
-            </Button>
+        <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">
+          {signing ? 'Signing...' : 'Confirm'}
+        </Button>
           )
         }
 
