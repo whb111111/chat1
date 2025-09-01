@@ -491,10 +491,10 @@ async def on_budget_signed(action: cl.Action):
         logger.error(f"Failed to save budget signature to Redis: {e}")
         # Handle error appropriately
 
-    pending_question = cl.user_session.get("pending_buy_question")
-    if not pending_question:
-        await cl.Message(content="Budget confirmed. What would you like to do next?").send()
-        return
+    # pending_question = cl.user_session.get("pending_buy_question")
+    # if not pending_question:
+    #     await cl.Message(content="Budget confirmed. What would you like to do next?").send()
+    #     return
 
     # 清空 pending 并继续执行 graph
     #cl.user_session.set("pending_buy_question", None)
