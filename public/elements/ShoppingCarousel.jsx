@@ -29,7 +29,7 @@ export default function ShoppingCarousel() {
             </CardHeader>
             <CardFooter className="flex-col items-star p-0">
                  {/* <p className="ShopDescription  "><a href="javascript:void(0)" onClick={event => handleSelection(event, item.id)}>{item.description}</a></p> */}
-                <p className="ShopPrice pt-2">{item.price}</p> {/* Used Tailwind for color */}
+                <p className="ShopPrice pt-2">¥{item.price}</p> {/* Used Tailwind for color */}
             </CardFooter>
             </Card>
         </CarouselItem>

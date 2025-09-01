@@ -496,7 +496,7 @@ export default function ShoppingConfirm() {
                     <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
                   </div>
                   <div>
-                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>{price}</span>
+                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>¥{price}</span>
                   </div>
                 </div>
               </CardDescription>
