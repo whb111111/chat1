@@ -71,10 +71,6 @@ input_store: dict[str, str] = {}
 mcp_config = {
     "mcpServers": {
         "shopping_agent": {
-            "url": "http://127.0.0.1:8016/sse",
-            "transport": "sse"
-        },
-        "shopping_agent": {
             "url": "http://127.0.0.1:8011/sse",
             "transport": "sse"
         },
@@ -102,7 +98,20 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     
     # Enhanced prompt for better shopping intent understanding
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a helpful assistant with access to powerful tools."),
+        (
+            "system",
+            """
+You are a helpful assistant with access to powerful tools.
+
+CRITICAL RULES FOR SHOPPING INTENT:
+- If the user expresses any shopping or purchasing intent (e.g., buy/order/find/compare products, set a budget, choose a store, add to cart, checkout), you MUST FIRST call the tool named `collect_info_to_invoke_agent` to gather the user's requirements before any other tool call or final answer.
+- When calling `collect_info_to_invoke_agent`, pass along the current user message and any relevant chat context you have.
+- Use this step to collect or confirm: product, budget/price range, delivery region/address constraints,.
+- Do not proceed to other shopping tools until `collect_info_to_invoke_agent` has been called at least once for the current shopping task.
+- If required information is missing, prefer targeted clarifying questions and then call `collect_info_to_invoke_agent` again if needed.
+- If mentioning the recipient's shopping address, you must call `collect_info_to_invoke_agent` with the updated address information.
+            """.strip(),
+        ),
         ("human", "{input}"),
         ("user", "{messages}"),
         MessagesPlaceholder(variable_name="chat_history"),
@@ -135,6 +144,9 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
 
 async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecutor):
     input_store[user_id] = state["input"]
+    # 打印系统提示词和用户输入
+    logger.info(f"[System Prompt] You are a helpful assistant with access to powerful tools.")
+    logger.info(f"[User Input] {state['input']}")
     async for event in agent_executor.astream_events(input=state):
         event_type = event.get("event")
         data = event.get("data", {})

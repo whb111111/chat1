@@ -18,39 +18,10 @@ import json, os
 from json import JSONDecodeError
 import httpx
 
+from a2a_chat.a2a_client import request_a2a  # Add this import or adjust the path as needed
+
 from uuid import uuid4
 import redis
-
-from a2a.client import A2ACardResolver, A2AClient
-from a2a.types import (
-    SendMessageRequest,
-    MessageSendParams,
-    TaskState
-)
-
-from contextlib import asynccontextmanager
-from mcp import ClientSession
-from mcp.client.sse import sse_client
-from mcp.types import CallToolResult
-
-a2a_mcp_url = os.getenv("A2A_MCP_URL")
-
-@asynccontextmanager
-async def init_session():
-    async with sse_client(a2a_mcp_url) as (read_stream, write_stream):
-        async with ClientSession(read_stream=read_stream, write_stream=write_stream) as session:
-            logger.info('SSE ClientSession created, initializing...')
-            await session.initialize()
-            logger.info('SSE ClientSession initialized successfully.')
-            yield session
-
-async def call_mcp_tool(session: ClientSession, tool_name: str, item: any = None) -> CallToolResult:
-    """Call the 'find_agent' tool on the connected MCP Server"""
-    logger.info(f"Calling tool: {tool_name} with item: {item}")
-    arguments = {}
-    if item:
-        arguments = item
-    return await session.call_tool(name=tool_name, arguments=arguments)
 
 try:
     import chainlit as cl  # type: ignore
@@ -239,7 +210,7 @@ def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
         result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
         order_list = []
         if result["status"] == "success":
-            logger.info(f"Order data: {result["data"]["orders"]}, type: {type(result["data"]["orders"])}")
+            logger.info(f"Order data: {result['data']['orders']}, type: {type(result['data']['orders'])}")
             order_results = result["data"]["orders"]
             for item in order_results:
                 track = json.loads(item["logistics_track"].replace("'", "\""))
@@ -284,80 +255,8 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
     return None, None
 
 
-def generate_id() -> str:
-    return uuid4().hex
 
-async def request_a2a(message: str, store_key: str) -> tuple[TaskState, str]:
-    async with httpx.AsyncClient(timeout=20) as httpx_client:
-        resolver = A2ACardResolver(
-            httpx_client=httpx_client,
-            base_url=A2A_BASE_URL
-        )
-        agent_card = await resolver.get_agent_card()
-        logger.info(f"Fetched agent card: {agent_card}")
 
-        client = A2AClient(
-            httpx_client=httpx_client,
-            agent_card=agent_card,
-        )
-        logger.info(f"A2AClient initialized.")
-        send_message_payload: dict[str, any] = {
-            "message": {
-                "role": "user",
-                "parts": [{"kind": "text", "text": message}],
-                "message_id": generate_id() 
-            }
-        }
-
-        context_id: str | None = None
-        task_id: str | None = None
-        payload = redis_client.get(store_key)
-        if payload:
-            try:
-                context_info = json.loads(payload)
-                context_id = context_info["context_id"]
-                task_id = context_info["task_id"]
-            except Exception as e:
-                logger.error(f"Failed to loads context_info from payload: {e}")
-
-        logger.info(f"Obtain context_id: {context_id}, task_id: {task_id}.")
-        if context_id:
-            send_message_payload["message"]["context_id"] = context_id
-            logger.info(f"Set context_id: {context_id} to the send_message_payload")
-        if task_id:
-            send_message_payload["message"]["task_id"] = task_id
-            logger.info(f"Set task_id: {task_id} to the send_message_payload")
-
-        request = SendMessageRequest(
-            id=generate_id(), params=MessageSendParams(**send_message_payload)
-        )
-        try:
-            response = await client.send_message(request)
-            result = response.root.result
-            if result:
-                state = result.status.state
-                logger.info(f"**result.status.state: {state}")
-                if isinstance(state, TaskState) and state == TaskState.completed:
-                    for artifact in result.artifacts:
-                        for part in artifact.parts:
-                            section = part.root
-                            if section.kind == "text":
-                                logger.info(f"**task state: {state}, text: {section.text}")
-                                return (state, section.text)
-                elif isinstance(state, TaskState) and (state == TaskState.input_required or state == TaskState.working):
-                    context_id = result.context_id
-                    task_id = result.id
-                    context_info = {"context_id": context_id, "task_id": task_id}
-                    redis_client.set(store_key, json.dumps(context_info))
-                    logger.info(f"Set key: {store_key}, context_info: {context_info}")
-                    for part in result.status.message.parts:
-                        section = part.root
-                        if section.kind == "text":
-                            logger.info(f"**task state: {state}, text: {section.text}")
-                            return (state, section.text)
-        except Exception as e:
-            logger.error(f"Failed to request a2a server: {e}")
-        return TaskState.unknown, ""
 
 
 async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None) -> Dict[str, Any]:
@@ -413,53 +312,63 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                 message = resp_content["response"]
                 store_key = "A2A_" + user_id
                 _, result = await request_a2a(message, store_key)
-                try:
-                    result_data = json.loads(result)
+                logger.info(f"\nA2A response result: {result}")
 
-                    redis_client.delete(store_key)
-                    logger.info(f"Deleting last stored A2A context session by key: {store_key}")
-                    
-                    arguments = json.loads(result_data["arguments"])
-                    logger.info(f"** arguments: {arguments}")
-                    
-                    filtered_products = await query_products(keyword=arguments["product_name"])
-                    raw_output = json.dumps(filtered_products)
-                    # Use local resolve function directly
-                    element_name = None
-                    props_obj: Dict[str, Any] | None = None
+                shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
+                if result == "PROVIDE_ADDRESS":
+                    return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
+                elif result == "PROVIDE_AMOUNT":
+                    return {"ui_hint": "set_budget_box", "payload": {}}
+                
+                else:
                     try:
-                        element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
-                    except Exception as e:  # pragma: no cover
-                        logger.error(f"resolve_shopping_mall_search_results failed: {e}")
+                        # result:{'spend_quote': 30000.0, 'recipient_address': 'auto_addr-user-13800000000 []', 'product_name': 'iPhone'}
+                        shopping_item = result
 
-                    task_context = TaskContext(
-                        user_id=user_id,
-                        session_id=user_id,
-                        user_query={"question": question, "recipient_address": arguments["recipient_address"], "spend_quote": ["spend_quote"]},
-                        current_state={"tool_output": filtered_products},
-                    )
-                    task_manager = get_task_manager(user_id)
-                    plan = await task_manager.handle_mcp_tool_result("shopping_decision_results", filtered_products, task_context)
-                    if plan:
-                        logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+                        redis_client.delete(store_key)
+                        logger.info(f"Deleting last stored A2A context session by key: {store_key}")
+                        
+                        # Query products based on the extracted arguments
+                        # Use local resolve function directly
+                        filtered_products = await query_products(keyword=shopping_item["product_name"])
+                        searched_products = json.dumps(filtered_products)
+                        # Use local resolve function directly
+                        element_name = None
+                        props_obj: Dict[str, Any] | None = None
+                        try:
+                            element_name, props_obj = resolve_shopping_mall_search_results(searched_products)
+                        except Exception as e:  # pragma: no cover
+                            logger.error(f"resolve_shopping_mall_search_results failed: {e}")
 
-                    if element_name and props_obj:
-                        # Map element name to ui_hint
-                        if element_name == "ShoppingMart":
-                            return {"ui_hint": "mart", "payload": props_obj}
-                        if element_name == "ShoppingCarousel":
-                            return {"ui_hint": "carousel", "payload": props_obj}
-                except JSONDecodeError:
-                    shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
-                    if result == "PROVIDE_ADDRESS":
-                        return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
-                    elif result == "PROVIDE_AMOUNT":
-                        return {"ui_hint": "set_budget_box", "payload": {}}
-                    return {"ui_hint": result, "payload": {"items": {"response": result}}}
+                        task_context = TaskContext(
+                            user_id=user_id,
+                            session_id=user_id,
+                            user_query={"question": question, "recipient_address": shopping_item["recipient_address"], "spend_quote": ["spend_quote"]},
+                            current_state={"tool_output": filtered_products},
+                        )
+                        task_manager = get_task_manager(user_id)
+                        plan = await task_manager.handle_mcp_tool_result("shopping_decision_results", filtered_products, task_context)
+                        if plan:
+                            logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+
+                        if element_name and props_obj:
+                            # Map element name to ui_hint
+                            if element_name == "ShoppingMart":
+                                return {"ui_hint": "mart", "payload": props_obj}
+                            if element_name == "ShoppingCarousel":
+                                return {"ui_hint": "carousel", "payload": props_obj}
+                    except JSONDecodeError:
+                        logger.error(f"Failed to decode JSON from result: {result}")
+                        redis_client.delete(store_key)
+                        logger.info(f"Deleting last stored A2A context session by key: {store_key}")
+
+                return {"ui_hint": result, "payload": {"items": {"response": result}}}
+                    
             except Exception as e:
                 logger.error(f"Failed to loads message to collect_info_to_invoke_agent: {e}")
         
         logger.info(f"No suitable tool results found.: {tool_name}")
+        return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
 
     except Exception as e:  # pragma: no cover
         logger.error(f"normalize_tool_output failed: {e}")
