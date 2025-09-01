@@ -55,7 +55,9 @@ async function switchToSepolia(ethereum) {
     throw new Error("Failed to switch to Sepolia network");
   }
 }
-
+const LoadingSpinner = ({ size = "w-4 h-4" }) => (
+  <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-blue-600 ${size}`}></div>
+);
 export default function SetBudgetBox() {
   const [budget, setBudget] = useState("");
   // Use a datetime-local input for absolute expiry time
@@ -213,7 +215,7 @@ export default function SetBudgetBox() {
   //轮询拿到订单状态
   const pollOrderStatus = async () => {
     try {
-      if(!waletAddress)return ;
+      if (!waletAddress) return;
       const response = await fetch(`/front/get_status?wallet_address=${waletAddress} `, {
         method: 'GET',
         headers: {
@@ -242,9 +244,9 @@ export default function SetBudgetBox() {
       try {
         const st = await pollOrderStatus();
         console.log('====================================');
-        console.log(st,'ssstttttt');
+        console.log(st, 'ssstttttt');
         console.log('====================================');
-        if (st === 'success' || st === 'paid' || st === 'done') {
+        if (st === 'finish' || st === 'paid' || st === 'done') {
           clearInterval(pollTimerRef.current);
           pollTimerRef.current = null;
         }
@@ -267,7 +269,7 @@ export default function SetBudgetBox() {
     return () => {
 
     }
-  }, [waletAddress,orderStatus])
+  }, [waletAddress])
 
 
 
@@ -298,9 +300,16 @@ export default function SetBudgetBox() {
         /> */}
         <EndTimeFilter endDate={deadlineAt}
           onEndDateChange={setDeadlineAt} displayMode="full"></EndTimeFilter>
-        <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">
-          {signing ? 'Signing...' : 'Confirm'}
-        </Button>
+        {
+          orderStatus === 'start' ? <Button>  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button> : orderStatus === 'finish' ? <>
+          
+          </> : (
+            <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">
+              {signing ? 'Signing...' : 'Confirm'}
+            </Button>
+          )
+        }
+
       </div>
       {expiresAt && (
         <div className="w-full">
