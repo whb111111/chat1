@@ -1,295 +1,280 @@
-auto_llm_decide_and_push根据你的需求，我来设计一个集成 A2A 协议并与 orchestrator 进行对话实现任务计划的整体架构。
+# 任务管理系统文档
 
-## 整体架构设计
+## 系统概述
 
-### 1. 核心组件架构
+本系统实现了一个智能购物任务管理器，专门为自动化购物工作流程设计。系统基于现有的聊天应用，集成了任务规划、执行和流程协调功能，能够自动处理从购物决策到订单创建的完整流程。
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Chat Application                          │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────────┐  ┌─────────────────┐  ┌──────────────┐ │
-│  │   Frontend UI   │  │   A2A Protocol  │  │ Orchestrator │ │
-│  │   Components    │  │    Gateway      │  │   Service    │ │
-│  └─────────────────┘  └─────────────────┘  └──────────────┘ │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────────┐  ┌─────────────────┐  ┌──────────────┐ │
-│  │   UI Adapter    │  │  Task Manager   │  │  LLM Service │ │
-│  │   (现有)        │  │    (新增)       │  │   (现有)     │ │
-│  └─────────────────┘  └─────────────────┘  └──────────────┘ │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────────┐  ┌─────────────────┐  ┌──────────────┐ │
-│  │   MCP Tools     │  │ Shopping Mall   │  │   Utils      │ │
-│  │   (现有)        │  │    Service      │  │   (现有)     │ │
-│  └─────────────────┘  └─────────────────┘  └──────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-```
+## 核心功能特性
 
-### 2. A2A 协议集成设计
+### 1. 智能任务规划
 
-#### 2.1 A2A Gateway 组件
-```python
-# a2a/gateway.py
-class A2AProtocolGateway:
-    """A2A 协议网关，负责与 orchestrator 通信"""
-    
-    async def register_agent(self, agent_config: AgentConfig)
-    async def send_task_request(self, task: Task) -> TaskResponse
-    async def receive_orchestrator_commands(self) -> AsyncIterator[Command]
-    async def report_task_status(self, task_id: str, status: TaskStatus)
-    async def negotiate_capabilities(self) -> CapabilitySet
-```
+- **自动触发机制**：当 LLM 工具输出特定结果时，系统自动创建相应的任务计划
+- **依赖关系管理**：支持任务之间的依赖关系，确保按正确顺序执行
+- **优先级调度**：基于任务优先级进行智能调度
+- **用户通知**：在执行任务前主动通知用户即将进行的操作
 
-#### 2.2 Agent Configuration
-```python
-# a2a/agent_config.py
-@dataclass
-class AgentConfig:
-    agent_id: str
-    capabilities: List[str]  # ["shopping", "decision_making", "order_management"]
-    endpoints: Dict[str, str]
-    auth_credentials: Dict[str, Any]
-    service_level: ServiceLevel
-```
+### 2. 任务执行引擎
 
-### 3. Task Manager 设计
+- **异步执行**：所有任务采用异步方式执行，不阻塞用户界面
+- **错误处理**：完善的错误处理和重试机制
+- **状态跟踪**：实时跟踪任务执行状态和结果
+- **资源管理**：合理管理执行资源，避免资源冲突
 
-#### 3.1 任务管理核心
-```python
-# task_manager.py
-class TaskManager:
-    """任务计划和执行管理器"""
-    
-    def __init__(self):
-        self.task_queue: TaskQueue = TaskQueue()
-        self.execution_engine: ExecutionEngine = ExecutionEngine()
-        self.a2a_gateway: A2AProtocolGateway = A2AProtocolGateway()
-    
-    async def plan_task_sequence(self, initial_result: Any, context: TaskContext) -> TaskPlan
-    async def execute_next_step(self, task_plan: TaskPlan) -> TaskResult
-    async def handle_mcp_tool_result(self, tool_name: str, result: Any, context: TaskContext)
-```
+### 3. 购物决策自动化
 
-#### 3.2 任务定义
-```python
-# task_manager/models.py
-@dataclass
-class Task:
-    task_id: str
-    task_type: TaskType  # DECISION, ORDER_CREATION, PAYMENT, etc.
-    input_data: Dict[str, Any]
-    dependencies: List[str]
-    priority: int
-    deadline: Optional[datetime]
-    
-@dataclass 
-class TaskPlan:
-    plan_id: str
-    tasks: List[Task]
-    execution_order: List[str]  # task_ids in execution order
-    context: TaskContext
-    
-@dataclass
-class TaskContext:
-    user_id: str
-    session_id: str
-    user_query: str
-    current_state: Dict[str, Any]
-    orchestrator_session: Optional[str]
-```
+- **商品推荐**：基于用户查询和商品数据进行智能推荐
+- **决策存储**：将用户决策结果存储在会话中供后续使用
+- **UI 渲染**：自动渲染推荐结果的用户界面
+- **确认机制**：提供用户确认选择的交互方式
 
-### 4. MCP 工具与任务管理集成
+## 系统架构
 
-#### 4.1 增强的工具输出处理
-```python
-# service.py (增强现有的 stream_chat)
-async def enhanced_stream_chat(state: MyState, user_id: str, agent_executor: AgentExecutor):
-    # 现有逻辑...
-    
-    elif event_type == "on_tool_end":
-        tool_name = event.get("name")
-        tool_output = event['data'].get('output')
-        
-        # 新增：检查是否需要任务计划
-        if tool_name in TASK_PLANNING_TOOLS:
-            task_context = TaskContext(
-                user_id=user_id,
-                session_id=state.get("session_id"),
-                user_query=input_store[user_id],
-                current_state={"tool_output": tool_output}
-            )
-            
-            # 启动任务计划
-            task_manager = get_task_manager(user_id)
-            await task_manager.handle_mcp_tool_result(tool_name, tool_output, task_context)
-        
-        # 现有的工具调用存储逻辑...
-        tool_call_store[user_id].append({"name": tool_name, "output": tool_output})
-```
+### 1. 核心组件说明
 
-#### 4.2 任务规划触发器
-```python
-# task_manager/triggers.py
-TASK_PLANNING_TOOLS = {
-    "shopping_decision_results": {
-        "next_tasks": ["auto_llm_decide_and_push"],
-        "task_type": TaskType.DECISION_TO_ORDER,
-        "orchestrator_notify": True
-    },
-    "get_order_list": {
-        "next_tasks": ["payment_reminder", "logistics_check"],
-        "task_type": TaskType.ORDER_MANAGEMENT,
-        "orchestrator_notify": False
-    }
-}
+**任务管理器（TaskManager）**
 
-class TaskPlanningTrigger:
-    @staticmethod
-    async def create_task_plan(tool_name: str, tool_output: Any, context: TaskContext) -> TaskPlan:
-        trigger_config = TASK_PLANNING_TOOLS.get(tool_name)
-        if not trigger_config:
-            return None
-            
-        tasks = []
-        for next_task in trigger_config["next_tasks"]:
-            task = Task(
-                task_id=f"{context.user_id}_{next_task}_{int(time.time())}",
-                task_type=trigger_config["task_type"],
-                input_data={
-                    "tool_output": tool_output,
-                    "user_query": context.user_query,
-                    "user_id": context.user_id
-                },
-                dependencies=[],
-                priority=1
-            )
-            tasks.append(task)
-            
-        return TaskPlan(
-            plan_id=f"plan_{context.user_id}_{int(time.time())}",
-            tasks=tasks,
-            execution_order=[t.task_id for t in tasks],
-            context=context
-        )
-```
+- 负责任务的创建、调度和执行管理
+- 维护任务队列、运行状态和完成记录
+- 支持异步工作线程处理任务
+- 提供用户级别的任务管理实例
 
-### 5. Orchestrator 集成
+**任务执行器（Executors）**
 
-#### 5.1 Orchestrator 通信接口
-```python
-# orchestrator/client.py
-class OrchestratorClient:
-    """与 orchestrator 的通信客户端"""
-    
-    async def register_agent(self, config: AgentConfig) -> RegistrationResult
-    async def request_task_planning(self, context: TaskContext) -> TaskPlan
-    async def report_task_completion(self, task_result: TaskResult)
-    async def query_other_agents(self, capability: str) -> List[AgentInfo]
-    async def coordinate_multi_agent_task(self, task: ComplexTask) -> CoordinationPlan
-```
+- 购物决策执行器：处理商品推荐和用户决策
+- 自动订单创建执行器：处理订单生成和支付流程
+- 支付提醒执行器：处理支付相关提醒功能
 
-#### 5.2 Agent Capabilities Registry
-```python
-# orchestrator/capabilities.py
-class AgentCapabilities:
-    SHOPPING_SEARCH = "shopping.search"
-    SHOPPING_DECISION = "shopping.decision" 
-    ORDER_CREATION = "order.creation"
-    PAYMENT_PROCESSING = "payment.processing"
-    USER_INTERACTION = "ui.interaction"
-    
-class CapabilityMatcher:
-    @staticmethod
-    def match_task_to_agents(task: Task) -> List[AgentMatch]:
-        # 根据任务类型匹配合适的代理
-        pass
-```
+**自动购物模块（auto_shopping）**
 
-### 6. 执行流程设计
+- 智能商品推荐功能
+- 自动订单创建功能
+- 与现有 UI 组件和购物商城服务集成
 
-#### 6.1 完整的任务执行流程
-```
-1. LLM 调用 MCP 工具 (如 shopping_decision_results)
-   ↓
-2. TaskManager 检测到需要任务计划的工具
-   ↓
-3. 创建 TaskPlan (包含 auto_llm_decide_and_push 等后续任务)
-   ↓
-4. A2A Gateway 通知 Orchestrator (可选)
-   ↓
-5. Orchestrator 协调其他相关 Agent (可选)
-   ↓
-6. 执行计划任务序列
-   ↓
-7. UI Adapter 处理结果并渲染界面
-   ↓
-8. 报告任务完成状态给 Orchestrator
-```
+### 2. 任务类型和状态管理
 
-#### 6.2 具体实现 shopping_decision_results → auto_llm_decide_and_push
-```python
-# task_manager/executors.py
-class ShoppingDecisionExecutor:
-    async def execute(self, task: Task) -> TaskResult:
-        tool_output = task.input_data["tool_output"]
-        user_query = task.input_data["user_query"] 
-        user_id = task.input_data["user_id"]
-        
-        # 解析 shopping_decision_results 的输出
-        if isinstance(tool_output, str):
-            try:
-                products = json.loads(tool_output)
-                if isinstance(products, list):
-                    # 调用现有的 auto_llm_decide_and_push 函数
-                    await auto_llm_decide_and_push(user_id, user_query, products)
-                    return TaskResult(
-                        task_id=task.task_id,
-                        status=TaskStatus.COMPLETED,
-                        result={"message": "Decision and order creation completed"}
-                    )
-            except Exception as e:
-                logger.error(f"Failed to execute shopping decision task: {e}")
-                
-        return TaskResult(
-            task_id=task.task_id,
-            status=TaskStatus.FAILED,
-            error=str(e)
-        )
-```
+**任务类型分类**
 
-### 7. 配置和部署
+- 决策到订单类型：处理从商品选择到订单创建的完整流程
+- 订单管理类型：处理已有订单的管理操作
+- 支付处理类型：处理支付相关的各种操作
+- 用户交互类型：处理需要用户参与的交互操作
 
-#### 7.1 A2A 配置
-```python
-# config/a2a_config.py
-A2A_CONFIG = {
-    "agent_id": "shopping_chat_agent",
-    "orchestrator_endpoint": "ws://orchestrator:8080/a2a",
-    "capabilities": [
-        AgentCapabilities.SHOPPING_SEARCH,
-        AgentCapabilities.SHOPPING_DECISION,
-        AgentCapabilities.ORDER_CREATION,
-        AgentCapabilities.USER_INTERACTION
-    ],
-    "service_level": {
-        "response_time_ms": 5000,
-        "availability": 0.99,
-        "throughput_requests_per_second": 100
-    }
-}
-```
+**任务状态流转**
 
-#### 7.2 任务管理配置
-```python
-# config/task_config.py
-TASK_CONFIG = {
-    "max_concurrent_tasks": 10,
-    "task_timeout_seconds": 300,
-    "retry_attempts": 3,
-    "orchestrator_integration": True,
-    "auto_task_planning": True
-}
-```
+- 待执行状态：任务已创建但尚未开始执行
+- 执行中状态：任务正在被执行器处理
+- 已完成状态：任务成功执行完毕
+- 执行失败状态：任务执行过程中出现错误
+- 已取消状态：任务被用户或系统取消
+
+**任务属性管理**
+
+- 唯一标识符：每个任务都有全局唯一的 ID
+- 依赖关系：支持定义任务间的前置依赖关系
+- 优先级：支持设置任务执行的优先级
+- 时间信息：记录任务的创建、开始和完成时间
+- 输入输出：记录任务的输入数据和执行结果
+
+## 任务执行机制
+
+### 1. 任务队列和调度
+
+**优先级队列**
+系统采用基于优先级的任务队列，高优先级任务优先执行。当优先级相同时，按照任务创建时间排序。队列采用异步锁机制确保线程安全。
+
+**依赖关系处理**
+任务执行前会检查所有依赖任务是否已成功完成。如果依赖未满足，任务会被重新放回队列等待，避免死锁和无限等待。
+
+**工作线程管理**
+系统维护一个异步工作线程，持续从队列中取出任务并执行。工作线程支持启动和停止控制，确保资源的合理使用。
+
+### 2. 执行器架构
+
+**购物决策执行器**
+专门处理商品推荐和决策任务。接收商品列表和用户查询作为输入，调用智能推荐算法，生成推荐结果并存储用户决策。执行过程包括商品筛选、LLM 决策推理和 UI 渲染。
+
+**自动订单创建执行器**
+处理订单自动生成流程。从用户会话中获取之前的决策结果，根据选中的商品创建订单。支持支付提醒和一般订单创建两种模式，具备完善的错误处理机制。
+
+**执行结果管理**
+每个执行器都返回标准化的任务结果，包括执行状态、结果数据和错误信息。系统会记录任务的完整执行历史，便于调试和监控。
+
+### 3. 任务规划触发
+
+**触发器配置**
+系统预定义了任务规划触发器，当特定的 MCP 工具产生输出时，自动创建相应的任务计划。目前主要针对购物决策结果进行自动任务规划。
+
+**任务计划生成**
+根据工具输出和触发配置，系统会创建包含多个相关任务的执行计划。每个计划都有唯一标识符，包含完整的任务列表和执行顺序。
+
+**依赖关系解析**
+系统支持通过任务名称定义依赖关系，在计划生成过程中自动解析为具体的任务 ID 引用，确保执行顺序的正确性。
+
+## 智能购物流程
+
+### 1. 自动决策推荐
+
+**商品筛选和优化**
+系统接收商品列表后，首先进行数据清理和格式化。为了避免 LLM 提示词过长，系统会限制候选商品数量（通常不超过 30 个），并按照相关性进行排序。
+
+**智能推荐算法**
+基于用户查询内容和商品特性，使用大语言模型进行智能分析和推荐。系统会生成详细的推荐理由和选择说明，帮助用户理解推荐逻辑。
+
+**决策结果存储**
+推荐结果会存储在用户会话中，包括推荐的商品 ID、推荐理由和相关评分。这些信息将用于后续的订单创建流程。
+
+**用户界面渲染**
+系统自动生成推荐商品的用户界面，展示商品详情、推荐理由和操作按钮。用户可以确认选择或要求重新推荐。
+
+### 2. 自动订单创建
+
+**决策结果获取**
+订单创建执行器会从用户会话中获取之前的决策结果，包括用户选中的商品信息和相关参数。
+
+**商品信息重构**
+系统根据商品 ID 从原始商品列表中重构完整的商品信息，确保订单创建时有准确的商品数据。
+
+**订单生成逻辑**
+基于选中的商品和用户信息，系统会自动创建订单记录，包括商品详情、数量、价格和用户信息。
+
+**支付流程触发**
+订单创建完成后，系统会自动触发后续的支付流程，引导用户完成支付操作。
+
+### 3. 用户通知和交互
+
+**预执行通知**
+在任务开始执行前，系统会主动通知用户即将进行的操作。通知内容包括任务列表、执行类型和预估时间。
+
+**防重复通知**
+系统实现了通知去重机制，避免在短时间内重复发送相同类型的通知，提升用户体验。
+
+**取消执行机制**
+用户可以通过输入特定命令来取消自动执行任务，系统会立即停止相关操作。
+
+**状态实时反馈**
+任务执行过程中，系统会实时反馈执行状态和结果，让用户了解操作进展。
+
+## 系统集成和配置
+
+### 1. MCP 工具集成
+
+**工具结果处理**
+系统监听 MCP 工具的执行结果，当检测到特定工具（如 shopping_decision_results）产生输出时，自动触发相应的任务规划流程。
+
+**上下文传递**
+工具执行的上下文信息（包括用户 ID、会话 ID、查询内容等）会完整传递给任务管理器，确保任务执行时有充分的上下文信息。
+
+**触发器配置管理**
+系统维护一个配置字典，定义了哪些工具输出应该触发哪些任务。这种配置化设计便于扩展和维护。
+
+### 2. 用户会话管理
+
+**多用户隔离**
+系统为每个用户维护独立的任务管理器实例，确保不同用户的任务执行不会相互影响。
+
+**会话状态保持**
+用户的决策结果和任务状态会保存在 Chainlit 用户会话中，支持跨消息的状态保持和数据共享。
+
+**实例生命周期管理**
+系统提供清理机制，可以在需要时关闭所有任务管理器实例，释放系统资源。
+
+### 3. 错误处理和日志
+
+**异常捕获**
+系统在关键位置设置异常捕获，确保单个任务的失败不会影响整个系统的稳定性。
+
+**日志记录**
+详细记录任务的创建、执行和完成过程，包括输入参数、执行结果和错误信息，便于问题诊断。
+
+**容错机制**
+在依赖项缺失或执行失败时，系统会采用合理的降级策略，尽可能完成部分功能。
+
+### 4. 性能优化
+
+**异步执行**
+所有任务执行都采用异步方式，避免阻塞主线程和用户界面。
+
+**资源管理**
+合理管理任务队列大小和执行器数量，避免系统资源过度占用。
+
+**缓存机制**
+重复的决策结果和商品信息会进行缓存，提高系统响应速度。
+
+## 典型使用场景
+
+### 1. 完整购物流程示例
+
+**用户发起购买请求**
+用户在聊天界面输入类似"帮我买个手机"的请求，系统开始处理用户意图。
+
+**商品搜索和分析**
+LLM 调用 shopping_decision_results 工具搜索相关商品，获取商品列表和详细信息。
+
+**自动任务规划触发**
+系统检测到 shopping_decision_results 的输出，自动创建包含两个任务的执行计划：
+
+- 第一个任务：智能商品推荐和决策
+- 第二个任务：基于决策结果自动创建订单
+
+**用户通知和确认**
+系统延迟 2 秒后向用户发送通知，说明即将自动执行的任务内容，用户可以选择取消。
+
+**智能推荐执行**
+购物决策执行器分析商品列表，使用 LLM 生成推荐结果，存储决策信息，并渲染推荐界面。
+
+**订单自动创建**
+第一个任务完成后，订单创建执行器获取用户决策，找到选中的商品，自动生成订单并触发支付流程。
+
+**流程完成反馈**
+整个任务计划执行完成，系统向用户反馈操作结果和后续步骤。
+
+### 2. 支付提醒场景
+
+**提醒任务触发**
+当检测到用户有未支付订单时，系统可以创建支付提醒任务。
+
+**智能提醒发送**
+支付提醒执行器会向用户发送个性化的支付提醒消息，包含订单详情和支付链接。
+
+**用户响应处理**
+系统跟踪用户对提醒的响应，根据用户行为调整后续提醒策略。
+
+### 3. 任务取消和管理
+
+**取消自动执行**
+用户可以通过输入"cancel auto tasks"来取消正在等待执行的自动任务。
+
+**任务状态查询**
+用户可以查询自己的任务执行历史和当前状态，了解系统操作情况。
+
+**错误处理和重试**
+当任务执行失败时，系统会记录错误信息，并根据配置决定是否重试。
+
+## 系统优势和特点
+
+### 1. 智能化程度高
+
+系统能够根据用户需求自动规划和执行复杂的购物流程，减少用户手动操作的需要。
+
+### 2. 用户体验优化
+
+通过预通知、状态反馈和取消机制，确保用户对自动化操作有充分的知情权和控制权。
+
+### 3. 系统稳定性强
+
+采用异步执行、错误隔离和资源管理机制，确保系统在高并发和异常情况下的稳定运行。
+
+### 4. 扩展性良好
+
+模块化的设计和配置化的触发机制，便于添加新的任务类型和执行器。
+
+### 5. 多用户支持
+
+为每个用户维护独立的任务管理实例，支持多用户并发使用而不相互干扰。
+
+## 未来发展方向
+
+系统目前专注于购物自动化场景，未来可以扩展到更多业务领域，如客服自动化、内容推荐、订单管理等。通过增加新的执行器和触发器配置，系统可以支持更复杂的业务流程自动化需求。
 
 ### 8. 关键优势
 

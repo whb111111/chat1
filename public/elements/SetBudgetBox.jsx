@@ -56,7 +56,8 @@ async function switchToSepolia(ethereum) {
 
 export default function SetBudgetBox() {
   const [budget, setBudget] = useState("");
-  const [deadlineSec, setDeadlineSec] = useState("");
+  // Use a datetime-local input for absolute expiry time
+  const [deadlineAt, setDeadlineAt] = useState("");
   const [signing, setSigning] = useState(false);
   const [signature, setSignature] = useState(null);
   const [error, setError] = useState(null);
@@ -70,13 +71,15 @@ export default function SetBudgetBox() {
   const spender = "0xd29427Eee41C6cB3BCb58F84820c62E8A9ab324b"; // 后端钱包地址
 
   let expiresAt = "";
-  if (deadlineSec && !isNaN(Number(deadlineSec))) {
-    const ts = Math.floor(Date.now() / 1000) + Number(deadlineSec);
-    expiresAt = new Date(ts * 1000).toLocaleString("en-US", {
-      year: "numeric", month: "short", day: "numeric",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-      hour12: true,
-    });
+  if (deadlineAt) {
+    const dt = new Date(deadlineAt);
+    if (!isNaN(dt.getTime())) {
+      expiresAt = dt.toLocaleString("en-US", {
+        year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hour12: true,
+      });
+    }
   }
 
   async function executePermitSignature() {
@@ -94,11 +97,11 @@ export default function SetBudgetBox() {
       // --- START: Dynamic Nonce Fetching ---
       // Get current nonce from USDC contract
       const nonceData = await window.ethereum.request({
-          method: 'eth_call',
-          params: [{
-              to: usdcAddress, // Use usdcAddress here
-              data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
-          }, 'latest']
+        method: 'eth_call',
+        params: [{
+          to: usdcAddress, // Use usdcAddress here
+          data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
+        }, 'latest']
       });
       const nonce = parseInt(nonceData, 16);
       console.log('Fetched Nonce:', nonce); // Log fetched nonce
@@ -106,14 +109,17 @@ export default function SetBudgetBox() {
 
       // 3. 组装 EIP-712 数据
       const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
-      const deadline = Math.floor(Date.now() / 1000) + Number(deadlineSec); // 用户输入秒数
+      if (!deadlineAt) throw new Error("Please select a deadline");
+      const selectedDate = new Date(deadlineAt);
+      if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
+      const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
       const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
       // Added logging for domain parameters
       console.log('EIP-712 Domain Parameters:', {
-          name: domain.name,
-          version: domain.version,
-          chainId: domain.chainId,
-          verifyingContract: domain.verifyingContract,
+        name: domain.name,
+        version: domain.version,
+        chainId: domain.chainId,
+        verifyingContract: domain.verifyingContract,
       });
       const types = getTypes();
       const message = { owner, spender, value, nonce, deadline };
@@ -121,12 +127,14 @@ export default function SetBudgetBox() {
       const signatureStr = await window.ethereum.request({
         method: 'eth_signTypedData_v4',
         params: [owner, JSON.stringify({
-          types: { ...types, EIP712Domain: [
-            { name: 'name', type: 'string' },
-            { name: 'version', type: 'string' },
-            { name: 'chainId', type: 'uint256' },
-            { name: 'verifyingContract', type: 'address' },
-          ] },
+          types: {
+            ...types, EIP712Domain: [
+              { name: 'name', type: 'string' },
+              { name: 'version', type: 'string' },
+              { name: 'chainId', type: 'uint256' },
+              { name: 'verifyingContract', type: 'address' },
+            ]
+          },
           primaryType: 'Permit',
           domain,
           message,
@@ -139,7 +147,7 @@ export default function SetBudgetBox() {
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
       const v = parseInt(signatureStr.slice(130, 132), 16);
-      
+
       // 通知后端（Chainlit callAction）签名已完成
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
@@ -154,7 +162,7 @@ export default function SetBudgetBox() {
           id: uuidv4(),
           name: 'User',
           type: 'user_message',
-          output: `The shopping item spend amount is ${value} CNY`,
+          output: `The shopping budget amount is ${value} CNY`,
           createdAt: new Date().toISOString(),
           metadata: { location: window.location.href }
         };
@@ -181,16 +189,16 @@ export default function SetBudgetBox() {
           placeholder="Enter amount"
         />
       </div>
-      <div className="flex items-center space-x-2 w-full">
+      <div className="flex items-center w-full gap-2">
         <span>Set Deadline</span>
         <Input
-          type="number"
-          value={deadlineSec}
-          onChange={e => setDeadlineSec(e.target.value)}
-          className="w-32"
-          placeholder="Enter deadline (s)"
+          type="datetime-local"
+          value={deadlineAt}
+          onChange={e => setDeadlineAt(e.target.value)}
+          className="w-56"
+          placeholder="Select deadline"
         />
-        <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineSec}>
+        <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">
           {signing ? 'Signing...' : 'Confirm'}
         </Button>
       </div>
@@ -201,7 +209,9 @@ export default function SetBudgetBox() {
       )}
       {signature && (
         <div className="w-full mt-2">
-          <span className="text-green-600 text-xs font-mono break-all">Signature: {signature}</span>
+          <span className="text-green-600 text-xs font-mono break-all">
+            Signature: {signature.length > 8 ? `${signature.slice(0, 4)}...${signature.slice(-4)}` : signature}
+          </span>
         </div>
       )}
       {error && (

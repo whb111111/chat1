@@ -238,9 +238,8 @@ export default function SelectAddress() {
         <div className="">
             <CardDescription className='p-0'>
                 {!(isAddNew || isConfirm) && (
-                    <div style={{ padding: ' 0' }}>
+                    <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
                         <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
-                        &nbsp;&nbsp;
                         <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
@@ -278,7 +277,7 @@ export default function SelectAddress() {
                             </DropdownMenuContent>
 
                         </DropdownMenu>
-                        <Button onClick={handleConfirm} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Confirm</Button>
+                        <Button onClick={handleConfirm} className='buyButton w-[160px] h-[40px] ml-auto' style={{ width: '160px', height: '40px' }}>Confirm</Button>
                     </div>
                 )}
                 {isAddNew && (
