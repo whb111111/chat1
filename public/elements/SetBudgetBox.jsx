@@ -302,7 +302,7 @@ export default function SetBudgetBox() {
         <EndTimeFilter endDate={deadlineAt}
           onEndDateChange={setDeadlineAt} displayMode="full"></EndTimeFilter>
         {
-          orderStatus === 'start' ? <Button>  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button> : orderStatus === 'finish' ? <>
+          orderStatus === 'start' ? <Button  className="ml-auto">  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button> : orderStatus === 'finish' ? <>
           
           </> : (
             <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">

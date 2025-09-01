@@ -19,6 +19,7 @@ import chainlit as cl  # type: ignore
 from shopping_mall import ShoppingMall  # type: ignore
 import redis
 from .ui_adapter import render_ui
+import asyncio
 
 DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
 DECISION_MODEL_BASE_URL = os.getenv("MODEL_BASE_URL")
@@ -232,29 +233,36 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 			order_number = resp["data"][0]
 			price = chosen.get("price")
 			name = chosen.get("name") or chosen.get("title")
-			_full_text = (
-				"Order placed automatically for you:\n"
-				f"Order #: {order_number}\n"
-				f"Product: {name}\n"
-				f"Price: {price}\n"
-				f"Address: {address}\n"
-				f"Mobile: {mobile}\n"
-				"(Please review in your order list)"
-			)
-			_msg = cl.Message(content="")
-			for _line in _full_text.split('\n'):
-				await _msg.stream_token(_line + '\n')
-			await _msg.send()
-
+			# _full_text = (
+			# 	"Order placed automatically for you:\n"
+			# 	f"Order #: {order_number}\n"
+			# 	f"Product: {name}\n"
+			# 	f"Price: {price}\n"
+			# 	f"Address: {address}\n"
+			# 	f"Mobile: {mobile}\n"
+			# 	"(Please review in your order list)"
+			# )
+			# _msg = cl.Message(content="")
+			# for _line in _full_text.split('\n'):
+			# 	await _msg.stream_token(_line + '\n')
+			# await _msg.send()
+			props = {"order_confirm_info": {
+					 "Order": order_number,
+					 "Product": name, 
+					 "Price": price or "",
+					 "username": address_name or "",
+					 "Address": address or "",
+					 "Mobile": mobile or ""
+					}
+			}
+			await render_ui("order_show", props)
 			# Auto-call execute-permit backend to create payment and render payment UI
 			try:
 				payment_base = os.getenv("PAYMENT_API_BASE_URL")
 				#permit_payload = cl.user_session.get("last_budget_signature") or {}
 				# Get the JSON string from Redis and parse it back to a dictionary
 				permit_payload_str = redis_client.get("USDC_budget_signature_"+user_id)
-				
 				permit_payload = json.loads(permit_payload_str) if permit_payload_str else {}
-			
 				# Added logging for payment_base and permit_payload
 				logger.info(f"[AutoShoppingPayment] PAYMENT_API_BASE_URL={payment_base}")
 				logger.info(f"[AutoShoppingPayment] permit_payload_keys={list(permit_payload.keys())}")
@@ -306,7 +314,6 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=120) # Increased timeout to 60 seconds
 
 							if transfer_res and transfer_res.ok:
-								
 								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}							
 								logger.info(f"transfer_data={transfer_data}")
 								#await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
@@ -339,7 +346,6 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 							error_msg += f" - Response text: {res.text}"
 						logger.error(f"[AutoShoppingPayment] {error_msg}")
 						await cl.Message(content=error_msg).send()
-						logger.info(f"[AutoShoppingPay222222222222222222222ment] error_msg error_msg={error_msg}")
 				else:
 					await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
 			except Exception as pe:
@@ -357,9 +363,11 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 					"name": chosen.get("name") or "",
 					"price": chosen.get("price") or ""
 					}
+				await asyncio.sleep(0.5)
 				await render_ui("payment", props)
 				 # 清空 pending 并继续执行 graph
 				logger.info(f"set redis [pending_buy_question] is None")
+				cl.user_session.set("pending_buy_question", None)
 			except Exception as e:
 				logger.error(f"auto_create_order_and_push error: {e}")
 		else:

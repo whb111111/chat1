@@ -221,8 +221,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
         if tool_name == "shopping_decision_results":
             # "obtain_the_actual_product_name_to_search"
             # Check if task management will handle this
-            try:
-                logger.info(f"call user_id: {user_id}")
+            try: 
                 redis_client.set(f"check_status_{user_id}", "finish")
                 result = redis_client.get(f"check_status_{user_id}")
                 logger.info(f"call result: {result}")

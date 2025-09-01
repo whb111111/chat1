@@ -2,8 +2,8 @@ import React from "react"
 import { CardTitle, CardDescription } from "@/components/ui/card";
 
 export default function OrderShow() {
-    const { specs } = props;
-    const specsArray = Object.entries(specs);
+    const { order_confirm_info } = props;
+    const specsArray = Object.entries(order_confirm_info);
 
     return (
         <div className="">
