@@ -76,7 +76,7 @@ export default function RegistAvatar() {
                 console.log(result, '登录成功');
                 if (result && result.data) {
                     const { uid, userId, userName,token } = result.data
-                    localStorage.setItem('TOKEN', token)
+                    localStorage.setItem('TOKEN', result.data.token)
                     callAction({
                         name: "RegistAvatar",
                         payload: {

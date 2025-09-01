@@ -30,8 +30,8 @@ export default function SelectAddress() {
     const [selectedValue, setSelectedValue] = useState("")
     const [selectedLabel, setSelectedLabel] = useState("")
     const [isAddNew, setIsAddNew] = useState(false)
+    const [isConfirm, setIsConfirm] = useState(false)
     const [isOpen, setIsOpen] = useState(false)
-    const [isConfirmClicked, setIsConfirmClicked] = useState(false) // 新增：跟踪确认按钮是否已点击
 
     // Form fields
     const [txtName, setTxtName] = useState("")
@@ -112,16 +112,7 @@ export default function SelectAddress() {
 
                 setSelectedValue(data.addrId);
                 setSelectedLabel(data.addr);
-                callAction({
-                    name: "SelectAddress",
-                    payload: {
-                        addrid:data.addrid,
-                        username:data.consignee,
-                        address: data.addr,
-                        mobile:  data.mobile,
-                        userid:data.userId
-                    }
-                });
+
 
             } else {
                 throw new Error('Network response was not ok');
