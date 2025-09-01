@@ -247,6 +247,7 @@ export default function SetBudgetBox() {
         if (st === 'finish' || st === 'paid' || st === 'done') {
           clearInterval(pollTimerRef.current);
           pollTimerRef.current = null;
+          updateOrderStatus(waletAddress)
         }
       } catch (e) {
         console.warn('pollOrderStatus error:', e);
