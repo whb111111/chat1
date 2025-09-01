@@ -17,7 +17,7 @@ export default function OrderShow() {
                         </p>
                     )}
                 </div>
-                <CardTitle> (Please review and complete payment in your order list) </CardTitle>
+                <CardTitle  className="ShopMarkDes pt-[20px]"> (Please review in your order list) </CardTitle>
             </CardDescription>
         </div>
     )

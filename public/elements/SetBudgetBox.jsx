@@ -244,9 +244,6 @@ export default function SetBudgetBox() {
     pollTimerRef.current = setInterval(async () => {
       try {
         const st = await pollOrderStatus();
-        console.log('====================================');
-        console.log(st, 'ssstttttt');
-        console.log('====================================');
         if (st === 'finish' || st === 'paid' || st === 'done') {
           clearInterval(pollTimerRef.current);
           pollTimerRef.current = null;
