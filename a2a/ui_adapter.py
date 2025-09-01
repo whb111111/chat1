@@ -209,10 +209,8 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             return {"ui_hint": "agent_list", "payload": payload}
 
         # Product name → search results (may become carousel or mart)
-        if tool_name in [
-            # "obtain_the_actual_product_name_to_search",
-            "shopping_decision_results",
-        ]:
+        if tool_name == "shopping_decision_results":
+            # "obtain_the_actual_product_name_to_search"
             # Check if task management will handle this
             try:
                 from .task_manager import TASK_PLANNING_TRIGGERS

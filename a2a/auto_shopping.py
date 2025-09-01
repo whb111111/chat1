@@ -24,6 +24,12 @@ DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
 DECISION_MODEL_BASE_URL = os.getenv("MODEL_BASE_URL")
 DECISION_MODEL_API_KEY = os.getenv("MODEL_API_KEY")
 
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
 decision_client = None
 if DECISION_MODEL_API_KEY:
     try:
@@ -233,7 +239,7 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 				f"Price: {price}\n"
 				f"Address: {address}\n"
 				f"Mobile: {mobile}\n"
-				"(Please review and complete payment in your order list)"
+				"(Please review in your order list)"
 			)
 			_msg = cl.Message(content="")
 			for _line in _full_text.split('\n'):
@@ -243,7 +249,12 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 			# Auto-call execute-permit backend to create payment and render payment UI
 			try:
 				payment_base = os.getenv("PAYMENT_API_BASE_URL")
-				permit_payload = cl.user_session.get("last_budget_signature") or {}
+				#permit_payload = cl.user_session.get("last_budget_signature") or {}
+				# Get the JSON string from Redis and parse it back to a dictionary
+				permit_payload_str = redis_client.get("USDC_budget_signature_"+user_id)
+				
+				permit_payload = json.loads(permit_payload_str) if permit_payload_str else {}
+			
 				# Added logging for payment_base and permit_payload
 				logger.info(f"[AutoShoppingPayment] PAYMENT_API_BASE_URL={payment_base}")
 				logger.info(f"[AutoShoppingPayment] permit_payload_keys={list(permit_payload.keys())}")

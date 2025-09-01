@@ -478,8 +478,22 @@ async def on_budget_signed(action: cl.Action):
     payload = (action.payload or {}) if action else {}
     logger.info(f"[BudgetSigned] payload={payload}")
 
-    # 可选：保存签名
-    cl.user_session.set("last_budget_signature", payload)
+    # 保存签名
+    #cl.user_session.set("last_budget_signature", payload)
+
+    user_id = user.identifier
+
+    try:
+        # Serialize the dictionary to JSON string
+        payload_json = json.dumps(payload)
+        logger.info(f"[BudgetSigned] payload_json={payload_json}")
+        redis_client.set("USDC_budget_signature_" + user_id, payload_json)
+
+        redis_client.set("check_status_" + user_id, "finish")
+        
+    except Exception as e:
+        logger.error(f"Failed to save budget signature to Redis: {e}")
+        # Handle error appropriately
 
     pending_question = cl.user_session.get("pending_buy_question")
     if not pending_question:
