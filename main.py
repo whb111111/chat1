@@ -521,9 +521,7 @@ async def on_budget_signed(action: cl.Action):
             try:
                 ui_hint = normalized.get("ui_hint", "text")
                 payload_norm = normalized.get("payload", {})
-
                 payload_norm["user_select_address_info"] = user_select_address_info
-
                 await render_ui(ui_hint, payload_norm)
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
@@ -531,8 +529,7 @@ async def on_budget_signed(action: cl.Action):
 
             if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
                 # If the tool output indicates a need for a task plan, create one
-                logger.info(f"[TaskPlan] Creating task list for tool={tool_name}")
-                await get_or_create_task_list()
+                cl.sleep(3)
                 logger.info(f"[TaskPlan] Executing all tasks for tool={tool_name}")
                 await execute_all_tasks()
 
