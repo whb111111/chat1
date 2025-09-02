@@ -18,7 +18,7 @@ async def get_or_create_task_list():
 
     return user_task_list
 
-async def execute_all_tasks(user_id: str, session_id: str, payload: dict):
+async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payload: dict):
     """执行所有任务的主函数"""
 
     user_task_list = await get_or_create_task_list()
