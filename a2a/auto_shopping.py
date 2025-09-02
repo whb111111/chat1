@@ -329,9 +329,11 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 									transfer_error_msg += f" - Response text: {transfer_res.text}"
 								logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
 								await cl.Message(content=transfer_error_msg).send()
+								return
 						except Exception as tf_pe:
 							logger.error(f"Auto transferFrom failed: {tf_pe}")
 							await cl.Message(content="Payment service error while executing transferFrom.").send()
+							return
 						# --- END: Auto-call transferFrom ---
 					else:
 						# Added detailed logging for failed payment service response
@@ -346,11 +348,14 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 							error_msg += f" - Response text: {res.text}"
 						logger.error(f"[AutoShoppingPayment] {error_msg}")
 						await cl.Message(content=error_msg).send()
+						return
 				else:
 					await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
+					return
 			except Exception as pe:
 				logger.error(f"Auto execute-permit failed: {pe}")
 				await cl.Message(content="Payment service error while executing permit.").send()
+				return
 			try:
 				payres = session.update_order(order_id=order_number)
 				props = {
