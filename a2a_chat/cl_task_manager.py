@@ -67,7 +67,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
     if len(tasks) > 3:
         tasks[3].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
-        result4 = await complete_order(user_id, order_id, pay_status, chosen_product, chosen_address)
+        result4 = await complete_order(order_id, pay_status, chosen_product, chosen_address)
         tasks[3].status = cl.TaskStatus.DONE
         await user_task_list.send()
     

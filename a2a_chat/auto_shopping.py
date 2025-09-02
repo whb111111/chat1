@@ -253,7 +253,9 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 async def update_order_status(order_id :str):
 	try:
 		logger.error(f"update_order_status order_id: {order_id}")
-		res = ShoppingMall.update_order(order_id=order_id)
+		# 创建 ShoppingMall 实例
+		session = ShoppingMall.session_aware(wallet_address=user_id, username=None, password=None)
+		res = session.update_order(order_id=order_id)
 		logger.error(f"update_order_status res: {res}")
 	except Exception as e:
 	  logger.error(f"update_order_status error: {e}")
