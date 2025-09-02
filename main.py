@@ -26,8 +26,8 @@ from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
-from a2a.ui_adapter import normalize_tool_output, render_ui
-from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+from a2a_chat.ui_adapter import normalize_tool_output, render_ui
+from a2a_chat.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
 
 import json
 from openai import OpenAI
@@ -376,15 +376,10 @@ async def start(m: cl.Message):
     if "buy" in question.lower():
         # 保存当前用户的问题，待签名完成后继续
         cl.user_session.set("pending_buy_question", question)
-
         user_memories["wallet_address"] = user_id
-
-        
         await render_register_address_ui(user_id)
-   
-
-       
         return
+    
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
     state = MyState(input=question)
