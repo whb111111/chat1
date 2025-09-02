@@ -195,6 +195,7 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 				explanation = (explanation or "") + " (Model output invalid/missing id -> heuristic)"
 		if chosen:
 			try:
+				logger.info(f"mart_item_adapter chosen_id : {chosen["id"]};")
 				item_selection = ShoppingMall.mart_item_adapter(chosen["id"])
 				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
 				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
@@ -229,10 +230,10 @@ async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
 		  logger.error(f"render_paysuccess_ui error: {e}")
 
 #show paysuccess page
-async def render_paysuccess_ui(order: dict[str, Any], product: dict[str, Any]):
+async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[str, Any]):
 	try:
 		props = {
-			"status": "finish",
+			"status": status,
 			"payment_type": "usdc", 
 			"order_id": order.get("order_id") or "",
 			"username": order.get("username") or "",
@@ -283,7 +284,7 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 			await render_orderinfo_ui(chosen_address, chosen )
 			
 			# Auto-call execute-permit backend to create payment and render payment UI
-			await auto_payment(user_id,  chosen, chosen_address)
+			#await auto_payment(user_id,  chosen, chosen_address)
 
 			try:
 				 # 清空 pending 并继续执行 graph
@@ -291,9 +292,12 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 				# cl.user_session.set("pending_buy_question", None)
 			except Exception as e:
 				logger.error(f"auto_create_order_and_push error: {e}")
+			return order_number	
 		else:
 			msg = resp.get("msg", "Unknown error")
-			await cl.Message(content=f"Auto order failed: {msg}").send()			
+			await cl.Message(content=f"Auto order failed: {msg}").send()
+
+					
 	except Exception as e:
 		logger.error(f"auto_create_order_and_push error: {e}")
 		await cl.Message(content="An error occurred during automatic order creation.").send()
@@ -301,7 +305,7 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 
 
 
-async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any]):
+async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any]):
     try:
         logger.info(f"[AutoShoppingPayment] user_id={user_id}")
         payment_base = os.getenv("PAYMENT_API_BASE_URL")
@@ -312,7 +316,6 @@ async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dic
         logger.info(f"[AutoShoppingPayment] permit_payload_keys={list(permit_payload.keys())}")
         logger.info(f"[AutoShoppingPayment] Full signature string: {permit_payload.get('signature', '')}")
 
-		
         
         if payment_base and permit_payload.get("signature"):
             # Directly use r, s, v from frontend payload
@@ -378,7 +381,7 @@ async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dic
                             if transfer_res and transfer_res.status_code == 200:
                                 transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
                                 logger.info(f"transfer_data={transfer_data}")
-                                await render_paysuccess_ui(chosen_address, chosen)
+                                return True
                             else:
                                 status_code = transfer_res.status_code if transfer_res else "No response"
                                 transfer_error_msg = f"TransferFrom service failed: HTTP {status_code}"
@@ -393,10 +396,12 @@ async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dic
                                     transfer_error_msg += f" - Response text: {transfer_res.text}"
                                 
                                 logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-                                await cl.Message(content=transfer_error_msg[:500]).send()  # 限制消息长度
+                                # await cl.Message(content=transfer_error_msg[:500]).send()  # 限制消息长度
+                                return False
                     except Exception as tf_pe:
                         logger.error(f"Auto transferFrom failed: {tf_pe}")
-                        await cl.Message(content=f"Payment service error: {str(tf_pe)}").send()
+                        # await cl.Message(content=f"Payment service error: {str(tf_pe)}").send()
+                        return False
                     # --- END: Auto-call transferFrom ---
                 else:
                     status_code = res.status_code if res else "No response"
@@ -412,7 +417,8 @@ async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dic
                         error_msg += f" - Response text: {res.text}"
                     
                     logger.error(f"[AutoShoppingPayment] {error_msg}")
-                    await cl.Message(content=error_msg[:500]).send()  # 限制消息长度
+                    # await cl.Message(content=error_msg[:500]).send()  # 限制消息长度
+                    return False
         else:
             error_msg = "Skip calling payment service: "
             if not payment_base:
@@ -421,8 +427,10 @@ async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dic
                 if not payment_base:
                     error_msg += " and "
                 error_msg += "missing signature"
-            await cl.Message(content=error_msg).send()
+            # await cl.Message(content=error_msg).send()
+            return False
             
     except Exception as pe:
         logger.error(f"Auto execute-permit failed: {pe}")
-        await cl.Message(content=f"Payment service error: {str(pe)}").send()
+        # await cl.Message(content=f"Payment service error: {str(pe)}").send()
+        return False
