@@ -7,14 +7,14 @@ from log import logger
 
 
 async def get_or_create_task_list():
-    """获取或创建会话级别的任务列表"""
+    """Get or create session-level task list"""
     user_task_list = cl.user_session.get("task_list")
     if not user_task_list:
         user_task_list = cl.TaskList()
         cl.user_session.set("task_list", user_task_list)
 
-    # 添加任务
-    tasks = ["商品决策", "订单提交", "支付提交", "订单完成"]
+    # Add tasks
+    tasks = ["Product Decision", "Order Submission", "Payment Submission", "Order Completion"]
     for task_name in tasks:
         task = cl.Task(title=task_name)
         await user_task_list.add_task(task)
@@ -22,17 +22,17 @@ async def get_or_create_task_list():
     return user_task_list
 
 async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payload: dict):
-    """执行所有任务的主函数"""
+    """Main function to execute all tasks"""
 
     logger.info(f"execute_all_tasks  start: user_id:{user_id} session_id:{session_id} user_query:{user_query},payload:{payload}")
 
     user_task_list = await get_or_create_task_list()
     await user_task_list.send()
     
-    # 按顺序执行任务
+    # Execute tasks in order
     tasks = user_task_list.tasks
     
-    # 执行商品决策
+    # Execute product decision
     if len(tasks) > 0:
         tasks[0].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
@@ -42,7 +42,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
         tasks[0].status = cl.TaskStatus.DONE
         await user_task_list.send()
     
-    # 执行订单提交
+    # Execute order submission
     if len(tasks) > 1:
         tasks[1].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
@@ -53,7 +53,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
         tasks[1].status = cl.TaskStatus.DONE
         await user_task_list.send()
     
-    # 执行支付提交
+    # Execute payment submission
     if len(tasks) > 2:
         tasks[2].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
@@ -63,7 +63,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
         tasks[2].status = cl.TaskStatus.DONE
         await user_task_list.send()
     
-    # 执行订单完成
+    # Execute order completion
     if len(tasks) > 3:
         tasks[3].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
@@ -73,44 +73,44 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
     
     return user_task_list
 
-@cl.step(name="商品决策", type="tool")
+@cl.step(name="Product Decision", type="tool")
 async def product_decision(user_id: str, session_id: str, user_query: str, payload: dict):
-    """实际的商品决策逻辑"""
+    """Actual product decision logic"""
 
     products =payload.get("items") or []
 
     chosen_product = await auto_llm_decide_and_push(user_id, user_query, products)
 
     # chosen_product = await choisen_product_from_all(user_id, products)
-    """商品决策完成"""
+    """Product decision completed"""
     return chosen_product
     
 
-@cl.step(name="订单提交", type="tool")
+@cl.step(name="Order Submission", type="tool")
 async def submit_order(user_id: str, chosen_product: dict, chosen_address: dict):
-    """实际的订单提交逻辑"""
+    """Actual order submission logic"""
     order_id = await auto_create_order_and_push(user_id, chosen_product, chosen_address)
-    """订单提交完成"""
+    """Order submission completed"""
     return order_id
     
 
-@cl.step(name="支付提交", type="tool")
+@cl.step(name="Payment Submission", type="tool")
 async def submit_payment(user_id: str, order_id: str, chosen_product: dict, chosen_address: dict):
-    """实际的支付提交逻辑"""
+    """Actual payment submission logic"""
     pay_status = await auto_payment(user_id, order_id, chosen_product, chosen_address)
-    """支付提交完成"""
+    """Payment submission completed"""
     return pay_status
    
 
-@cl.step(name="订单完成", type="tool")
+@cl.step(name="Order Completion", type="tool")
 async def complete_order(user_id: str, order_id: str, pay_status: str, chosen_product: dict, chosen_address: dict):
-    """实际的订单完成逻辑"""
+    """Actual order completion logic"""
     if pay_status == True :
         await update_order_status(user_id, order_id)
         await render_payresult_ui("finish", chosen_address, chosen_product)
     else:
         await render_payresult_ui("failed",chosen_address, chosen_product)
-    """订单完成"""
+    """Order completed"""
 
 
 
