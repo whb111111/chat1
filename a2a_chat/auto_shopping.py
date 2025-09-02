@@ -20,6 +20,7 @@ from shopping_mall import ShoppingMall  # type: ignore
 import redis
 from .ui_adapter import render_ui
 import asyncio
+import httpx
 
 DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
 DECISION_MODEL_BASE_URL = os.getenv("MODEL_BASE_URL")
@@ -211,6 +212,50 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 		logger.error(f"auto_llm_decide_and_push error: {e}")
 
 
+#show paysuccess page
+async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
+	try:
+		props = {"order_confirm_info": {
+					 "Order": order.get("order_id") or "",
+					 "Product": product.get("name") or "",
+					 "Price": product.get("price") or "",
+					 "username": order.get("username") or "",
+					 "Address":order.get("address") or "",
+					 "Mobile": order.get("mobile") or "",
+					}
+			}
+		await render_ui("order_show", props)
+	except Exception as e:
+		  logger.error(f"render_paysuccess_ui error: {e}")
+
+#show paysuccess page
+async def render_paysuccess_ui(order: dict[str, Any], product: dict[str, Any]):
+	try:
+		props = {
+			"status": "finish",
+			"payment_type": "usdc", 
+			"order_id": order.get("order_id") or "",
+			"username": order.get("username") or "",
+			"mobile": order.get("mobile") or "",
+			"image_url": product.get("image_url") or "",
+			"name": product.get("name") or "",
+			"price": product.get("price") or ""
+		}
+		await render_ui("payment", props)
+	except Exception as e:
+		  logger.error(f"render_paysuccess_ui error: {e}")
+
+
+# update order pay status 
+async def update_order_status(order_id :str):
+	try:
+		logger.error(f"update_order_status order_id: {order_id}")
+		res = ShoppingMall.update_order(order_id=order_id)
+		logger.error(f"update_order_status res: {res}")
+	except Exception as e:
+	  logger.error(f"update_order_status error: {e}")
+
+
 async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any] ):
 	"""Create an order automatically for the chosen item and push order info to user."""
 	try:
@@ -218,8 +263,6 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 		if not product_id:
 			return
 		base_wallet = user_id.lower()
-		#auto_username = f"{base_wallet[:10]}@auto.mall"
-		#auto_password = os.getenv("AUTO_ORDER_PASSWORD", "1234")
 		session = ShoppingMall.session_aware(wallet_address=user_id, username=None, password=None)
 		if not session:
 			await cl.Message(content="Auto order failed: cannot obtain mall session." ).send()
@@ -228,146 +271,24 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 		address = chosen_address.get("address")
 		mobile = chosen_address.get("mobile")
 		addrid = chosen_address.get("addrid")
+
 		resp = session.create_order(addrid = addrid, address_name=address_name, address=address, mobile=mobile, product_id=product_id, quantity=1)
 		if resp.get("status") == "success":
 			order_number = resp["data"][0]
 			price = chosen.get("price")
 			name = chosen.get("name") or chosen.get("title")
-			# _full_text = (
-			# 	"Order placed automatically for you:\n"
-			# 	f"Order #: {order_number}\n"
-			# 	f"Product: {name}\n"
-			# 	f"Price: {price}\n"
-			# 	f"Address: {address}\n"
-			# 	f"Mobile: {mobile}\n"
-			# 	"(Please review in your order list)"
-			# )
-			# _msg = cl.Message(content="")
-			# for _line in _full_text.split('\n'):
-			# 	await _msg.stream_token(_line + '\n')
-			# await _msg.send()
-			props = {"order_confirm_info": {
-					 "Order": order_number,
-					 "Product": name, 
-					 "Price": price or "",
-					 "username": address_name or "",
-					 "Address": address or "",
-					 "Mobile": mobile or ""
-					}
-			}
-			await render_ui("order_show", props)
+
+			chosen_address['order_id'] = order_number
+
+			await render_orderinfo_ui(chosen_address, chosen )
+			
 			# Auto-call execute-permit backend to create payment and render payment UI
+			await auto_payment(user_id,  chosen, chosen_address)
+
 			try:
-				payment_base = os.getenv("PAYMENT_API_BASE_URL")
-				#permit_payload = cl.user_session.get("last_budget_signature") or {}
-				# Get the JSON string from Redis and parse it back to a dictionary
-				permit_payload_str = redis_client.get("USDC_budget_signature_"+user_id)
-				permit_payload = json.loads(permit_payload_str) if permit_payload_str else {}
-				# Added logging for payment_base and permit_payload
-				logger.info(f"[AutoShoppingPayment] PAYMENT_API_BASE_URL={payment_base}")
-				logger.info(f"[AutoShoppingPayment] permit_payload_keys={list(permit_payload.keys())}")
-				# Added logging for full signature string
-				logger.info(f"[AutoShoppingPayment] Full signature string: {permit_payload.get("signature")}")
-				if payment_base and permit_payload.get("signature"):
-					# Directly use r, s, v from frontend payload (no re-parsing or normalization)
-					v = permit_payload.get("v")
-					r = permit_payload.get("r")
-					s = permit_payload.get("s")
-					owner = permit_payload.get("owner")
-					spender = permit_payload.get("spender")
-					value = permit_payload.get("value")
-					deadline = permit_payload.get("deadline")
-					chain_id = permit_payload.get("chainId")
-					network_map = {11155111: "sepolia", 1: "mainnet", 8453: "base"}
-					network = network_map.get(chain_id, str(chain_id))
-
-					url = urljoin(payment_base, "/api/v1/permit/execute-permit")  # Updated to new path
-					# Added logging for the full payment API URL
-					logger.info(f"[AutoShoppingPayment] Full payment API URL={url}")
-					payload = {
-						"owner": owner,
-						"spender": spender,
-						"value": str(value),  # Convert value to string
-						"deadline": deadline,
-						"v": v,
-						"r": r,
-						"s": s,
-						"network": network,
-					}
-					# Added logging for the request payload
-					logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
-					res = requests.post(url, json=payload, timeout=120) # Increased timeout to 60 seconds
-					if res and res.ok:
-						data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
-						# await cl.Message(content=f"Payment service response: {json.dumps(data)}").send() # Removed output to chat
-
-						# --- START: Auto-call transferFrom after successful execute-permit ---
-						try:
-							transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from") # Updated to new path
-							transfer_payload = {
-								"owner": owner,
-								"amount": str(value), # Renamed value to amount and converted to string
-								"network": network,
-							}
-							logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
-							logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
-							transfer_res = requests.post(transfer_url, json=transfer_payload, timeout=120) # Increased timeout to 60 seconds
-
-							if transfer_res and transfer_res.ok:
-								transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}							
-								logger.info(f"transfer_data={transfer_data}")
-								#await cl.Message(content=f"TransferFrom service response: {json.dumps(transfer_data)}").send()
-							else:
-								transfer_error_msg = f"TransferFrom service failed: HTTP {transfer_res.status_code}"
-								if "application/json" in transfer_res.headers.get("content-type", ""):
-									try:
-										transfer_error_data = transfer_res.json()
-										transfer_error_msg += f" - Details: {json.dumps(transfer_error_data)}"
-									except Exception:
-										transfer_error_msg += f" - Response text: {transfer_res.text}"
-								else:
-									transfer_error_msg += f" - Response text: {transfer_res.text}"
-								logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-								await cl.Message(content=transfer_error_msg).send()
-						except Exception as tf_pe:
-							logger.error(f"Auto transferFrom failed: {tf_pe}")
-							await cl.Message(content="Payment service error while executing transferFrom.").send()
-						# --- END: Auto-call transferFrom ---
-					else:
-						# Added detailed logging for failed payment service response
-						error_msg = f"Payment service failed: HTTP {res.status_code}"
-						if "application/json" in res.headers.get("content-type", ""):
-							try:
-								error_data = res.json()
-								error_msg += f" - Details: {json.dumps(error_data)}"
-							except Exception:
-								error_msg += f" - Response text: {res.text}"
-						else:
-							error_msg += f" - Response text: {res.text}"
-						logger.error(f"[AutoShoppingPayment] {error_msg}")
-						await cl.Message(content=error_msg).send()
-				else:
-					await cl.Message(content="Skip calling payment service: missing PAYMENT_API_BASE_URL or signature.").send()
-			except Exception as pe:
-				logger.error(f"Auto execute-permit failed: {pe}")
-				await cl.Message(content="Payment service error while executing permit.").send()
-			try:
-				payres = session.update_order(order_id=order_number)
-				props = {
-					"status": "finish",
-					"payment_type": "usdc", 
-					"order_id": order_number or "",
-					"username": address_name or "",
-					"mobile": mobile or "",
-					"image_url": chosen.get("image_url") or "",
-					"name": chosen.get("name") or "",
-					"price": chosen.get("price") or ""
-					}
-				await asyncio.sleep(0.5)
-				await render_ui("payment", props)
 				 # 清空 pending 并继续执行 graph
-				logger.info(f"set redis [pending_buy_question] is None")
-				cl.user_session.set("pending_buy_question", None)
+				logger.info(f"set user_session [pending_buy_question] is None")
+				# cl.user_session.set("pending_buy_question", None)
 			except Exception as e:
 				logger.error(f"auto_create_order_and_push error: {e}")
 		else:
@@ -377,6 +298,131 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 		logger.error(f"auto_create_order_and_push error: {e}")
 		await cl.Message(content="An error occurred during automatic order creation.").send()
 		await cl.Message(content="Error occurred during auto order process.").send()
-	
-	
-   
+
+
+
+async def auto_payment(user_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any]):
+    try:
+        logger.info(f"[AutoShoppingPayment] user_id={user_id}")
+        payment_base = os.getenv("PAYMENT_API_BASE_URL")
+        permit_payload_str = redis_client.get("USDC_budget_signature_" + user_id)
+        permit_payload = json.loads(permit_payload_str) if permit_payload_str else {}
+        
+        logger.info(f"[AutoShoppingPayment] PAYMENT_API_BASE_URL={payment_base}")
+        logger.info(f"[AutoShoppingPayment] permit_payload_keys={list(permit_payload.keys())}")
+        logger.info(f"[AutoShoppingPayment] Full signature string: {permit_payload.get('signature', '')}")
+
+		
+        
+        if payment_base and permit_payload.get("signature"):
+            # Directly use r, s, v from frontend payload
+            v = permit_payload.get("v")
+            r = permit_payload.get("r")
+            s = permit_payload.get("s")
+            owner = permit_payload.get("owner")
+            spender = permit_payload.get("spender")
+            value = permit_payload.get("value")
+            deadline = permit_payload.get("deadline")
+            chain_id = permit_payload.get("chainId")
+            network_map = {11155111: "sepolia", 1: "mainnet", 8453: "base"}
+            network = network_map.get(chain_id, str(chain_id))
+
+            url = urljoin(payment_base, "/api/v1/permit/execute-permit")
+            logger.info(f"[AutoShoppingPayment] Full payment API URL={url}")
+            
+            # 确保所有值都是字符串类型
+            payload = {
+                "owner": str(owner) if owner is not None else "",
+                "spender": str(spender) if spender is not None else "",
+                "value": str(value) if value is not None else "",
+                "deadline": str(deadline) if deadline is not None else "",
+                "v": str(v) if v is not None else "",
+                "r": str(r) if r is not None else "",
+                "s": str(s) if s is not None else "",
+                "network": str(network) if network is not None else "",
+            }
+            
+            logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
+            await cl.Message(content=f"[AutoShoppingPayment requests.post start] Full payment API URL={url}").send()
+            
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                res = await client.post(url, json=payload)
+                await cl.Message(content=f"[AutoShoppingPayment requests.post finish] Status: {res.status_code}").send()
+                
+                if res and res.status_code == 200:
+                    data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
+                    
+                    # --- START: Auto-call transferFrom ---
+                    try:
+                        transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from")
+                        transfer_payload = {
+                            "owner": str(owner) if owner is not None else "",
+                            "amount": str(value) if value is not None else "",
+                            "network": str(network) if network is not None else "",
+                        }
+                        
+                        logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
+                        logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
+                        
+                        await cl.Message(
+                            content=f"[transfer_url requests.post start] URL: {transfer_url}"
+                        ).send()
+                        
+                        async with httpx.AsyncClient(timeout=120.0) as transfer_client:
+                            transfer_res = await transfer_client.post(transfer_url, json=transfer_payload)
+                            
+                            await cl.Message(
+                                content=f"[transfer_url requests.post finish] Status: {transfer_res.status_code}"
+                            ).send()
+                            
+                            if transfer_res and transfer_res.status_code == 200:
+                                transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
+                                logger.info(f"transfer_data={transfer_data}")
+                                await render_paysuccess_ui(chosen_address, chosen)
+                            else:
+                                status_code = transfer_res.status_code if transfer_res else "No response"
+                                transfer_error_msg = f"TransferFrom service failed: HTTP {status_code}"
+                                
+                                if transfer_res and "application/json" in transfer_res.headers.get("content-type", ""):
+                                    try:
+                                        transfer_error_data = transfer_res.json()
+                                        transfer_error_msg += f" - Details: {json.dumps(transfer_error_data)}"
+                                    except Exception:
+                                        transfer_error_msg += f" - Response text: {transfer_res.text}"
+                                elif transfer_res:
+                                    transfer_error_msg += f" - Response text: {transfer_res.text}"
+                                
+                                logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
+                                await cl.Message(content=transfer_error_msg[:500]).send()  # 限制消息长度
+                    except Exception as tf_pe:
+                        logger.error(f"Auto transferFrom failed: {tf_pe}")
+                        await cl.Message(content=f"Payment service error: {str(tf_pe)}").send()
+                    # --- END: Auto-call transferFrom ---
+                else:
+                    status_code = res.status_code if res else "No response"
+                    error_msg = f"Payment service failed: HTTP {status_code}"
+                    
+                    if res and "application/json" in res.headers.get("content-type", ""):
+                        try:
+                            error_data = res.json()
+                            error_msg += f" - Details: {json.dumps(error_data)}"
+                        except Exception:
+                            error_msg += f" - Response text: {res.text}"
+                    elif res:
+                        error_msg += f" - Response text: {res.text}"
+                    
+                    logger.error(f"[AutoShoppingPayment] {error_msg}")
+                    await cl.Message(content=error_msg[:500]).send()  # 限制消息长度
+        else:
+            error_msg = "Skip calling payment service: "
+            if not payment_base:
+                error_msg += "missing PAYMENT_API_BASE_URL"
+            if not permit_payload.get("signature"):
+                if not payment_base:
+                    error_msg += " and "
+                error_msg += "missing signature"
+            await cl.Message(content=error_msg).send()
+            
+    except Exception as pe:
+        logger.error(f"Auto execute-permit failed: {pe}")
+        await cl.Message(content=f"Payment service error: {str(pe)}").send()

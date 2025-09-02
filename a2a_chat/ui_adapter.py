@@ -132,29 +132,85 @@ def parse_agent_data(data_string: str):
 
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
-    try:
         base_url = MALL_API_BASE_URL
         result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
+
         order_list = []
-        if result["status"] == "success":
-            logger.info(f"Order data: {result["data"]["orders"]}, type: {type(result["data"]["orders"])}")
-            order_results = result["data"]["orders"]
-            for item in order_results:
-                track = json.loads(item["logistics_track"].replace("'", "\""))
-                details = Details(name=item["title"], image_url=urljoin(base_url, item["cover"]),
-                                 quantity=item["count"], order_time=item["order_time"],
-                                 amount=item["price"], status=item["status"])
-                if track:
-                    track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
-                                 area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
-                logistics = Logistics(number=item["logistics_number"], name=item["logistics_name"], track=track)
-                receiver = Receiver(name=item["receiver_name"], address=item["receiver_address"], phone=item["receiver_phone"])
-                order = Order(id=item["order_number"], details=details, logistics=logistics, receiver=receiver)
-                order_list.append(json.loads(order.model_dump_json()))
+        if result['status'] == 'success':
+            logger.info(f"Order data: {result['data']}, type: {type(result['data'])}")
+            order_results = result['data']
+            
+            for order_data in order_results:
+                for item in order_data["orderItems"]:
+                    try:
+                        # 为每个订单项重新初始化 track 变量
+                        track_obj = None
+                        logistics_track = order_data.get("logisticsTrack")
+                        
+                        if logistics_track and isinstance(logistics_track, str):
+                            try:
+                                track_data = json.loads(logistics_track.replace("'", "\""))['data']
+                                if track_data and isinstance(track_data, list) and len(track_data) > 0:
+                                    first_track = track_data[0]
+                                    track_obj = Track(
+                                        time=first_track.get("time", ""), 
+                                        context=first_track.get("context", ""), 
+                                        ftime=first_track.get("ftime", ""),
+                                        area_code=first_track.get("areaCode", ""), 
+                                        area_name=first_track.get("areaName", ""), 
+                                        status=first_track.get("status", "")
+                                    )
+                            except (json.JSONDecodeError, KeyError, IndexError) as e:
+                                logger.warning(f"Failed to parse logistics track: {e}")
+                                track_obj = None
+
+                        logger.info(f"Order data1: {item.get('spuName', '')}, {item.get('pic', '')}, {item.get('count', 1)}, {item.get('shopCartTime', '')}, {item.get('price', '')}, {order_data.get('status', '')}")
+                        status_mapping = {
+                         6: "Pending Payment",
+                         1: "Pending Payment",
+                         2: "Paid",
+                         7: "Cancelled",
+                         3: "Delivered"
+                       }   
+
+                        order_status = order_data.get('status', '')
+                        details = Details(
+                            name=item.get("spuName", ""), 
+                            image_url=item.get("pic", ""),
+                            quantity=item.get("count", 1), 
+                            order_time=item.get("shopCartTime", ""),
+                            amount=item.get("price", ""), 
+                            status=status_mapping.get(order_status, "")
+                        )
+                        
+                        
+                        # 使用安全的get方法获取物流信息
+                        logistics = Logistics(
+                            number=order_data.get("deliveryNumber", ""),
+                            name=order_data.get("deliveryName", ""),
+                            track=track_obj
+                        )
+                        
+                        receiver = Receiver(
+                            name=order_data.get("consignee", ""),
+                            address=order_data.get("addr", ""),
+                            phone=order_data.get("mobile", "")
+                        )
+                        
+                        order = Order(
+                            id=str(order_data.get("orderId", "")),
+                            details=details,
+                            logistics=logistics,
+                            receiver=receiver
+                        )
+                        
+                        order_list.append(json.loads(order.model_dump_json()))
+                        
+                    except Exception as item_error:
+                        logger.error(f"Error processing order item: {item_error}")
+                        continue
+        logger.info(f"Order order_list: {order_list}")
         return "ShoppingOrderList", {"items": order_list}
-    except Exception as e:
-        logger.error(f"Failed to load order list: {e}")
-    return None, None
 
 def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list]:
     if search_results:
@@ -299,6 +355,7 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
         elif ui_hint == "confirm":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=payload)]).send()
         elif ui_hint == "payment":
+            logger.info(f"Rendering UI with hint: payment, payload: {payload}")
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=payload)]).send()
         elif ui_hint == "order_list":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingOrderList", props=payload)]).send()

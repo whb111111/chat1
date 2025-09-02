@@ -26,8 +26,9 @@ from urllib.parse import urljoin
 
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
-from a2a.ui_adapter import normalize_tool_output, render_ui
-from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+from a2a_chat.ui_adapter import normalize_tool_output, render_ui
+from a2a_chat.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+from a2a_chat.cl_task_manager import get_or_create_task_list, execute_all_tasks
 
 import json
 from openai import OpenAI
@@ -376,15 +377,10 @@ async def start(m: cl.Message):
     if "buy" in question.lower():
         # 保存当前用户的问题，待签名完成后继续
         cl.user_session.set("pending_buy_question", question)
-
         user_memories["wallet_address"] = user_id
-
-        
         await render_register_address_ui(user_id)
-   
-
-       
         return
+    
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
     state = MyState(input=question)
@@ -525,25 +521,17 @@ async def on_budget_signed(action: cl.Action):
             try:
                 ui_hint = normalized.get("ui_hint", "text")
                 payload_norm = normalized.get("payload", {})
-
                 payload_norm["user_select_address_info"] = user_select_address_info
-
                 await render_ui(ui_hint, payload_norm)
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
 
             if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                task_context = TaskContext(
-                    user_id=user_id,
-                    session_id=user_id,
-                    user_query=question,
-                    current_state={"tool_output": payload_norm},
-                )
-                task_manager = get_task_manager(user_id)
-                plan = await task_manager.handle_mcp_tool_result(tool_name, payload_norm, task_context)
-                if plan:
-                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+                # If the tool output indicates a need for a task plan, create one
+                cl.sleep(3)
+                logger.info(f"[TaskPlan] Executing all tasks for tool={tool_name}")
+                await execute_all_tasks(user_id=user_id, session_id=user_id, user_query=question, payload=payload_norm)
 
 
 @cl.action_callback("shopping_carousel")
