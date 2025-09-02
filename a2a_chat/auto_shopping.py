@@ -350,11 +350,9 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
             }
             
             logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
-            await cl.Message(content=f"[AutoShoppingPayment requests.post start] Full payment API URL={url}").send()
-            
+          
             async with httpx.AsyncClient(timeout=120.0) as client:
                 res = await client.post(url, json=payload)
-                await cl.Message(content=f"[AutoShoppingPayment requests.post finish] Status: {res.status_code}").send()
                 
                 if res and res.status_code == 200:
                     data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
@@ -371,16 +369,9 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                         logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
                         logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
                         
-                        await cl.Message(
-                            content=f"[transfer_url requests.post start] URL: {transfer_url}"
-                        ).send()
-                        
                         async with httpx.AsyncClient(timeout=120.0) as transfer_client:
                             transfer_res = await transfer_client.post(transfer_url, json=transfer_payload)
                             
-                            await cl.Message(
-                                content=f"[transfer_url requests.post finish] Status: {transfer_res.status_code}"
-                            ).send()
                             
                             if transfer_res and transfer_res.status_code == 200:
                                 transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
@@ -400,11 +391,9 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                                     transfer_error_msg += f" - Response text: {transfer_res.text}"
                                 
                                 logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-                                # await cl.Message(content=transfer_error_msg[:500]).send()  # 限制消息长度
                                 return False
                     except Exception as tf_pe:
                         logger.error(f"Auto transferFrom failed: {tf_pe}")
-                        # await cl.Message(content=f"Payment service error: {str(tf_pe)}").send()
                         return False
                     # --- END: Auto-call transferFrom ---
                 else:
@@ -421,7 +410,6 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                         error_msg += f" - Response text: {res.text}"
                     
                     logger.error(f"[AutoShoppingPayment] {error_msg}")
-                    # await cl.Message(content=error_msg[:500]).send()  # 限制消息长度
                     return False
         else:
             error_msg = "Skip calling payment service: "
@@ -431,10 +419,8 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                 if not payment_base:
                     error_msg += " and "
                 error_msg += "missing signature"
-            # await cl.Message(content=error_msg).send()
             return False
             
     except Exception as pe:
         logger.error(f"Auto execute-permit failed: {pe}")
-        # await cl.Message(content=f"Payment service error: {str(pe)}").send()
         return False

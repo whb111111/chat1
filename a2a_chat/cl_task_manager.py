@@ -105,37 +105,12 @@ async def submit_payment(user_id: str, order_id: str, chosen_product: dict, chos
 @cl.step(name="Order Completion", type="tool")
 async def complete_order(user_id: str, order_id: str, pay_status: str, chosen_product: dict, chosen_address: dict):
     """Actual order completion logic"""
-    if pay_status == True :
-        await update_order_status(user_id, order_id)
-        await render_payresult_ui("finish", chosen_address, chosen_product)
-    else:
-        await render_payresult_ui("failed",chosen_address, chosen_product)
-    """Order completed"""
-
-
-
-async def choisen_product_from_all(user_id: str, payload: dict):
     try:
-       try:
-          import chainlit as cl  # type: ignore
-          last_decision = cl.user_session.get("last_decision") if cl else None
-       except Exception:
-        last_decision = None
-        chosen_product = None
-       if last_decision and last_decision.get("chosen_id"):
-            # Reconstruct minimal 'chosen' dict from provided tool_output list
-          if isinstance(products, dict) and "items" in products:
-             products = products["items"]
-             for p in products or []:
-                 if str(p.get("id")) == str(last_decision.get("chosen_id")):
-                  chosen_product = p
-                  break
-             if not chosen_product:
-               # Fallback: first product
-                if isinstance(products, dict) and "items" in products:
-                    products = products["items"]
-                if products:
-                    chosen_product = products[0]
-       return chosen_product
+        if pay_status == True :
+            await update_order_status(user_id, order_id)
+            await render_payresult_ui("finish", chosen_address, chosen_product)
+        else:
+            await render_payresult_ui("failed",chosen_address, chosen_product)
+        """Order completed"""
     except Exception as e:
-        logger.error(f"choisen_product_from_all failed: {e}")
+      logger.error(f"complete_order failed: {e}")
