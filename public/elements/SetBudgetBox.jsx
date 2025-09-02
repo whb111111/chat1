@@ -115,7 +115,7 @@ export default function SetBudgetBox() {
       // --- END: Dynamic Nonce Fetching ---
 
       // 3. 组装 EIP-712 数据
-      const value = Math.floor(Number(budget) * 1e6); // USDC 6位小数
+      const value = Math.floor(Number(budget) * 100); // USDC 6位小数
   if (!deadlineAt) throw new Error("Please select a deadline");
   const selectedDate = new Date(deadlineAt);
   if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
@@ -263,12 +263,12 @@ export default function SetBudgetBox() {
     }
   }, [])
   useEffect(() => {
-    if (!waletAddress) return;
+    if (!waletAddress || !signature) return;
     startPollingOrderStatus()
     return () => {
 
     }
-  }, [waletAddress])
+  }, [waletAddress,signature])
 
 
 
