@@ -79,9 +79,9 @@ async def product_decision(user_id: str, session_id: str, user_query: str, paylo
 
     products =payload.get("items") or []
 
-    await auto_llm_decide_and_push(user_id, user_query, products)
+    chosen_product = await auto_llm_decide_and_push(user_id, user_query, products)
 
-    chosen_product = await choisen_product_from_all(user_id, products)
+    # chosen_product = await choisen_product_from_all(user_id, products)
     """商品决策完成"""
     return chosen_product
     

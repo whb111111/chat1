@@ -208,6 +208,7 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 				})
 				# Render the ShoppingProduct custom element using item_selection directly
 				await render_ui("product", payload)
+				return chosen
 			except Exception as e:
 				logger.error(f"Decision product build error: {e}")
 	except Exception as e:
