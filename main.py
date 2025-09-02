@@ -531,7 +531,7 @@ async def on_budget_signed(action: cl.Action):
                 # If the tool output indicates a need for a task plan, create one
                 cl.sleep(3)
                 logger.info(f"[TaskPlan] Executing all tasks for tool={tool_name}")
-                await execute_all_tasks()
+                await execute_all_tasks(user_id=user_id, session_id=user_id, payload=payload_norm)
 
 
 @cl.action_callback("shopping_carousel")

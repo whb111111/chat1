@@ -18,7 +18,7 @@ async def get_or_create_task_list():
 
     return user_task_list
 
-async def execute_all_tasks():
+async def execute_all_tasks(user_id: str, session_id: str, payload: dict):
     """执行所有任务的主函数"""
 
     user_task_list = await get_or_create_task_list()
@@ -31,7 +31,7 @@ async def execute_all_tasks():
     if len(tasks) > 0:
         tasks[0].status = cl.TaskStatus.RUNNING
         # await user_task_list.send()
-        result1 = await product_decision()
+        result1 = await product_decision(payload)
         tasks[0].status = cl.TaskStatus.DONE
         # await user_task_list.send()
     
@@ -39,7 +39,7 @@ async def execute_all_tasks():
     if len(tasks) > 1:
         tasks[1].status = cl.TaskStatus.RUNNING
         # await user_task_list.send()
-        result2 = await submit_order()
+        result2 = await submit_order(result1)
         tasks[1].status = cl.TaskStatus.DONE
         # await user_task_list.send()
     
@@ -47,7 +47,7 @@ async def execute_all_tasks():
     if len(tasks) > 2:
         tasks[2].status = cl.TaskStatus.RUNNING
         # await user_task_list.send()
-        result3 = await submit_payment()
+        result3 = await submit_payment(result2)
         tasks[2].status = cl.TaskStatus.DONE
         # await user_task_list.send()
     
@@ -55,32 +55,32 @@ async def execute_all_tasks():
     if len(tasks) > 3:
         tasks[3].status = cl.TaskStatus.RUNNING
         # await user_task_list.send()
-        result4 = await complete_order()
+        result4 = await complete_order(result3)
         tasks[3].status = cl.TaskStatus.DONE
         # await user_task_list.send()
     
     return user_task_list
 
 @cl.step(name="商品决策", type="tool")
-async def product_decision():
+async def product_decision(payload: dict):
     """实际的商品决策逻辑"""
     await cl.sleep(3)
     return "商品决策完成"
 
 @cl.step(name="订单提交", type="tool")
-async def submit_order():
+async def submit_order(payload: dict):
     """实际的订单提交逻辑"""
     await cl.sleep(4)
     return "订单提交完成"
 
 @cl.step(name="支付提交", type="tool")
-async def submit_payment():
+async def submit_payment(payload: dict):
     """实际的支付提交逻辑"""
     await cl.sleep(2)
     return "支付提交完成"
 
 @cl.step(name="订单完成", type="tool")
-async def complete_order():
+async def complete_order(payload: dict):
     """实际的订单完成逻辑"""
     await cl.sleep(3)
     return "订单完成"
