@@ -275,7 +275,7 @@ export default function SetBudgetBox() {
   return (
     <div className="flex flex-col items-start space-y-2 w-full">
       <div className="flex items-center space-x-2 w-full">
-        <span>Set Budget (USDT)</span>
+        <span>Set Budget</span>
         <Input
           type="number"
           value={budget}
