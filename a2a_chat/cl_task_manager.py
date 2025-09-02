@@ -67,7 +67,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
     if len(tasks) > 3:
         tasks[3].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
-        result4 = await complete_order(order_id, pay_status, chosen_product, chosen_address)
+        result4 = await complete_order(user_id, order_id, pay_status, chosen_product, chosen_address)
         tasks[3].status = cl.TaskStatus.DONE
         await user_task_list.send()
     
@@ -103,10 +103,10 @@ async def submit_payment(user_id: str, order_id: str, chosen_product: dict, chos
    
 
 @cl.step(name="订单完成", type="tool")
-async def complete_order(order_id: str, pay_status: str, chosen_product: dict, chosen_address: dict):
+async def complete_order(user_id: str, order_id: str, pay_status: str, chosen_product: dict, chosen_address: dict):
     """实际的订单完成逻辑"""
     if pay_status == True :
-        await update_order_status(order_id)
+        await update_order_status(user_id, order_id)
         await render_payresult_ui("finish", chosen_address, chosen_product)
     else:
         await render_payresult_ui("failed",chosen_address, chosen_product)

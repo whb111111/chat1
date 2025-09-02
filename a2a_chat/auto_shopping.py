@@ -250,7 +250,7 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 
 
 # update order pay status 
-async def update_order_status(order_id :str):
+async def update_order_status(user_id: str, order_id: str):
 	try:
 		logger.error(f"update_order_status order_id: {order_id}")
 		# 创建 ShoppingMall 实例
