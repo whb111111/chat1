@@ -196,7 +196,8 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 		if chosen:
 			try:
 				logger.info(f"mart_item_adapter chosen_id : {chosen["id"]};")
-				item_selection = ShoppingMall.mart_item_adapter(chosen["id"])
+				spu_id = chosen["id"]
+				item_selection = ShoppingMall.mart_item_adapter(str(spu_id))
 				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
 				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
 				payload = item_selection
