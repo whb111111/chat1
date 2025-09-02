@@ -355,6 +355,7 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
         elif ui_hint == "confirm":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=payload)]).send()
         elif ui_hint == "payment":
+            logger.info(f"Rendering UI with hint: payment, payload: {payload}")
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=payload)]).send()
         elif ui_hint == "order_list":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingOrderList", props=payload)]).send()
