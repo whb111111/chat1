@@ -30,34 +30,34 @@ async def execute_all_tasks():
     # 执行商品决策
     if len(tasks) > 0:
         tasks[0].status = cl.TaskStatus.RUNNING
-        await user_task_list.send()
+        # await user_task_list.send()
         result1 = await product_decision()
         tasks[0].status = cl.TaskStatus.DONE
-        await user_task_list.send()
+        # await user_task_list.send()
     
     # 执行订单提交
     if len(tasks) > 1:
         tasks[1].status = cl.TaskStatus.RUNNING
-        await user_task_list.send()
+        # await user_task_list.send()
         result2 = await submit_order()
         tasks[1].status = cl.TaskStatus.DONE
-        await user_task_list.send()
+        # await user_task_list.send()
     
     # 执行支付提交
     if len(tasks) > 2:
         tasks[2].status = cl.TaskStatus.RUNNING
-        await user_task_list.send()
+        # await user_task_list.send()
         result3 = await submit_payment()
         tasks[2].status = cl.TaskStatus.DONE
-        await user_task_list.send()
+        # await user_task_list.send()
     
     # 执行订单完成
     if len(tasks) > 3:
         tasks[3].status = cl.TaskStatus.RUNNING
-        await user_task_list.send()
+        # await user_task_list.send()
         result4 = await complete_order()
         tasks[3].status = cl.TaskStatus.DONE
-        await user_task_list.send()
+        # await user_task_list.send()
     
     return user_task_list
 
