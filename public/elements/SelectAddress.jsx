@@ -246,7 +246,7 @@ export default function SelectAddress() {
                 isShowLoading ? <Loading /> : <CardDescription className='p-0'>
                     {!(isAddNew) && (
                         <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
-                            <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
+                            <Label className="ShopLabelText ">Choose Recipient address or create one:</Label>
                             <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
@@ -284,14 +284,7 @@ export default function SelectAddress() {
                                 </DropdownMenuContent>
 
                             </DropdownMenu>
-                            <Button
-                                onClick={handleConfirm}
-                                disabled={isConfirmClicked}
-                                className='buyButton w-[160px] h-[40px] ml-auto'
-                                style={{ width: '160px', height: '40px' }}
-                            >
-                                {isConfirmClicked ? 'Confirmed' : 'Confirm'}
-                            </Button>
+
                         </div>
                     )}
                     {isAddNew && (
@@ -319,7 +312,7 @@ export default function SelectAddress() {
                             </div>
                             <div className="flex pt-[20px]">
                                 <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
-                                <Button onClick={handleCancleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '0' }}>Cancel</Button>
+                                <Button onClick={handleCancleSave} className='buyButton  h-[40px]' >Cancel</Button>
                             </div>
                         </>
                     )}
@@ -330,16 +323,23 @@ export default function SelectAddress() {
                         <>
                             <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
                             {selectedAddressDetails ? (
-                                <div style={{ padding: '16px 0 20px 0' }}>
+                                <div style={{ padding: '16px 0 0px 0' }}>
                                     <div className="shopRecipientDom">
-                                        <div className="userDom">
+                                        <div className="userDom" style={{marginBottom:'12px'}}>
                                             <span>{selectedAddressDetails.consignee}</span>
                                             <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
                                         </div>
-                                        <div className="addressDom">
+                                        <div className="addressDom" style={{marginBottom:'12px'}}>
                                             {selectedAddressDetails.addr}
                                         </div>
                                     </div>
+                                    <Button
+                                        onClick={handleConfirm}
+                                        disabled={isConfirmClicked}
+                                        className='buyButton w-[100px] h-[40px] ml-auto'
+                                    >
+                                        {isConfirmClicked ? 'Confirmed' : 'Confirm'}
+                                    </Button>
                                 </div>
                             ) : (
                                 <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
