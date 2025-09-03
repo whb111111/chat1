@@ -222,6 +222,7 @@ async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
 					 "Order": order.get("order_id") or "",
 					 "Product": product.get("name") or "",
 					 "Price": product.get("price") or "",
+					 "ImageUrl":product.get("image_url") or "",
 					 "username": order.get("username") or "",
 					 "Address":order.get("address") or "",
 					 "Mobile": order.get("mobile") or "",
