@@ -316,9 +316,7 @@ export default function SelectAddress() {
                             </div>
                         </>
                     )}
-
                     <br />
-
                     {!isAddNew && (
                         <>
                             <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
