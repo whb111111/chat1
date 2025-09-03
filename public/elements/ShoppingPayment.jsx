@@ -52,7 +52,7 @@ export default function ShoppingPayment() {
                       <Label className='ShopLabelValueText'>{order_id}</Label></p>
                     <p className="mb-1">
                       <div className="ShopLabelText">Payment</div>
-                      <Label className='ShopLabelValueText' >{payment_type}</Label></p>
+                      <Label className='ShopLabelValueText1' >{payment_type}</Label></p>
                   </div>
                 </>
               ) : (
