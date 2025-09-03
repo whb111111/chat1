@@ -25,7 +25,7 @@ class ShoppingMall:
     prefix: str = "mall_"
 
     @classmethod
-    def mart_item_adapter(spuId: str) -> dict[str, Any]:
+    def mart_item_adapter(cls, spuId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
         request_url = f"{MALL_ES_BASE_URL}/product/_search?q=spuId:{spuId}&pretty"

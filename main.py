@@ -240,7 +240,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 data = json.loads(data)
             if isinstance(data, dict):
                 spuId = data["spuId"]
-                item_selection = mart_item_adapter(spuId)
+                item_selection = ShoppingMall.item_adapter(spuId)
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
                 item_show_list = []
@@ -369,9 +369,6 @@ async def start(m: cl.Message):
         ).send()
         return
     user_id = user.identifier
-    
-   
-
     question = m.content
     # 新增：如果用户输入包含buy关键字，显示预算组件
     if "buy" in question.lower():
@@ -409,22 +406,6 @@ async def start(m: cl.Message):
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
-
-            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                # If the tool output indicates a need for a task plan, create one
-                payload = normalized.get("payload", {})
-                task_context = TaskContext(
-                    user_id=user_id,
-                    session_id=user_id,
-                    user_query=question,
-                    current_state={"tool_output": payload},
-                )
-                task_manager = get_task_manager(user_id)
-                plan = await task_manager.handle_mcp_tool_result(tool_name, payload, task_context)
-                if plan:
-                    logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
-
-
 
 async def render_register_address_ui(wallet_address : str):
      res = ShoppingMall.user_exists(wallet_address)
