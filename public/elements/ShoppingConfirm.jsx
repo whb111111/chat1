@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuGroup
 } from "@/components/ui/dropdown-menu";
-
+import { Loading } from '@/components/Loading';
 import axios from "axios";
 import { withPaymentInterceptor, decodeXPaymentResponse } from "x402-axios";
 import { createWalletClient, custom, publicActions } from "viem";
@@ -88,7 +88,7 @@ class X402MetaMaskClient {
 
 export default function ShoppingConfirm() {
   const { id, image_url, name, price, id_index, wallet_address, mall_account_name } = props;
-
+  const [showLoading, setshowLoading] = useState(true)
   const [txtEmail, setEmail] = useState('');
   const [txtPassword, setPassword] = useState('');
   const [txtRepassword, setRepassword] = useState('');
@@ -224,11 +224,14 @@ export default function ShoppingConfirm() {
           if (token) {
             localStorage.setItem('TOKEN', token)
           }
+          
         }
 
 
       }
-
+      setTimeout(() => {
+        setshowLoading(false)
+      }, 100);
       if (is_registered) {
         const res = await axios.post(BASE_MALL_URL + "/mall4cloud_user/ua/user/useraddrlist",
           { "walletAddress": wallet_address }, // 第二个参数：请求体数据
@@ -449,6 +452,8 @@ export default function ShoppingConfirm() {
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
       {
+         showLoading ? <Loading></Loading> : <>
+          {
         !isRegistered &&
         (
           <>
@@ -496,7 +501,7 @@ export default function ShoppingConfirm() {
                     <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
                   </div>
                   <div>
-                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>{price}</span>
+                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>¥{price}</span>
                   </div>
                 </div>
               </CardDescription>
@@ -656,5 +661,9 @@ export default function ShoppingConfirm() {
           </div>
         </>
       )}
+         
+         </>
+      }
+     
     </Card>)
 }

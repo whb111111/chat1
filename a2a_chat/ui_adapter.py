@@ -13,12 +13,12 @@ import logging
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
 from urllib.parse import urljoin
-from a2a_chat.task_manager import TaskContext, get_task_manager
 import json, os
 from json import JSONDecodeError
 import httpx
 
-from a2a_chat.a2a_client import request_a2a  # Add this import or adjust the path as needed
+from .a2a_client import request_a2a  # Add this import or adjust the path as needed
+from .cl_task_manager import execute_all_tasks
 
 from uuid import uuid4
 import redis
@@ -34,6 +34,13 @@ logger = logging.getLogger(__name__)
 
 VALID_UI_HINTS = {"carousel", "mart", "confirm", "payment", "order_list", "agent_list", "text"}
 
+REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
+REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
+REDIS_DB = os.environ.get("REDIS_DB", 0)
+
+redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
+
+
 # Optional legacy tool name -> ui_hint fallback map (will be phased out)
 LEGACY_TOOL_UI_MAP = {
     "get_recent_agents": "carousel",  # example placeholder
@@ -44,15 +51,6 @@ LEGACY_TOOL_UI_MAP = {
     "shopping_decision_results": "mart",
     "get_order_list": "order_list",
 }
-
-A2A_BASE_URL = os.getenv("A2A_BASE_URL")
-
-
-REDIS_HOST = os.environ.get("REDIS_HOST", "120.133.37.233")
-REDIS_PORT = os.environ.get("REDIS_PORT", 6379)
-REDIS_DB = os.environ.get("REDIS_DB", 0)
-
-redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, db=REDIS_DB, decode_responses=True)
 
 def _detect_ui_hint_from_output(output: Any) -> str | None:
     """Heuristic detection when upstream didn't set ui_hint.
@@ -75,8 +73,7 @@ def _detect_ui_hint_from_output(output: Any) -> str | None:
             return "carousel"
     return None
 
-
-es_base_url = os.getenv("ES_BASE_URL")
+es_base_url = os.getenv("MALL_ES_BASE_URL")
 threshold = 0.35
 
 async def query_products(keyword: str, field_list: Optional[list[str]] = None):
@@ -138,6 +135,7 @@ async def query_products(keyword: str, field_list: Optional[list[str]] = None):
         logger.error(f"HTTP request error occurred: {e}")
 
     return []
+
 
 def parse_agent_data(data_string: str):
     agents = []
@@ -205,29 +203,85 @@ def parse_agent_data(data_string: str):
 
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
-    try:
         base_url = MALL_API_BASE_URL
         result = ShoppingMall.session_aware(wallet_address=wallet_address).list_order()
+
         order_list = []
-        if result["status"] == "success":
-            logger.info(f"Order data: {result['data']['orders']}, type: {type(result['data']['orders'])}")
-            order_results = result["data"]["orders"]
-            for item in order_results:
-                track = json.loads(item["logistics_track"].replace("'", "\""))
-                details = Details(name=item["title"], image_url=urljoin(base_url, item["cover"]),
-                                 quantity=item["count"], order_time=item["order_time"],
-                                 amount=item["price"], status=item["status"])
-                if track:
-                    track = Track(time=track["time"], context=track["context"], ftime=track["ftime"], 
-                                 area_code=track["areaCode"], area_name=track["areaName"], status=track["status"])
-                logistics = Logistics(number=item["logistics_number"], name=item["logistics_name"], track=track)
-                receiver = Receiver(name=item["receiver_name"], address=item["receiver_address"], phone=item["receiver_phone"])
-                order = Order(id=item["order_number"], details=details, logistics=logistics, receiver=receiver)
-                order_list.append(json.loads(order.model_dump_json()))
+        if result['status'] == 'success':
+            logger.info(f"Order data: {result['data']}, type: {type(result['data'])}")
+            order_results = result['data']
+            
+            for order_data in order_results:
+                for item in order_data["orderItems"]:
+                    try:
+                        # 为每个订单项重新初始化 track 变量
+                        track_obj = None
+                        logistics_track = order_data.get("logisticsTrack")
+                        
+                        if logistics_track and isinstance(logistics_track, str):
+                            try:
+                                track_data = json.loads(logistics_track.replace("'", "\""))['data']
+                                if track_data and isinstance(track_data, list) and len(track_data) > 0:
+                                    first_track = track_data[0]
+                                    track_obj = Track(
+                                        time=first_track.get("time", ""), 
+                                        context=first_track.get("context", ""), 
+                                        ftime=first_track.get("ftime", ""),
+                                        area_code=first_track.get("areaCode", ""), 
+                                        area_name=first_track.get("areaName", ""), 
+                                        status=first_track.get("status", "")
+                                    )
+                            except (json.JSONDecodeError, KeyError, IndexError) as e:
+                                logger.warning(f"Failed to parse logistics track: {e}")
+                                track_obj = None
+
+                        logger.info(f"Order data1: {item.get('spuName', '')}, {item.get('pic', '')}, {item.get('count', 1)}, {item.get('shopCartTime', '')}, {item.get('price', '')}, {order_data.get('status', '')}")
+                        status_mapping = {
+                         6: "Pending Payment",
+                         1: "Pending Payment",
+                         2: "Paid",
+                         7: "Cancelled",
+                         3: "Delivered"
+                       }   
+
+                        order_status = order_data.get('status', '')
+                        details = Details(
+                            name=item.get("spuName", ""), 
+                            image_url=item.get("pic", ""),
+                            quantity=item.get("count", 1), 
+                            order_time=item.get("shopCartTime", ""),
+                            amount=item.get("price", ""), 
+                            status=status_mapping.get(order_status, "")
+                        )
+                        
+                        
+                        # 使用安全的get方法获取物流信息
+                        logistics = Logistics(
+                            number=order_data.get("deliveryNumber", ""),
+                            name=order_data.get("deliveryName", ""),
+                            track=track_obj
+                        )
+                        
+                        receiver = Receiver(
+                            name=order_data.get("consignee", ""),
+                            address=order_data.get("addr", ""),
+                            phone=order_data.get("mobile", "")
+                        )
+                        
+                        order = Order(
+                            id=str(order_data.get("orderId", "")),
+                            details=details,
+                            logistics=logistics,
+                            receiver=receiver
+                        )
+                        
+                        order_list.append(json.loads(order.model_dump_json()))
+                        
+                    except Exception as item_error:
+                        logger.error(f"Error processing order item: {item_error}")
+                        continue
+        logger.info(f"Order order_list: {order_list}")
         return "ShoppingOrderList", {"items": order_list}
-    except Exception as e:
-        logger.error(f"Failed to load order list: {e}")
-    return None, None
 
 def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list]:
     if search_results:
@@ -237,22 +291,23 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             if isinstance(data, str):
                 data = json.loads(data)
             if isinstance(data, dict):
-                id = data["id"]
+                id = data["spuId"]
                 item_selection = ShoppingMall.mart_item_adapter(id)
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
                 item_show_list = []
                 for item in data:
                     item_show_list.append({
-                        "id": item["id"],
-                        "name": item["title"],
-                        "image_url": item["cover"],
-                        "price": item["price"],
+                        "id": item["spuId"],
+                        "name": item["spuName"],
+                        "image_url": item["mainImgUrl"],
+                        "price": item["priceFee"],
                     })
                 return "ShoppingCarousel", {"items": item_show_list}
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None
+
 
 async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None) -> Dict[str, Any]:
     """Convert arbitrary tool output to unified {ui_hint, payload} structure.
@@ -288,7 +343,44 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                 agents = [a for a in raw_output if isinstance(a, dict)]
             payload = {"agents": agents}
             return {"ui_hint": "agent_list", "payload": payload}
-        
+
+        # Product name → search results (may become carousel or mart)
+        # if tool_name == "shopping_decision_results":
+        #     # "obtain_the_actual_product_name_to_search"
+        #     # Check if task management will handle this
+        #     try:
+                
+        #         logger.info(f"set_status_start user_id={user_id}")
+
+        #         redis_client.set(f"check_status_{user_id}", "finish")
+
+        #         logger.info(f"set_status_end={user_id}")
+
+        #         from .task_manager import TASK_PLANNING_TRIGGERS
+        #         if tool_name in TASK_PLANNING_TRIGGERS:
+        #             # Task management will handle the auto decision, just show the UI
+        #             logger.info(f"Task management will handle {tool_name}, showing UI only")
+        #     except ImportError:
+        #         pass  # Task management not available
+            
+        #     # Use local resolve function directly
+        #     element_name = None
+        #     props_obj: Dict[str, Any] | None = None
+        #     try:
+        #         element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
+        #     except Exception as e:  # pragma: no cover
+        #         logger.error(f"resolve_shopping_mall_search_results failed: {e}")
+
+        #     if element_name and props_obj:
+        #         # Map element name to ui_hint
+        #         if element_name == "ShoppingMart":
+        #             return {"ui_hint": "mart", "payload": props_obj}
+        #         if element_name == "ShoppingCarousel":
+        #             return {"ui_hint": "carousel", "payload": props_obj}
+        #     # fallback textual
+        #     logger.info(f"\nFallback to text for {tool_name}, {raw_output}")
+        #     # return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
+
         if tool_name == "get_order_list":
             # Use local resolve function directly
             if user_id:
@@ -341,18 +433,26 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     try:
                         element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
                     except Exception as e:  # pragma: no cover
-                        logger.error(f"resolve_shopping_mall_search_results failed: {e}")
+                        logger.error(f"resolve_shopping_mall_search_results failed: {e}")              
 
-                    task_context = TaskContext(
-                        user_id=user_id,
-                        session_id=user_id,
-                        user_query={"question": result_data["arguments"], "recipient_address": arguments["recipient_address"], "spend_quote": ["spend_quote"]},
-                        current_state={"tool_output": filtered_products},
-                    )
-                    task_manager = get_task_manager(user_id)
-                    plan = await task_manager.handle_mcp_tool_result("shopping_decision_results", filtered_products, task_context)
-                    if plan:
-                        logger.info(f"[TaskPlan] Started plan_id={plan.plan_id} for tool={tool_name}")
+                    shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
+                    session_id = shopping_mall.token
+                    user_query = result_data["arguments"]
+                    recipient_address = arguments["recipient_address"]
+                    logger.info(f"** Got recipient address: {recipient_address} from arguments")
+
+                    parts = recipient_address.split("-")
+                    user_address_info = {}
+                    if len(parts) == 3:
+                        user_address_info["addrid"] = parts[0]
+                        user_address_info["address"] = parts[1]
+                        user_address_info["mobile"] = parts[2]
+
+                    execution_payload = {
+                        "items": filtered_products,
+                        "user_select_address_info": user_address_info
+                    }
+                    await execute_all_tasks(user_id, session_id, user_query, execution_payload)
 
                     if element_name and props_obj:
                         # Map element name to ui_hint
@@ -365,7 +465,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     return {"ui_hint": "text", "payload": f"Failed to load JSON from a2a message: {e}"}
             except Exception as e:
                 logger.error(f"Failed to loads message to collect_info_to_invoke_agent: {e}")
-
+                return {"ui_hint": "text", "payload": f"Failed to loads message to collect_info_to_invoke_agent: {e}"}
         logger.info(f"No suitable tool results found.: {tool_name}")
         
     except Exception as e:  # pragma: no cover
@@ -398,6 +498,7 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
         elif ui_hint == "confirm":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=payload)]).send()
         elif ui_hint == "payment":
+            logger.info(f"Rendering UI with hint: payment, payload: {payload}")
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=payload)]).send()
         elif ui_hint == "order_list":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingOrderList", props=payload)]).send()
@@ -407,6 +508,10 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
             await cl.Message(content="", elements=[cl.CustomElement(name="SelectAddress", props=payload)]).send()
         elif ui_hint == "set_budget_box":
             await cl.Message(content="", elements=[cl.CustomElement(name="SetBudgetBox", props=payload)]).send()
+        elif ui_hint == "register_avatar":
+            await cl.Message(content="", elements=[cl.CustomElement(name="RegistAvatar", props=payload)]).send()
+        elif ui_hint == "order_show":
+            await cl.Message(content="", elements=[cl.CustomElement(name="OrderShow", props=payload)]).send()
         else:  # text
             content = payload.get("content") or payload.get("summary") or str(payload)
             await cl.Message(content=content).send()

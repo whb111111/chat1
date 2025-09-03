@@ -46,7 +46,14 @@ export default function ShoppingPayment() {
               </div>
               {payment_type == "usdc" ? (
                 <>
-                  <p className="font-bold">Payment:&nbsp;<Label>{payment_type}</Label></p>
+                 <div className='ShopMarkDesContent pb-3'>
+                    <p className="mb-1">
+                      <div className="ShopLabelText">Order No</div>
+                      <Label className='ShopLabelValueText'>{order_id}</Label></p>
+                    <p className="mb-1">
+                      <div className="ShopLabelText">Payment</div>
+                      <Label className='ShopLabelValueText' >{payment_type}</Label></p>
+                  </div>
                 </>
               ) : (
                 <>
@@ -119,6 +126,22 @@ export default function ShoppingPayment() {
                   </div>
                 </div>
               </div>
+              {/* <div className="ShopMarkTopInfo">
+                <div className='' style={{ marginRight: '16px' }}>
+                  <div className="ShopConfirmLabelText ">Name:</div>
+                  <div className="ShopMarkValueShow ">{username}</div>
+                </div>
+
+                <div>
+                  <div className="ShopConfirmLabelText ">Mobile Phone:</div>
+                  <div className="ShopMarkValueShow ">{mobile}</div>
+
+                </div>
+              </div>
+              <div className="ShopMarkBottomInfo " style={{ paddingTop: '20px' }}>
+                <div className="ShopConfirmLabelText ">Address:</div>
+                <div className="ShopMarkValueShow ">{address}</div>
+              </div> */}
             </CardDescription>
           </CardDescription>
         )}

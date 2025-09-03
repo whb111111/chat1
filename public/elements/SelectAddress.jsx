@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Loading } from '@/components/Loading';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     DropdownMenu,
@@ -19,18 +20,11 @@ import { v4 as uuidv4 } from 'uuid';
 
 export default function SelectAddress() {
     const { Token ,wallet_address} = props;
-    // const Token = 'ZDhkMWYzOGZmYjhmNDBiM2JiNWUyM2Q3ZmYzZmZlZTQxNzU2MTkxNzYyNjAxMA=='
-    // const wallet_address = '0xb180184D8F46f0a0bAa2FA937f038F9AEF2c3B0D'
     const BASE_MALL_URL = "https://avatar.sr007.com"
 
-    const [addresses, setAddresses] = useState([
-        {
-            id: "1",
-            name: "add1",
-            mobile: "123***3456",
-            desc: "beijing",
-        },
-    ])
+    const [isShowLoading, setisShowLoading] = useState(true)
+
+    const [addresses, setAddresses] = useState([])
     const [options, setOptions] = useState([]);
 
     const [selectedValue, setSelectedValue] = useState("")
@@ -46,7 +40,7 @@ export default function SelectAddress() {
     const [errors, setErrors] = useState({})
     const selectedAddressDetails = addresses.find((addr) => addr.addrId === selectedValue)
     const { sendMessage } = useChatInteract();
-
+    const [isConfirmClicked, setIsConfirmClicked] = useState(false) // 新增：跟踪确认按钮是否已点击
     // 获取地址信息
     const getAddressList = async () => {
         try {
@@ -63,6 +57,7 @@ export default function SelectAddress() {
                 )
             })
             if (response.ok && response.status === 200) {
+                setisShowLoading(false)
                 const result = await response.json();
                 const { data } = result
                 if (data && data.length !== 0) {
@@ -102,7 +97,7 @@ export default function SelectAddress() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    "Authorization": Token ? Token : localStorage.getItem('TOKEN')
+                    "Authorization": localStorage.getItem('TOKEN')
                 },
                 body: JSON.stringify(
                     Params
@@ -112,17 +107,12 @@ export default function SelectAddress() {
                 const result = await response.json();
                 console.log(result, 'add成功');
                 const { data } = result
+                 // 重新获取地址列表
+                await getAddressList();
+
                 setSelectedValue(data.addrId);
                 setSelectedLabel(data.addr);
-                callAction({
-                    name: "SelectAddress",
-                    payload: {
-                        username:data.consignee,
-                        address: data.addr,
-                        mobile:  data.mobile,
-                        userid:data.userId
-                    }
-                });
+
 
             } else {
                 throw new Error('Network response was not ok');
@@ -141,6 +131,7 @@ export default function SelectAddress() {
         setSelectedValue(value)
         setSelectedLabel(label)
         setIsOpen(false)
+        setIsConfirmClicked(false) // 切换地址时重置确认按钮状态
         setTxtName('');
         setTxtAddress('');
         setTxtMobile('');
@@ -221,7 +212,9 @@ export default function SelectAddress() {
         const username = selectedAddressDetails.consignee
         const address = selectedAddressDetails.addr
         const mobile = selectedAddressDetails.mobile
-        address_info = `The shopping recipient address is: ${username}-${address}-${mobile}`
+        const addrid = selectedAddressDetails.addrId
+
+        address_info = `The shopping recipient address is: ${addrid}-${address}-${mobile}`
         const message = {
           threadId: '',
           id: uuidv4(),
@@ -231,13 +224,27 @@ export default function SelectAddress() {
           createdAt: new Date().toISOString(),
           metadata: { location: window.location.href }
         };
+
+        //  callAction({
+        //             name: "SelectAddress",
+        //             payload: {
+        //                 addrid:addrid,
+        //                 username:username,
+        //                 address: address,
+        //                 mobile:  mobile
+        //             }
+        //         });
+
+        setIsConfirmClicked(true) // 设置确认按钮已点击
+
         sendMessage(message, []);
     }
 
     return (
         <div className="">
-            <CardDescription className='p-0'>
-                {!(isAddNew || isConfirm) && (
+            {
+                isShowLoading ?  <Loading /> :   <CardDescription className='p-0'>
+                {!(isAddNew ) && (
                     <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
                         <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
                         <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
@@ -277,7 +284,14 @@ export default function SelectAddress() {
                             </DropdownMenuContent>
 
                         </DropdownMenu>
-                        <Button onClick={handleConfirm} className='buyButton w-[160px] h-[40px] ml-auto' style={{ width: '160px', height: '40px' }}>Confirm</Button>
+                        <Button 
+                            onClick={handleConfirm} 
+                            disabled={isConfirmClicked}
+                            className='buyButton w-[160px] h-[40px] ml-auto' 
+                            style={{ width: '160px', height: '40px' }}
+                        >
+                            {isConfirmClicked ? 'Confirmed' : 'Confirm'}
+                        </Button>
                     </div>
                 )}
                 {isAddNew && (
@@ -333,6 +347,8 @@ export default function SelectAddress() {
                     </>
                 )}
             </CardDescription>
+            }
+          
 
 
         </div>

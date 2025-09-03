@@ -140,7 +140,7 @@ async def mall_user_register(request: Request):
         password = data["password"]
         
         user_exists_resp = ShoppingMall.user_exists(wallet_address=wallet_address)
-        if user_exists_resp["status"] == "success":
+        if user_exists_resp["status"] == "success" and user_exists_resp["data"]["userId"] is not None:
             return {"status": "failed", "msg": f"User: {email} already exists."}
         
         session_state = ShoppingMall.session_aware(wallet_address=wallet_address, username=email, password=password)
@@ -200,5 +200,42 @@ async def create_user_address(request: Request):
             return {"status": "failed", "msg": res["msg"]}
     except Exception as e:
         logger.error(f"Failed to request to create user address.")
+
+@app.put("/front/set_status")
+async def set_frontcomp_status(request: Request):
+    try:
+        data = await request.json()
+        wallet_address = data.get("wallet_address")
+        status = data.get("status")
+        
+        if not wallet_address:
+            return JSONResponse({"error": "wallet_address is required"}, status_code=400)
+        
+        logger.info(f"check_status by wallet_address: {wallet_address}")
+        await redis_client.set(f"check_status_{wallet_address}", status or "")
+        logger.info(f"check_status status: {status}")
+        
+        return {"success": True}
+    except Exception as e:
+        logger.error(f"Failed to set_frontcomp_status errors: {e}")
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+@app.get("/front/get_status")
+async def get_frontcomp_status(request: Request):
+    status_value = None
+    try:
+        wallet_address = request.query_params.get("wallet_address")
+        
+        if not wallet_address:
+            return JSONResponse({"error": "wallet_address is required"}, status_code=400)
+        
+        logger.info(f"check_status by wallet_address: {wallet_address}")
+        status_value = await redis_client.get(f"check_status_{wallet_address}")
+        logger.info(f"check_status status: {status_value}")
+        
+        return {"status": status_value}
+    except Exception as e:
+        logger.error(f"Failed to get_frontcomp_status errors: {e}")
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 mount_chainlit(app=app, target="main.py", path="/")

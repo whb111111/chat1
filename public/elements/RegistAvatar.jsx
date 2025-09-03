@@ -39,7 +39,6 @@ export default function RegistAvatar() {
                             localStorage.setItem('TOKEN', token)
                             setuserAvatarInfo(nickName)
                             setisRegister(true)
-
                         }
                     } else { //没有注册商城
 
@@ -76,15 +75,32 @@ export default function RegistAvatar() {
                 const result = await response.json();
                 console.log(result, '登录成功');
                 if (result && result.data) {
-                    const { uid, userId, userName } = result.data
+                    const { uid, userId, userName,token } = result.data
+                    localStorage.setItem('TOKEN', result.data.token)
                     callAction({
                         name: "RegistAvatar",
                         payload: {
                             username: userName,
                             uid: uid,
-                            userid: userId
+                            userid: userId,
+                            token: token,
+                            source:"login"
                         }
                     });
+                
+                const saveParams = {
+                  "userId": result.data["userId"],
+                  "token": token
+                }
+                 const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/chatsavetoken`, {
+                  method: 'POST',
+                   headers: {
+                    'Content-Type': 'application/json',
+                   },
+                    body: JSON.stringify(
+                    saveParams
+                )})
+                console.log(response,'保存token')
                 }
 
             } else {
@@ -103,6 +119,9 @@ export default function RegistAvatar() {
                 "userName": txtEmail.trim(),
                 "password": txtPassword.trim()
             }
+
+           
+
             const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/chatregister`, {
                 method: 'POST',
                 headers: {
@@ -115,14 +134,15 @@ export default function RegistAvatar() {
             if (response.ok && response.status === 200) {
                 const result = await response.json();
                 console.log(result, '注册');
-                if (result && result.data) {
+                if (result && result.code=="00000" &&　result.data) {
                     const { accessToken } = result.data
                     setisRegister(true)
-                    localStorage.setItem('TOKEN', accessToken)
+                    //localStorage.setItem('TOKEN', accessToken)
                     userToLogin(txtEmail.trim(), txtPassword.trim())
                     setuserAvatarInfo(txtEmail)
+                } else {
+                    setErrors({ email: "Username already exists, please use a different email" });
                 }
-
 
             } else {
                 throw new Error('Network response was not ok');
@@ -149,7 +169,30 @@ export default function RegistAvatar() {
             return;
         }
         setErrors({});
-        userToRegist()
+         const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/get_info_wallet_address`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(
+                    { walletAddress: wallet_address }
+                )
+            })
+            if (response.ok && response.status === 200) {
+                const result = await response.json();
+                console.log(result, 'chaxun');
+                if (result && result.data) {
+                    const { data } = result
+                    const { token, userId, nickName } = data
+                    if (userId) {//商城注册成功了
+                        console.log("已注册：userid"+userId);
+                    } else {
+                        userToRegist()
+                    }
+                }
+            }
+        
+        
     }
 
     const handleEmail = (e) => {
@@ -190,13 +233,13 @@ export default function RegistAvatar() {
                             <div className="ShopMarkTopInfo">
                                 <div style={{ marginRight: '16px' }}>
                                     <Label htmlFor="txtPassword" className="ShopConfirmLabelText">Password:</Label>&nbsp;
-                                    <Input id="txtPassword" style={{}} value={txtPassword} onChange={handlePassword} required />
+                                    <Input id="txtPassword" type="password" style={{}} value={txtPassword} onChange={handlePassword} required />
                                     {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
 
                                 </div>
                                 <div>
                                     <Label htmlFor="txtRepassword" className="ShopConfirmLabelText">Re-Password:</Label>&nbsp;
-                                    <Input id="txtRepassword" style={{}} value={txtRepassword} onChange={handleRepassword} required />
+                                    <Input id="txtRepassword" type="password" style={{}} value={txtRepassword} onChange={handleRepassword} required />
                                     {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} {/* Display error */}
 
                                 </div>
@@ -210,7 +253,7 @@ export default function RegistAvatar() {
             {
                 isRegister && <>
 
-                    <Label className="font-bold" style={{ padding: '20px 0', display: 'inline-block' }}>hello~ {userAvatarInfo}</Label>&nbsp;&nbsp;
+             
                 </>
             }
         </div>

@@ -34,6 +34,9 @@ from langchain_core.messages import (
     AnyMessage
 )
 
+# Import task manager
+from a2a_chat.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+
 load_dotenv()
 
 class ChatInput(BaseModel):
@@ -110,19 +113,19 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
 
     if user_id not in tool_call_store:
         tool_call_store[user_id] = []
-    if chat_profile and chat_profile == "DeepSeek-R1":
-        model = ChatOpenAI(model="deepseek-chat", base_url=model_base_url, api_key=model_api_key)
-    elif chat_profile and chat_profile == "GPT-4o":
-        model = ChatOpenAI(model="gpt-4o", base_url=openai_model_base_url, api_key=openai_model_api_key)
-    elif chat_profile and chat_profile == "gpt-oss-120b":
-        # Shortcut to use Cerebras 120B model explicitly via chat_profile
-        model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key, max_retries=1)
-    elif chat_profile and chat_profile == "qwen-3-coder-480b":
-        # Shortcut to use Cerebras 120B model explicitly via chat_profile
-        model = ChatOpenAI(model="qwen-3-coder-480b", base_url=cerebras_base_url, api_key=cerebras_api_key)
-    else:
-        # Fallback to default model configuration
-        model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
+    # if chat_profile and chat_profile == "DeepSeek-R1":
+    #     model = ChatOpenAI(model="deepseek-chat", base_url=model_base_url, api_key=model_api_key)
+    # elif chat_profile and chat_profile == "GPT-4o":
+    #     model = ChatOpenAI(model="gpt-4o", base_url=openai_model_base_url, api_key=openai_model_api_key)
+    # elif chat_profile and chat_profile == "gpt-oss-120b":
+    #     # Shortcut to use Cerebras 120B model explicitly via chat_profile
+    #     model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key, max_retries=1)
+    # elif chat_profile and chat_profile == "qwen-3-coder-480b":
+    #     # Shortcut to use Cerebras 120B model explicitly via chat_profile
+    #     model = ChatOpenAI(model="qwen-3-coder-480b", base_url=cerebras_base_url, api_key=cerebras_api_key)
+    # else:
+    #     # Fallback to default model configuration
+    #     model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
     model = ChatGoogleGenerativeAI(model='gemini-2.0-flash-lite')
 
     # logger.info(f"Using model: {model.model_name} with profile: {chat_profile}")
@@ -156,6 +159,11 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
         elif event_type == "on_tool_end":
             tool_name = event.get("name")
             tool_output = event['data'].get('output')
+        
+            # Defer task planning until AFTER UI rendering so user sees list first
+            # needs_task_plan = tool_name in TASK_PLANNING_TRIGGERS
+            # if needs_task_plan:
+            #     logger.info(f"Deferring task planning for tool {tool_name} until after UI render")
 
             # Store tool call (with flag) for UI rendering phase in main.on_message
             tool_call_store[user_id].append({
