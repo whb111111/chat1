@@ -200,10 +200,8 @@ async def start(m: cl.Message):
         logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
         while tool_calls_queue:
             tool_info = tool_calls_queue.pop(0)
-            tool_name, tool_output, needs_task_plan = (
-                tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
-            )
-            logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
+            tool_name, tool_output = tool_info["name"], tool_info["output"]
+            logger.info(f"[ToolRenderQueue] Rendering tool={tool_name}")
             normalized = await normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
 
             try:

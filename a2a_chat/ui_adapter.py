@@ -254,11 +254,6 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             logger.error(f"Failed to load search result content: {e}")
     return None, None
 
-
-
-
-
-
 async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None) -> Dict[str, Any]:
     """Convert arbitrary tool output to unified {ui_hint, payload} structure.
 
@@ -314,10 +309,27 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                 _, result = await request_a2a(message, store_key)
                 try:
                     result_data = json.loads(result)
-
+                    for message_category in result_data:
+                        if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT", "BYPASS"]:
+                            content = result_data[message_category]
+                            if message_category == "PROVIDE_ADDRESS":
+                                await render_ui(ui_hint="text", payload={"content": content})
+                                shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
+                                return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
+                            elif message_category == "PROVIDE_AMOUNT":
+                                await render_ui(ui_hint="text", payload={"content": content})
+                                return {"ui_hint": "set_budget_box", "payload": {}}
+                            elif message_category == "BYPASS":
+                                await render_ui(ui_hint="text", payload={"content": content})
+                                return
+                            
                     redis_client.delete(store_key)
                     logger.info(f"Deleting last stored A2A context session by key: {store_key}")
                     
+                    content = result_data["message"]
+                    logger.info(f"** last confirm message: {content}")
+                    await render_ui(ui_hint="text", payload={"content": content})
+
                     arguments = json.loads(result_data["arguments"])
                     logger.info(f"** arguments: {arguments}")
                     
@@ -334,7 +346,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     task_context = TaskContext(
                         user_id=user_id,
                         session_id=user_id,
-                        user_query={"question": question, "recipient_address": arguments["recipient_address"], "spend_quote": ["spend_quote"]},
+                        user_query={"question": result_data["arguments"], "recipient_address": arguments["recipient_address"], "spend_quote": ["spend_quote"]},
                         current_state={"tool_output": filtered_products},
                     )
                     task_manager = get_task_manager(user_id)
@@ -349,12 +361,8 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                         if element_name == "ShoppingCarousel":
                             return {"ui_hint": "carousel", "payload": props_obj}
                 except JSONDecodeError:
-                    shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
-                    if result == "PROVIDE_ADDRESS":
-                        return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
-                    elif result == "PROVIDE_AMOUNT":
-                        return {"ui_hint": "set_budget_box", "payload": {}}
-                    return {"ui_hint": result, "payload": {"items": {"response": result}}}
+                    logger.error(f"Failed to load JSON from a2a message: {e}")
+                    return {"ui_hint": "text", "payload": f"Failed to load JSON from a2a message: {e}"}
             except Exception as e:
                 logger.error(f"Failed to loads message to collect_info_to_invoke_agent: {e}")
 
@@ -380,7 +388,6 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
     ui_hint = ui_hint or "text"
     payload = payload or {}
     logger.info(f"Rendering UI with hint: {ui_hint}, payload: {payload}")
-
     try:
         if ui_hint == "carousel":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingCarousel", props=payload)]).send()

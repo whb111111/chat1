@@ -16,6 +16,8 @@ from langgraph.graph.message import MessagesState
 from langgraph.graph import StateGraph, START, END
 
 from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
+
 
 from pydantic import BaseModel
 
@@ -31,9 +33,6 @@ from typing import (
 from langchain_core.messages import (
     AnyMessage
 )
-
-# Import task manager
-from a2a.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
 
 load_dotenv()
 
@@ -55,8 +54,7 @@ cerebras_api_key = os.getenv("CEREBRAS_API_KEY")
 proxy_base_url = os.getenv("PROXY_BASE_URL")
 proxy_key = os.getenv("PROXY_KEY")
 
-model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
-
+# model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key,extra_body={"chat_template_kwargs": {"thinking": False}})
 store = []
 
 @dataclass
@@ -74,14 +72,14 @@ mcp_config = {
             "url": "http://127.0.0.1:8011/sse",
             "transport": "sse"
         },
-        # "agents_search": {
-        #     "url": "http://127.0.0.1:8012/sse",
-        #     "transport": "sse"
-        # },
-        # "mail_agent": {
-        #     "url": "http://127.0.0.1:8013/sse",
-        #     "transport": "sse"
-        # }
+        "agents_search": {
+            "url": "http://127.0.0.1:8012/sse",
+            "transport": "sse"
+        },
+        "mail_agent": {
+            "url": "http://127.0.0.1:8013/sse",
+            "transport": "sse"
+        }
     }
 }
 
@@ -98,7 +96,12 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     
     # Enhanced prompt for better shopping intent understanding
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a helpful assistant with access to powerful tools."),
+        (
+            "system",
+            """You are a helpful assistant with access to powerful tools.
+               You can help user finish buying product flow when mentioned about it.
+            """.strip(),
+        ),
         ("human", "{input}"),
         ("user", "{messages}"),
         MessagesPlaceholder(variable_name="chat_history"),
@@ -114,11 +117,15 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     elif chat_profile and chat_profile == "gpt-oss-120b":
         # Shortcut to use Cerebras 120B model explicitly via chat_profile
         model = ChatOpenAI(model="gpt-oss-120b", base_url=cerebras_base_url, api_key=cerebras_api_key, max_retries=1)
+    elif chat_profile and chat_profile == "qwen-3-coder-480b":
+        # Shortcut to use Cerebras 120B model explicitly via chat_profile
+        model = ChatOpenAI(model="qwen-3-coder-480b", base_url=cerebras_base_url, api_key=cerebras_api_key)
     else:
         # Fallback to default model configuration
         model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
+    model = ChatGoogleGenerativeAI(model='gemini-2.0-flash-lite')
 
-    logger.info(f"Using model: {model.model_name} with profile: {chat_profile}")
+    # logger.info(f"Using model: {model.model_name} with profile: {chat_profile}")
 
     agent = create_tool_calling_agent(llm=model, tools=tools, prompt=prompt)
     agent_executor = RunnableWithMessageHistory(
@@ -131,6 +138,9 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
 
 async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecutor):
     input_store[user_id] = state["input"]
+    # 打印系统提示词和用户输入
+    logger.info(f"[System Prompt] You are a helpful assistant with access to powerful tools.")
+    logger.info(f"[User Input] {state['input']}")
     async for event in agent_executor.astream_events(input=state):
         event_type = event.get("event")
         data = event.get("data", {})
@@ -147,16 +157,10 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
             tool_name = event.get("name")
             tool_output = event['data'].get('output')
 
-            # Defer task planning until AFTER UI rendering so user sees list first
-            needs_task_plan = tool_name in TASK_PLANNING_TRIGGERS
-            if needs_task_plan:
-                logger.info(f"Deferring task planning for tool {tool_name} until after UI render")
-
             # Store tool call (with flag) for UI rendering phase in main.on_message
             tool_call_store[user_id].append({
                 "name": tool_name,
-                "output": tool_output,
-                "needs_task_plan": needs_task_plan
+                "output": tool_output
             })
             logger.info(f"Stream Chat Tool result -> name: {tool_name}; output: \n{tool_output}")
         

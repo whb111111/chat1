@@ -10,14 +10,13 @@ import os
 import json
 import requests
 from urllib.parse import urljoin
+import re
 
-from langchain_openai import OpenAI
-from openai import OpenAI  # type: ignore
+from langchain_openai import ChatOpenAI
 
 from log import logger
 import chainlit as cl  # type: ignore
 from shopping_mall import ShoppingMall  # type: ignore
-import redis
 from .ui_adapter import render_ui
 
 from main import redis_client
@@ -29,10 +28,17 @@ DECISION_MODEL_API_KEY = os.getenv("MODEL_API_KEY")
 decision_client = None
 if DECISION_MODEL_API_KEY:
     try:
-        decision_client = OpenAI(api_key=DECISION_MODEL_API_KEY, base_url=DECISION_MODEL_BASE_URL)
+        decision_client = ChatOpenAI(model=DECISION_MODEL_NAME, api_key=DECISION_MODEL_API_KEY, base_url=DECISION_MODEL_BASE_URL)
     except Exception as e:
         logger.error(f"Failed to init decision model client: {e}")
 
+marker = "[[DECISION]]"
+
+def find_decision(content: str) -> str:
+    for line in content.splitlines():
+        if line and line.startswith(marker):
+            return line[len(marker):]
+    return None
 
 async def auto_llm_decide_and_push(user_id: str, user_query: dict[str, Any], products: list[dict[str, Any]]):
 	"""Recommend a product without automatic ordering; returns natural language summary + action button.
@@ -51,11 +57,8 @@ async def auto_llm_decide_and_push(user_id: str, user_query: dict[str, Any], pro
 		if len(products) > 30:
 			products = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[:30]
 		# Heuristic if no model client
-		if not decision_client:
-			chosen = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
-			explanation = "(No model: heuristic = lower price + higher inventory)"
-		else:
-			system_prompt = """You are a shopping decision assistant.
+		
+		system_prompt = """You are a shopping decision assistant.
 Goal: ALWAYS select EXACTLY ONE best product from the provided candidates (NO clarification requests; you must decide with available info).
 
 OUTPUT = TWO PARTS in ONE assistant message:
@@ -87,126 +90,50 @@ User wants high‑waist flare jeans with budget <=120. Item 147 offers best styl
 
 STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap output in markdown fences.
 """
-			question = user_query["question"]
-			logger.info(f"** Got question: {question} from user_query.")
-			payload = {"user_query": question, "candidates": products}
-			messages = [
-				{"role": "system", "content": system_prompt},
-				{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}
-			]
-			raw = ""
-			natural_msg = cl.Message(content="")
-			marker = "[[DECISION]]"
-			marker_len = len(marker)
-			marker_progress = 0
-			marker_found = False
-			show_debug = os.getenv("SHOW_DECISION_MARKER") == "1"
-			try:
-				stream = decision_client.chat.completions.create(
-					model=DECISION_MODEL_NAME,
-					messages=messages,
-					temperature=0.15,
-					stream=True
-				)
-				out_buffer: list[str] = []
-				for chunk in stream:
-					try:
-						delta = chunk.choices[0].delta
-						piece = getattr(delta, 'content', None)
-						if not piece:
-							continue
-						raw += piece
-						if marker_found:
-							continue
-						for ch in piece:
-							if marker_found:
-								break
-							if ch == marker[marker_progress]:
-								marker_progress += 1
-								if marker_progress == marker_len:
-									marker_found = True
-									break
-								continue
-							else:
-								if marker_progress > 0:
-									out_buffer.append(marker[:marker_progress])
-								marker_progress = 0
-								if ch == marker[0]:
-									marker_progress = 1
-									continue
-								out_buffer.append(ch)
-						if out_buffer and not marker_found:
-							segment = ''.join(out_buffer)
-							await natural_msg.stream_token(segment)
-							out_buffer.clear()
-						if len(raw) > 25000:
-							break
-					except Exception as ie:
-						logger.error(f"Decision streaming chunk error: {ie}")
-				if not marker_found and marker_progress > 0:
-					await natural_msg.stream_token(marker[:marker_progress])
-				await natural_msg.send()
-				if show_debug and marker_found:
-					await cl.Message(content=f"[DEBUG] RAW DECISION:\n{raw}").send()
-			except Exception as se:
-				logger.error(f"Decision streaming failed, fallback to non-stream: {se}")
-				try:
-					resp = decision_client.chat.completions.create(model=DECISION_MODEL_NAME, messages=messages, temperature=0.15)
-					raw = resp.choices[0].message.content or ""
-					idx = raw.find(marker)
-					if idx != -1 and not show_debug:
-						await cl.Message(content=raw[:idx]).send()
-					else:
-						await cl.Message(content=raw).send()
-				except Exception as e2:
-					logger.error(f"Decision non-stream fallback failed: {e2}")
-					raw = ""
-			decision_json: dict[str, Any] = {}
-			try:
-				m_idx = raw.find(marker)
-				if m_idx != -1:
-					after = raw[m_idx + len(marker):].lstrip()
-					if after.startswith('{'):
-						brace = 0
-						collected: list[str] = []
-						for ch in after:
-							collected.append(ch)
-							if ch == '{':
-								brace += 1
-							elif ch == '}':
-								brace -= 1
-								if brace == 0:
-									break
-						json_str = ''.join(collected)
-						decision_json = json.loads(json_str)
-			except Exception as pe:
-				logger.error(f"Decision marker JSON parse error: {pe};")
+		question = user_query["question"]
+		logger.info(f"** Got question: {question} from user_query.")
+		payload = {"user_query": question, "candidates": products}
+		messages = [
+			{"role": "system", "content": system_prompt},
+			{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}
+		]
+		raw_output = ""
+		for chunk in decision_client.stream(messages):
+			raw_output += chunk.content
+		
+		item_selection = products[0]
+		explanation = "(Model output invalid/missing id -> heuristic)"
+		decision = find_decision(raw_output)
+		natural_msg = re.sub(r"\[\[\DECISION\]\].*", "", raw_output, flags=re.DOTALL)
+		await render_ui(ui_hint="text", payload={"content": natural_msg})
+		
+		decision_json = {}
+		try:
+			decision_json = json.loads(decision)
 			explanation = decision_json.get("analysis") if decision_json else None
 			chosen_id = decision_json.get("chosen_id") if decision_json else None
-			chosen = None
 			if isinstance(chosen_id, (int, str)):
 				chosen = next((p for p in products if str(p.get("id")) == str(chosen_id)), None)
 			if not chosen:
 				chosen = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
-				explanation = (explanation or "") + " (Model output invalid/missing id -> heuristic)"
-		if chosen:
-			try:
+				explanation = explanation
+			if chosen:
 				item_selection = ShoppingMall.mart_item_adapter(chosen["id"])
 				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
 				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
 				payload = item_selection
-				cl.user_session.set("last_decision", {
-					"chosen_id": item_selection.get("id"),
-					"analysis": explanation,
-					"raw": decision_json if 'decision_json' in locals() else None
-				})
-				# Render the ShoppingProduct custom element using item_selection directly
-				await render_ui("product", payload)
-			except Exception as e:
-				logger.error(f"Decision product build error: {e}")
+		except Exception as pe:
+			logger.error(f"Decision marker JSON parse error: {pe};")
+
+		cl.user_session.set("last_decision", {
+			"chosen_id": item_selection.get("id"),
+			"analysis": explanation,
+			"raw": decision_json
+		})
+		# Render the ShoppingProduct custom element using item_selection directly
+		await render_ui("product", payload)
 	except Exception as e:
 		logger.error(f"auto_llm_decide_and_push error: {e}")
-
 
 async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], chosen: dict[str, Any]):
 	"""Create an order automatically for the chosen item and push order info to user."""
@@ -243,7 +170,7 @@ async def auto_create_order_and_push(user_id: str, user_query: dict[str, Any], c
 			_msg = cl.Message(content="")
 			for _line in _full_text.split('\n'):
 				await _msg.stream_token(_line + '\n')
-			await _msg.send()			
+			await _msg.send()
 			# Auto-call execute-permit backend to create payment and render payment UI
 			try:
 				payment_base = os.getenv("PAYMENT_API_BASE_URL")
