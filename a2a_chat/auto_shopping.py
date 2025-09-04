@@ -352,7 +352,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
             
             logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
           
-            async with httpx.AsyncClient(timeout=120.0) as client:
+            async with httpx.AsyncClient(timeout=300.0) as client:
                 res = await client.post(url, json=payload)
                 
                 if res and res.status_code == 200:
@@ -370,7 +370,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                         logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
                         logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
                         
-                        async with httpx.AsyncClient(timeout=120.0) as transfer_client:
+                        async with httpx.AsyncClient(timeout=300.0) as transfer_client:
                             transfer_res = await transfer_client.post(transfer_url, json=transfer_payload)
                             
                             
