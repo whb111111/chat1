@@ -240,6 +240,36 @@ class ShoppingMall:
         return ShoppingMall._handle_request(name="create_order", method="post", url_path="/mall4cloud_order/a/order/ua/confirm_submit", 
             payload=payload, content_type="application/json", token=self.token)
     
+
+    def create_order_manual(self, address_name: str, address: str, mobile: str, product_id: int, quantity: int) -> dict[str, Any]:
+        resp_address = self.list_user_address()
+        default_address = None
+        for address in resp_address["data"]:
+            if address["consignee"] == address_name:
+                default_address = address
+                break
+        if not default_address:
+            resp_address = self.create_user_address(address_name, address, mobile)
+            default_address = resp_address["data"]
+        resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
+
+        logger.info(f"=== resp_spu: {resp_spu}")
+
+        payload = {
+            "shopCartItem":{
+                "spuId": product_id,
+                "skuId": resp_spu["data"]["skus"][0]["skuId"],
+                "count":1,
+                "shopId":324
+            },
+            "userId": self.user_id,
+            "dvyType": 1,
+            "addrId": default_address["addrId"]
+        }
+        return ShoppingMall._handle_request(name="create_order", method="post", url_path="/mall4cloud_order/a/order/ua/confirm_submit", 
+            payload=payload, content_type="application/json", token=self.token)
+    
+
     def update_order(self, order_id: str) -> dict[str, Any]:
         return ShoppingMall._handle_request(name="update_order", method="post", payload={"orderIds":[order_id]},
                                              url_path=f"/mall4cloud_payment/pay/paySuccess", token=self.token)
