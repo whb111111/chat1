@@ -56,7 +56,7 @@ async function switchToSepolia(ethereum) {
   }
 }
 const LoadingSpinner = ({ size = "w-4 h-4" }) => (
-  <div className={`animate-spin rounded-full border-2 border-gray-300 border-t-blue-600 ${size}`}></div>
+  <div className={`animate-spin rounded-full border-2 border-black-300 border-t-blue-600 ${size}`}></div>
 );
 export default function SetBudgetBox() {
   const [budget, setBudget] = useState("");
@@ -179,7 +179,8 @@ export default function SetBudgetBox() {
       console.log('EIP-2612 Permit Signature:', signatureStr);
       //Update status
       updateOrderStatus(accounts[0])
-      // Parse signature
+      setorderStatus('start')
+      // 解析签名
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
       const v = parseInt(signatureStr.slice(130, 132), 16);
@@ -331,7 +332,9 @@ export default function SetBudgetBox() {
       {
         orderStatus === 'start' ?
           <div className="buttonDom">
-            <Button className="ml-auto">  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button>
+            <Button className="ml-auto" disabled >  
+              {/* <LoadingSpinner size="w-4 h-4" /> */}
+               Pending...</Button>
           </div>
 
           : orderStatus === 'finish' ? <>
