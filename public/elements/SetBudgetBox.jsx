@@ -303,7 +303,7 @@ export default function SetBudgetBox() {
       {
         orderStatus === 'start' ?
           <div className="buttonDom">
-            <Button className="ml-auto">  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button>
+            <Button className="ml-auto" disabled >  <LoadingSpinner size="w-4 h-4" /> Pedding...</Button>
           </div>
 
           : orderStatus === 'finish' ? <>

@@ -56,7 +56,7 @@ export default function OrderShow() {
                         </div>
                     </div>
                 </div>
-                <div className="ViewOrderDom flex item-center">
+                <div className="ViewOrderDom flex items-center">
                   <Info style={{ width: '16px', height: '16px', marginRight: "6px" }} />
                     Please review in your order list </div>
             </CardDescription>
