@@ -28,7 +28,7 @@ export default function OrderShow() {
 
                 <div className="goodsDetail flex items-center  ">
                     <img
-                        src={order_confirm_info.image_url || ''}
+                        src={order_confirm_info.ImageUrl || ''}
                         alt={name}
                         width={80}
                         style={{ margin: '0 24px 0px 0' }}
