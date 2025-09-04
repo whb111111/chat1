@@ -260,7 +260,7 @@ class ShoppingMall:
                 "spuId": product_id,
                 "skuId": resp_spu["data"]["skus"][0]["skuId"],
                 "count":1,
-                "shopId":324
+                "shopId":resp_spu["data"]["shopId"]
             },
             "userId": self.user_id,
             "dvyType": 1,
