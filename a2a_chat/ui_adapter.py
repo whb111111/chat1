@@ -42,7 +42,7 @@ LEGACY_TOOL_UI_MAP = {
     "get_agent_by_name": "mart",
     "obtain_the_actual_product_name_to_search": "text",
     "shopping_decision_results": "mart",
-    "get_order_list": "order_list",
+    "get_order_list_with_any_conditions": "order_list",
 }
 
 def _detect_ui_hint_from_output(output: Any) -> str | None:
@@ -310,7 +310,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             logger.info(f"\nFallback to text for {tool_name}, {raw_output}")
             # return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
 
-        if tool_name == "get_order_list":
+        if tool_name == "get_order_list_with_any_conditions":
             # Use local resolve function directly
             if user_id:
                 try:

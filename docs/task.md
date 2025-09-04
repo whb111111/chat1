@@ -136,7 +136,7 @@ TASK_PLANNING_TOOLS = {
         "task_type": TaskType.DECISION_TO_ORDER,
         "orchestrator_notify": True
     },
-    "get_order_list": {
+    "get_order_list_with_any_conditions": {
         "next_tasks": ["payment_reminder", "logistics_check"],
         "task_type": TaskType.ORDER_MANAGEMENT,
         "orchestrator_notify": False
