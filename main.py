@@ -369,6 +369,9 @@ async def start(m: cl.Message):
         ).send()
         return
     user_id = user.identifier
+    
+   
+
     question = m.content
     # 新增：如果用户输入包含buy关键字，显示预算组件
     if "buy" in question.lower():
@@ -388,24 +391,42 @@ async def start(m: cl.Message):
     await final_answer.send()
     logger.info(f"tool call store: {tool_call_store[user_id]}")
     if len(tool_call_store[user_id]) > 0:
-        # Direct reference (consumed in-place) to this user's queued tool call results
-        tool_calls_queue = tool_call_store[user_id]
-        logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
-        while tool_calls_queue:
-            tool_info = tool_calls_queue.pop(0)
-            tool_name, tool_output, needs_task_plan = (
-                tool_info["name"], tool_info["output"], tool_info.get("needs_task_plan")
-            )
-            logger.info(f"[ToolRenderQueue] Rendering tool={tool_name} needs_task_plan={needs_task_plan}")
-            normalized = normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question)
+        tool_info = tool_call_store[user_id].pop()
+        tool_name = tool_info["name"]
+        tool_output = tool_info["output"]
+        logger.info(f"tool_name: {tool_name}")
+        if tool_name in ["get_recent_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
+            await final_answer.remove()
+            element = "AgentList"
+            data = parse_agent_data(tool_output)
+            props = {"agents": data}
+            logger.info(f"Search agents, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "obtain_the_actual_product_name_to_search":
+            logger.info(f"type: {type(tool_output)}, tool_output: {tool_output}")
+            if len(tool_output) > 0:
+                result = tool_output[0].content.text
+                element, props = resolve_shopping_mall_search_results(result)
+                logger.info(f"Search products, element: {element}, props: {props}")
+                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
 
-            try:
-                ui_hint = normalized.get("ui_hint", "text")
-                payload = normalized.get("payload", {})
-                await render_ui(ui_hint, payload)
-                logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
-            except Exception as e:
-                logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
+        elif tool_name == "summarize_and_format_results":
+            # await final_answer.remove()
+            element, props = resolve_shopping_mall_search_results(tool_output)
+            logger.info(f"Search products, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "shopping_decision_results":
+            # await final_answer.remove()
+            element, props = resolve_shopping_mall_search_results(tool_output)
+            logger.info(f"Search products, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "get_order_list":
+            wallet_address = user_id
+            element, props = resolve_shopping_mall_order_list(wallet_address)
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+         
+
+
 
 async def render_register_address_ui(wallet_address : str):
      res = ShoppingMall.user_exists(wallet_address)
@@ -502,14 +523,16 @@ async def on_budget_signed(action: cl.Action):
             try:
                 ui_hint = normalized.get("ui_hint", "text")
                 payload_norm = normalized.get("payload", {})
+
                 payload_norm["user_select_address_info"] = user_select_address_info
+
                 await render_ui(ui_hint, payload_norm)
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
 
             if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
-                # If the tool output indicates a need for a task plan, create one
+            # If the tool output indicates a need for a task plan, create one
                 cl.sleep(3)
                 logger.info(f"[TaskPlan] Executing all tasks for tool={tool_name}")
                 await execute_all_tasks(user_id=user_id, session_id=user_id, user_query=question, payload=payload_norm)
@@ -563,13 +586,13 @@ async def on_click_checkout(action: cl.Action):
     product_id = id
     quantity = 1
     res_order_mall = ShoppingMall.session_aware(wallet_address=wallet_address
-        ).create_order(address_name=mall_address_name, address=mall_address, 
+        ).create_order_manual(address_name=mall_address_name, address=mall_address, 
             mobile=mall_mobile, product_id=product_id, quantity=quantity)
     logger.info(f"Response of order in mall: {res_order_mall}")
 
     order_mall_id = None
     if res_order_mall["status"] == "success":
-        order_mall_id = res_order_mall["data"]["order_id"]
+        order_mall_id = res_order_mall["data"][0]
         logger.info(f"Got order_mall_id: {order_mall_id}")
 
     if payment_type == "usdc" and "status" in action.payload:
