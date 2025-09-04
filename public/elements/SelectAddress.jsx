@@ -78,8 +78,8 @@ export default function SelectAddress() {
 
   const handleChooseMode = () => {
     callAction({
-      name: 'manual_shopping',
-      payload: selectModel
+      name: 'shopping_method_confirm',
+      payload: {"shopping_method": selectModel}
     }).then(response => {
       // 这里处理后端返回的数据
       console.log('后端返回:', response);

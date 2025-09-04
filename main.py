@@ -373,14 +373,25 @@ async def start(m: cl.Message):
    
 
     question = m.content
+     # 保存当前用户的问题，待签名完成后继续
+    cl.user_session.set("pending_buy_question", question)
     # 新增：如果用户输入包含buy关键字，显示预算组件
-    if "buy" in question.lower():
-        # 保存当前用户的问题，待签名完成后继续
-        cl.user_session.set("pending_buy_question", question)
+    if "buy" in question.lower() or "买" in question:
         user_memories["wallet_address"] = user_id
         await render_register_address_ui(user_id)
         return
-    
+    await manual_shopping()
+         
+
+
+async def manual_shopping():
+
+    question = cl.user_session.get("pending_buy_question")
+
+    user = cl.user_session.get("user")
+
+    user_id = user.identifier
+
     graph = cl.user_session.get("default_graph")
     config = cl.user_session.get("default_config")
     state = MyState(input=question)
@@ -424,17 +435,22 @@ async def start(m: cl.Message):
             wallet_address = user_id
             element, props = resolve_shopping_mall_order_list(wallet_address)
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-         
-
 
 
 async def render_register_address_ui(wallet_address : str):
+     user = cl.user_session.get("user")
+     wallet_address = user.identifier
      res = ShoppingMall.user_exists(wallet_address)
      if res.get("status") == "success":
        data = res.get("data", {})
        if data and data.get("userId"):
         logger.info(f"render_register_address_ui select_address data={data}")
-        await render_ui("select_address", {"Token":data.get("token"), "wallet_address": wallet_address})
+        payload ={"wallet_address": wallet_address, "token": data.get("token")}
+        await cl.Message(
+             content="Confirm the budget first, then transfer me the money.",
+             elements=[cl.CustomElement(name="SelectAddress" , props=payload)]
+        ).send()
+        #await render_ui("select_address", {"Token":data.get("token"), "wallet_address": wallet_address})
        else:
         logger.info(f"render_register_address_ui register_avatar data={data}")
         await render_ui("register_avatar", {"Token": "", "wallet_address": wallet_address})
@@ -458,37 +474,24 @@ async def on_regist_avatar(action: cl.Action):
 async def on_select_address(action: cl.Action):
     # 保存地址信息
     cl.user_session.set("user_select_address_info", action.payload)
-    await cl.Message(
-            content="Confirm the budget first, then transfer me the money.",
-            elements=[cl.CustomElement(name="SetBudgetBox")]
-    ).send()
-    
+    await auto_shopping()
 
-
-
-@cl.action_callback("budget_signed")
-async def on_budget_signed(action: cl.Action):
-    """Continue the conversation after EIP-2612 signature in SetBudgetBox."""
-    user = cl.user_session.get("user")
-    user_select_address_info  = cl.user_session.get("user_select_address_info")
-
-    payload = (action.payload or {}) if action else {}
-    logger.info(f"[BudgetSigned] payload={payload}")
-
-    # 保存签名
-    #cl.user_session.set("last_budget_signature", payload)
-
-    user_id = user.identifier
-
+@cl.action_callback("shopping_method_confirm")    
+async def shopping_method_confirm(action: cl.Action):
     try:
-        # Serialize the dictionary to JSON string
-        payload_json = json.dumps(payload)
-        logger.info(f"[BudgetSigned] payload_json={payload_json}")
-        redis_client.set("USDC_budget_signature_" + user_id, payload_json)
+    # 保存地址信息
+        logger.info(f"shopping_method_confirm action.payload: {action.payload}")
+        cl.user_session.set("user_select_shopping_method_info", action.payload)
+        if(action.payload["shopping_method"] == "Manual"):
+          await manual_shopping()
     except Exception as e:
-        logger.error(f"Failed to save budget signature to Redis: {e}")
-        # Handle error appropriately
+       logger.error(f"shopping_method_confirm error: {e}")
+        
 
+
+async def auto_shopping(): 
+    #await render_register_address_ui(user_id)
+    user_select_address_info  = cl.user_session.get("user_select_address_info")
     pending_question = cl.user_session.get("pending_buy_question")
     if not pending_question:
         await cl.Message(content="Budget confirmed. What would you like to do next?").send()
@@ -496,7 +499,7 @@ async def on_budget_signed(action: cl.Action):
 
     # 清空 pending 并继续执行 graph
     #cl.user_session.set("pending_buy_question", None)
-
+    user = cl.user_session.get("user")
     user_id = user.identifier
 
     question = pending_question
@@ -530,12 +533,37 @@ async def on_budget_signed(action: cl.Action):
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
-
             if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
             # If the tool output indicates a need for a task plan, create one
-                cl.sleep(3)
+                await cl.sleep(3)
                 logger.info(f"[TaskPlan] Executing all tasks for tool={tool_name}")
                 await execute_all_tasks(user_id=user_id, session_id=user_id, user_query=question, payload=payload_norm)
+
+
+@cl.action_callback("budget_signed")
+async def on_budget_signed(action: cl.Action):
+    """Continue the conversation after EIP-2612 signature in SetBudgetBox."""
+    user = cl.user_session.get("user")
+    
+
+    payload = (action.payload or {}) if action else {}
+    logger.info(f"[BudgetSigned] payload={payload}")
+
+    # 保存签名
+    #cl.user_session.set("last_budget_signature", payload)
+
+    user_id = user.identifier
+
+    try:
+        # Serialize the dictionary to JSON string
+        payload_json = json.dumps(payload)
+        logger.info(f"[BudgetSigned] payload_json={payload_json}")
+        redis_client.set("USDC_budget_signature_" + user_id, payload_json)
+    except Exception as e:
+        logger.error(f"Failed to save budget signature to Redis: {e}")
+        # Handle error appropriately
+    
+
 
 
 @cl.action_callback("shopping_carousel")
