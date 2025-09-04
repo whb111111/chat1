@@ -19,7 +19,7 @@ import { useChatInteract } from "@chainlit/react-client"
 import { v4 as uuidv4 } from 'uuid';
 
 export default function SelectAddress() {
-    const { Token ,wallet_address} = props;
+    const { Token, wallet_address } = props;
     const BASE_MALL_URL = "https://avatar.sr007.com"
 
     const [isShowLoading, setisShowLoading] = useState(true)
@@ -107,7 +107,7 @@ export default function SelectAddress() {
                 const result = await response.json();
                 console.log(result, 'add成功');
                 const { data } = result
-                 // 重新获取地址列表
+                // 重新获取地址列表
                 await getAddressList();
 
                 setSelectedValue(data.addrId);
@@ -216,139 +216,137 @@ export default function SelectAddress() {
 
         address_info = `the address is: ${username}-${address}-${mobile}`
         const message = {
-          threadId: '',
-          id: uuidv4(),
-          name: 'User',
-          type: 'user_message',
-          output: address_info,
-          createdAt: new Date().toISOString(),
-          metadata: { location: window.location.href }
+            threadId: '',
+            id: uuidv4(),
+            name: 'User',
+            type: 'user_message',
+            output: address_info,
+            createdAt: new Date().toISOString(),
+            metadata: { location: window.location.href }
         };
 
-         callAction({
-                    name: "SelectAddress",
-                    payload: {
-                        addrid:addrid,
-                        username:username,
-                        address: address,
-                        mobile:  mobile
-                    }
-                });
+        callAction({
+            name: "SelectAddress",
+            payload: {
+                addrid: addrid,
+                username: username,
+                address: address,
+                mobile: mobile
+            }
+        });
 
         setIsConfirmClicked(true) // 设置确认按钮已点击
 
-       // sendMessage(message, []);
+        // sendMessage(message, []);
     }
 
     return (
         <div className="">
             {
-                isShowLoading ?  <Loading /> :   <CardDescription className='p-0'>
-                {!(isAddNew ) && (
-                    <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
-                        <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
-                        <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
-                                    {selectedLabel || "Pick up an address"}
+                isShowLoading ? <Loading /> : <CardDescription className='p-0'>
+                    {!(isAddNew) && (
+                        <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
+                            <Label className="ShopLabelText ">Choose Recipient address or create one:</Label>
+                            <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
+                                        {selectedLabel || "Pick up an address"}
 
-                                    {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
-                                </Button>
+                                        {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
+                                    </Button>
 
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
-                                {options.length > 0 ? (
-                                    <DropdownMenuGroup className='ShopDropContentDom'>
-                                        {
-                                            options.map((option) => (
-                                                <DropdownMenuItem
-                                                    key={option.value}
-                                                    onSelect={() => handleSelect(option.value, option.label)}
-                                                    className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
-                                                >
-                                                    {option.label}
-                                                </DropdownMenuItem>
-                                            ))
-                                        }
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                                    {options.length > 0 ? (
+                                        <DropdownMenuGroup className='ShopDropContentDom'>
+                                            {
+                                                options.map((option) => (
+                                                    <DropdownMenuItem
+                                                        key={option.value}
+                                                        onSelect={() => handleSelect(option.value, option.label)}
+                                                        className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
+                                                    >
+                                                        {option.label}
+                                                    </DropdownMenuItem>
+                                                ))
+                                            }
 
 
-                                    </DropdownMenuGroup>
-                                ) : (
-                                    <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
-                                )}
-                                <DropdownMenuSeparator className='DropLine' />
-                                <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
-                                    <Plus />
-                                    Add new
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
+                                        </DropdownMenuGroup>
+                                    ) : (
+                                        <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuSeparator className='DropLine' />
+                                    <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
+                                        <Plus />
+                                        Add new
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
 
-                        </DropdownMenu>
-                        <Button 
-                            onClick={handleConfirm} 
-                            disabled={isConfirmClicked}
-                            className='buyButton w-[160px] h-[40px] ml-auto' 
-                            style={{ width: '160px', height: '40px' }}
-                        >
-                            {isConfirmClicked ? 'Confirmed' : 'Confirm'}
-                        </Button>
-                    </div>
-                )}
-                {isAddNew && (
-                    <>
-                        <div style={{ padding: '0' }}>
-                            <div className="ShopMarkTopInfo">
-                                <div className="mr-3" style={{ marginRight: '16px' }}>
-                                    <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
-                                    <Input id="txtName" className={{}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
-                                    {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
-                                </div>
+                            </DropdownMenu>
 
-                                <div>
-                                    <Label htmlFor="txtMobile" className="ShopConfirmLabelText">Mobile Phone:</Label>&nbsp;
-                                    <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
-                                    {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
-
-                                </div>
-                            </div>
-                            <div className="ShopMarkBottomInfo  " style={{ paddingTop: '20px' }}>
-                                <Label htmlFor="txtAddress" className="ShopConfirmLabelText">Address:</Label>&nbsp;
-                                <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
-                                {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
-                            </div>
                         </div>
-                        <div className="flex pt-[20px]">
-                            <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
-                            <Button onClick={handleCancleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '0' }}>Cancel</Button>
-                        </div>
-                    </>
-                )}
-
-                <br />
-
-                {!isAddNew && (
-                    <>
-                        <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
-                        {selectedAddressDetails ? (
-                            <div style={{ padding: '16px 0 20px 0' }}>
-                                <div className="shopRecipientDom">
-                                    <div className="userDom">
-                                        <span>{selectedAddressDetails.consignee}</span>
-                                        <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
+                    )}
+                    {isAddNew && (
+                        <>
+                            <div style={{ padding: '0' }}>
+                                <div className="ShopMarkTopInfo">
+                                    <div className="mr-3" style={{ marginRight: '16px' }}>
+                                        <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
+                                        <Input id="txtName" className={{}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
+                                        {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
                                     </div>
-                                    <div className="addressDom">
-                                        {selectedAddressDetails.addr}
+
+                                    <div>
+                                        <Label htmlFor="txtMobile" className="ShopConfirmLabelText">Mobile Phone:</Label>&nbsp;
+                                        <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
+                                        {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
+
                                     </div>
                                 </div>
+                                <div className="ShopMarkBottomInfo  " style={{ paddingTop: '20px' }}>
+                                    <Label htmlFor="txtAddress" className="ShopConfirmLabelText">Address:</Label>&nbsp;
+                                    <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
+                                    {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
+                                </div>
                             </div>
-                        ) : (
-                            <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
-                        )}
-                    </>
-                )}
-            </CardDescription>
+                            <div className="flex pt-[20px]">
+                                <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
+                                <Button onClick={handleCancleSave} className='buyButton  h-[40px]' >Cancel</Button>
+                            </div>
+                        </>
+                    )}
+                    <br />
+                    {!isAddNew && (
+                        <>
+                            <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
+                            {selectedAddressDetails ? (
+                                <div style={{ padding: '16px 0 0px 0' }}>
+                                    <div className="shopRecipientDom">
+                                        <div className="userDom" style={{marginBottom:'12px'}}>
+                                            <span>{selectedAddressDetails.consignee}</span>
+                                            <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
+                                        </div>
+                                        <div className="addressDom" style={{marginBottom:'12px'}}>
+                                            {selectedAddressDetails.addr}
+                                        </div>
+                                    </div>
+                                    <Button
+                                        onClick={handleConfirm}
+                                        disabled={isConfirmClicked}
+                                        className='buyButton w-[100px] h-[40px] ml-auto'
+                                    >
+                                        {isConfirmClicked ? 'Confirmed' : 'Confirm'}
+                                    </Button>
+                                </div>
+                            ) : (
+                                <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
+                            )}
+                        </>
+                    )}
+                </CardDescription>
             }
-          
+
 
 
         </div>
