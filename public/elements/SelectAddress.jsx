@@ -1,8 +1,12 @@
 import React from "react"
+import { useEffect, useState, useRef } from "react"
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Pointer, BotMessageSquare, Plus, ChevronDown, ChevronUp, CircleCheck,CircleX } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { v4 as uuidv4 } from 'uuid';
+import { EndTimeFilter } from '@/components/EndTimeFilter';
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loading } from '@/components/Loading';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -14,11 +18,273 @@ import {
     DropdownMenuSeparator,
     DropdownMenuGroup,
 } from "@/components/ui/dropdown-menu"
-import { Plus, ChevronDown, ChevronUp } from "lucide-react"
 import { useChatInteract } from "@chainlit/react-client"
-import { v4 as uuidv4 } from 'uuid';
+// EIP-2612 Permit 域和类型
+const getDomain = (contractAddress, chainId, tokenName, tokenVersion) => ({
+    name: tokenName,
+    version: tokenVersion,
+    chainId: chainId,
+    verifyingContract: contractAddress,
+});
+const getTypes = () => ({
+    Permit: [
+        { name: 'owner', type: 'address' },
+        { name: 'spender', type: 'address' },
+        { name: 'value', type: 'uint256' },
+        { name: 'nonce', type: 'uint256' },
+        { name: 'deadline', type: 'uint256' },
+    ],
+});
+
+// Sepolia网络参数
+const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
+const SEPOLIA_PARAMS = {
+    chainId: SEPOLIA_CHAIN_ID_HEX,
+    chainName: "Sepolia",
+    nativeCurrency: { name: "SepoliaETH", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://sepolia.infura.io/v3/9511773c563f4094b07478fb1706488b"],
+    blockExplorerUrls: ["https://sepolia.etherscan.io"]
+};
+
+async function switchToSepolia(ethereum) {
+    try {
+        await ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: SEPOLIA_CHAIN_ID_HEX }]
+        });
+        return true;
+    } catch (switchError) {
+        if (switchError.code === 4902) {
+            try {
+                await ethereum.request({
+                    method: "wallet_addEthereumChain",
+                    params: [SEPOLIA_PARAMS]
+                });
+                return true;
+            } catch (addError) {
+                throw new Error("Failed to add Sepolia network");
+            }
+        }
+        throw new Error("Failed to switch to Sepolia network");
+    }
+}
 
 export default function SelectAddress() {
+    const [selectModel, setselectModel] = useState('Manual')
+    const [budgetisFinished, setbudgetisFinished] = useState(false)
+    const [isShowAddress, setisShowAddress] = useState(false)
+    const [addressSelectFinished, setaddressSelectFinished] = useState(false)
+    //budget
+    const [budget, setBudget] = useState("");
+    // Use a datetime-local input for absolute expiry time
+    const [deadlineAt, setDeadlineAt] = useState("");
+    const [signing, setSigning] = useState(false);
+    const [signature, setSignature] = useState(null);
+    const [error, setError] = useState(null);
+    const { sendMessage } = useChatInteract();
+    const [waletAddress, setwaletAddress] = useState('')
+    const [orderStatus, setorderStatus] = useState('')
+    const pollTimerRef = useRef(null)
+    // 你自己的参数
+    const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Sepolia USDC
+    const usdcName = "USDC"; // Hardcoded as per user's request
+    const usdcVersion = "2"; // Hardcoded as per user's request
+    const chainId = 11155111; // Sepolia
+    const spender = "0xd29427Eee41C6cB3BCb58F84820c62E8A9ab324b"; // 后端钱包地址
+
+    let expiresAt = "";
+    if (deadlineAt) {
+        const dt = new Date(deadlineAt);
+        if (!isNaN(dt.getTime())) {
+            expiresAt = dt.toLocaleString("en-US", {
+                year: "numeric", month: "short", day: "numeric",
+                hour: "2-digit", minute: "2-digit", second: "2-digit",
+                hour12: true,
+            });
+        }
+    }
+
+    async function executePermitSignature() {
+        setError(null);
+        setSigning(true);
+        setSignature(null);
+        try {
+            if (!window.ethereum) throw new Error("MetaMask not connected");
+            // 1. 自动切换到sepolia
+            await switchToSepolia(window.ethereum);
+            // 2. 获取当前账户
+            const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+            const owner = accounts[0];
+            setwaletAddress(owner)
+            // --- START: Dynamic Nonce Fetching ---
+            // Get current nonce from USDC contract
+            const nonceData = await window.ethereum.request({
+                method: 'eth_call',
+                params: [{
+                    to: usdcAddress, // Use usdcAddress here
+                    data: '0x7ecebe00' + owner.slice(2).padStart(64, '0') // nonces(address) function selector
+                }, 'latest']
+            });
+            const nonce = parseInt(nonceData, 16);
+            console.log('Fetched Nonce:', nonce); // Log fetched nonce
+            // --- END: Dynamic Nonce Fetching ---
+
+            // 3. 组装 EIP-712 数据
+            const value = Math.floor(Number(budget) * 100); // USDC 6位小数
+            if (!deadlineAt) throw new Error("Please select a deadline");
+            const selectedDate = new Date(deadlineAt);
+            if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
+            const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
+            const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
+            // Added logging for domain parameters
+            console.log('EIP-712 Domain Parameters:', {
+                name: domain.name,
+                version: domain.version,
+                chainId: domain.chainId,
+                verifyingContract: domain.verifyingContract,
+            });
+            const types = getTypes();
+            const message = { owner, spender, value, nonce, deadline };
+            // 4. 生成签名
+            const signatureStr = await window.ethereum.request({
+                method: 'eth_signTypedData_v4',
+                params: [owner, JSON.stringify({
+                    types: {
+                        ...types, EIP712Domain: [
+                            { name: 'name', type: 'string' },
+                            { name: 'version', type: 'string' },
+                            { name: 'chainId', type: 'uint256' },
+                            { name: 'verifyingContract', type: 'address' },
+                        ]
+                    },
+                    primaryType: 'Permit',
+                    domain,
+                    message,
+                })],
+            });
+            setSignature(signatureStr);
+            console.log('EIP-2612 Permit Signature:', signatureStr);
+            //更新状态
+            updateOrderStatus(accounts[0])
+            setorderStatus('start')
+            setbudgetisFinished(true)
+            setisShowAddress(true)
+            // 解析签名
+            const r = signatureStr.slice(0, 66);
+            const s = '0x' + signatureStr.slice(66, 130);
+            const v = parseInt(signatureStr.slice(130, 132), 16);
+
+            // 通知后端（Chainlit callAction）签名已完成
+            try {
+                const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
+                // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
+                console.log('Sending budget_signed action with payload:', payloadToSend);
+                callAction({
+                    name: 'budget_signed',
+                    payload: payloadToSend
+                });
+                // const message = {
+                //   threadId: '',
+                //   id: uuidv4(),
+                //   name: 'User',
+                //   type: 'user_message',
+                //   output: `the amount is ${value} CNY`,
+                //   createdAt: new Date().toISOString(),
+                //   metadata: { location: window.location.href }
+                // };
+                // sendMessage(message, [])
+            } catch (err) {
+                console.warn('callAction failed:', err);
+            }
+        } catch (e) {
+            setError(e.message || 'Signature failed');
+        } finally {
+            setSigning(false);
+        }
+    }
+
+    //设置订单状态
+    const updateOrderStatus = async (AccountAddress) => {
+        try {
+            const response = await fetch(`/front/set_status `, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(
+                    {
+                        wallet_address: AccountAddress,
+                        status: 'start'
+                    }
+                )
+            })
+            if (response.ok && response.status === 200) {
+                const result = await response.json();
+            } else {
+                throw new Error('Network response was not ok');
+            }
+        } catch (error) {
+            throw new Error('Network response was not ok');
+        }
+    }
+    //轮询拿到订单状态
+    const pollOrderStatus = async () => {
+        try {
+            if (!waletAddress) return;
+            const response = await fetch(`/front/get_status?wallet_address=${waletAddress} `, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            })
+            if (response.ok && response.status === 200) {
+                const result = await response.json();
+                const st = result && result.status
+                setorderStatus(st)
+                return st
+            } else {
+                throw new Error('Network response was not ok');
+            }
+        } catch (error) {
+            throw new Error('Network response was not ok');
+        }
+    }
+    //开始轮训
+    const startPollingOrderStatus = () => {
+        if (pollTimerRef.current) {
+            clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
+        }
+        pollTimerRef.current = setInterval(async () => {
+            try {
+                const st = await pollOrderStatus();
+                if (st === 'finish' || st === 'paid' || st === 'done') {
+                    clearInterval(pollTimerRef.current);
+                    pollTimerRef.current = null;
+                    updateOrderStatus(waletAddress)
+                }
+            } catch (e) {
+                console.warn('pollOrderStatus error:', e);
+            }
+        }, 5000);
+    }
+    useEffect(() => {
+        return () => {
+            if (pollTimerRef.current) {
+                clearInterval(pollTimerRef.current);
+                pollTimerRef.current = null;
+            }
+        }
+    }, [])
+    useEffect(() => {
+        if (!waletAddress || !signature) return;
+        startPollingOrderStatus()
+        return () => {
+
+        }
+    }, [waletAddress, signature])
+
+    //////////////////////////////////////////
     const { Token, wallet_address } = props;
     const BASE_MALL_URL = "https://avatar.sr007.com"
 
@@ -39,7 +305,6 @@ export default function SelectAddress() {
     const [txtAddress, setTxtAddress] = useState("")
     const [errors, setErrors] = useState({})
     const selectedAddressDetails = addresses.find((addr) => addr.addrId === selectedValue)
-    const { sendMessage } = useChatInteract();
     const [isConfirmClicked, setIsConfirmClicked] = useState(false) // 新增：跟踪确认按钮是否已点击
     // 获取地址信息
     const getAddressList = async () => {
@@ -197,14 +462,10 @@ export default function SelectAddress() {
         setTxtAddress("")
         setErrors({})
         setIsAddNew(false)
-
     }
-
     useEffect(() => {
         getAddressList()
-
         return () => {
-
         }
     }, [isOpen])
 
@@ -234,120 +495,222 @@ export default function SelectAddress() {
                 mobile: mobile
             }
         });
-
         setIsConfirmClicked(true) // 设置确认按钮已点击
-
-        // sendMessage(message, []);
+        setaddressSelectFinished(true)
     }
 
     return (
-        <div className="">
+        <div className="autoModelContainer">
+            <div className="selectModel flex ">
+                <div className="methodTit" >Shopping Method</div>
+                <RadioGroup defaultValue={selectModel} onValueChange={(v) => setselectModel(v)} className='flex RadioGroup' >
+                    <div className="flex items-center ">
+                        <RadioGroupItem id="Manual" value="Manual" disabled={budgetisFinished}  />
+                        <label htmlFor="Manual" className={`flex ${selectModel === 'Manual' ? 'active':''}`} >
+                            <Pointer className='w-[16px] h-[16px]' />
+                            Manual</label>
+                    </div>
+                    <div className="flex items-center">
+                        <RadioGroupItem id="Auto" value="Auto" disabled={budgetisFinished}/>
+                        <label htmlFor="Auto" className={`flex ${selectModel === 'Auto' ? 'active':''}`}><BotMessageSquare className='w-[16px] h-[16px]' />Auto</label>
+                    </div>
+                </RadioGroup>
+            </div>
+            {/* budget组件 */}
             {
-                isShowLoading ? <Loading /> : <CardDescription className='p-0'>
-                    {!(isAddNew) && (
-                        <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
-                            <Label className="ShopLabelText ">Choose Recipient address or create one:</Label>
-                            <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
-                                        {selectedLabel || "Pick up an address"}
-
-                                        {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
-                                    </Button>
-
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
-                                    {options.length > 0 ? (
-                                        <DropdownMenuGroup className='ShopDropContentDom'>
-                                            {
-                                                options.map((option) => (
-                                                    <DropdownMenuItem
-                                                        key={option.value}
-                                                        onSelect={() => handleSelect(option.value, option.label)}
-                                                        className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
-                                                    >
-                                                        {option.label}
-                                                    </DropdownMenuItem>
-                                                ))
-                                            }
-
-
-                                        </DropdownMenuGroup>
-                                    ) : (
-                                        <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
-                                    )}
-                                    <DropdownMenuSeparator className='DropLine' />
-                                    <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
-                                        <Plus />
-                                        Add new
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-
-                            </DropdownMenu>
+                selectModel === 'Auto' && <div className="SetBudgetBox w-full">
+                    <hr />
+                    <div className="firstLabel flex">
+                        {
+                            error ? <CircleX className='iconerrorFinish'></CircleX> : 
+                            budgetisFinished ? <>
+                            <CircleCheck className='iconFinish' ></CircleCheck>
+                           </> : <div className="numberShow">1</div>
+                        }
+                        Confirm the budget first, then transfer me the money
+                    </div>
+                    <div className="flex  w-full budgetContainer">
+                        <div className="w-[375px] flex-[1]">
+                            <span>Set Budget</span>
+                            <Input
+                                type="number"
+                                value={budget}
+                                onChange={e => setBudget(e.target.value)}
+                                className="w-[375px] h-[40px]"
+                                placeholder="Please neter amount"
+                                disabled={budgetisFinished}
+                            />
+                        </div>
+                        <div className="w-[375px] flex-[1]">
+                            <span>Set Deadline</span>
+                            <EndTimeFilter endDate={deadlineAt}
+                                disabled={budgetisFinished}
+                                onEndDateChange={setDeadlineAt} displayMode="full"  ></EndTimeFilter>
+                            {expiresAt ? (
+                                <div className="w-full ExpiresInfo">
+                                    <span className="text-xs text-gray-500">Expires at: {expiresAt}</span>
+                                </div>
+                            ) : <div className="ExpiresInfo"> </div>
+                            }
 
                         </div>
-                    )}
-                    {isAddNew && (
-                        <>
-                            <div style={{ padding: '0' }}>
-                                <div className="ShopMarkTopInfo">
-                                    <div className="mr-3" style={{ marginRight: '16px' }}>
-                                        <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
-                                        <Input id="txtName" className={{}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
-                                        {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
-                                    </div>
-
-                                    <div>
-                                        <Label htmlFor="txtMobile" className="ShopConfirmLabelText">Mobile Phone:</Label>&nbsp;
-                                        <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
-                                        {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
-
-                                    </div>
-                                </div>
-                                <div className="ShopMarkBottomInfo  " style={{ paddingTop: '20px' }}>
-                                    <Label htmlFor="txtAddress" className="ShopConfirmLabelText">Address:</Label>&nbsp;
-                                    <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
-                                    {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
-                                </div>
+                    </div>
+                    {
+                        orderStatus === 'start' ?
+                            <div className="buttonDom">
+                                <Button className="ml-auto" disabled >
+                                    {/* <LoadingSpinner size="w-4 h-4" /> */}
+                                    Pending...</Button>
                             </div>
-                            <div className="flex pt-[20px]">
-                                <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
-                                <Button onClick={handleCancleSave} className='buyButton  h-[40px]' >Cancel</Button>
-                            </div>
-                        </>
-                    )}
-                    <br />
-                    {!isAddNew && (
-                        <>
-                            <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
-                            {selectedAddressDetails ? (
-                                <div style={{ padding: '16px 0 0px 0' }}>
-                                    <div className="shopRecipientDom">
-                                        <div className="userDom" style={{marginBottom:'12px'}}>
-                                            <span>{selectedAddressDetails.consignee}</span>
-                                            <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
-                                        </div>
-                                        <div className="addressDom" style={{marginBottom:'12px'}}>
-                                            {selectedAddressDetails.addr}
-                                        </div>
-                                    </div>
-                                    <Button
-                                        onClick={handleConfirm}
-                                        disabled={isConfirmClicked}
-                                        className='buyButton w-[100px] h-[40px] ml-auto'
-                                    >
-                                        {isConfirmClicked ? 'Confirmed' : 'Confirm'}
+
+                            : orderStatus === 'finish' ? <>
+
+                            </> : (
+                                <div className="buttonDom">
+                                    <Button onClick={executePermitSignature} disabled={signing || !budget || !deadlineAt} className="ml-auto">
+                                        {signing ? 'Signing...' : 'Confirm'}
                                     </Button>
                                 </div>
-                            ) : (
-                                <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
-                            )}
-                        </>
+
+                            )
+                    }
+                    {signature && (
+                        <div className="w-full signInfo">
+                            <span className="break-all">
+                                Signature: {signature.length > 8 ? `${signature.slice(0, 4)}...${signature.slice(-4)}` : signature}
+                            </span>
+                        </div>
                     )}
-                </CardDescription>
+                    {error && (
+                        <div className="w-full errorText">
+                            <span className="text-red-600 text-xs">{error}</span>
+                        </div>
+                    )}
+                </div>
             }
+            {/* 选择地址组件 */}
+            {
+                selectModel === 'Auto' && isShowAddress && <>
+                    <div className="addressDomContainer">
+                        {
+                            isShowLoading ? <Loading /> : <CardDescription className='p-0'>
+                                {!(isAddNew) && (
+                                    <div className="flex items-center w-full gap-2" style={{ padding: '0' }}>
+                                        <Label className="ShopLabelText flex ">
+                                            {
+                                                addressSelectFinished ? <><CircleCheck className='iconFinish' ></CircleCheck></> : <div className="numberShow">2</div>
+                                            }
+
+                                            Choose Recipient address or create one:</Label>
+                                        <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+                                            <DropdownMenuTrigger asChild disabled={addressSelectFinished} >
+                                                <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
+                                                    {selectedLabel || "Pick up an address"}
+
+                                                    {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
+                                                </Button>
+
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                                                {options.length > 0 ? (
+                                                    <DropdownMenuGroup className='ShopDropContentDom'>
+                                                        {
+                                                            options.map((option) => (
+                                                                <DropdownMenuItem
+                                                                    key={option.value}
+                                                                    onSelect={() => handleSelect(option.value, option.label)}
+                                                                    className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
+                                                                >
+                                                                    {option.label}
+                                                                </DropdownMenuItem>
+                                                            ))
+                                                        }
 
 
+                                                    </DropdownMenuGroup>
+                                                ) : (
+                                                    <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
+                                                )}
+                                                <DropdownMenuSeparator className='DropLine' />
+                                                <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
+                                                    <Plus />
+                                                    Add new
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+
+                                        </DropdownMenu>
+
+                                    </div>
+                                )}
+                                {isAddNew && (
+                                    <>
+                                        <div style={{ padding: '0' }}>
+                                            <div className="ShopMarkTopInfo">
+                                                <div className="mr-3" style={{ marginRight: '16px' }}>
+                                                    <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
+                                                    <Input id="txtName" className={{}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
+                                                    {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
+                                                </div>
+
+                                                <div>
+                                                    <Label htmlFor="txtMobile" className="ShopConfirmLabelText">Mobile Phone:</Label>&nbsp;
+                                                    <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
+                                                    {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
+
+                                                </div>
+                                            </div>
+                                            <div className="ShopMarkBottomInfo  " style={{ paddingTop: '20px' }}>
+                                                <Label htmlFor="txtAddress" className="ShopConfirmLabelText">Address:</Label>&nbsp;
+                                                <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
+                                                {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
+                                            </div>
+                                        </div>
+                                        <div className="flex pt-[20px]">
+                                            <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: ' 0 20px 0 0' }}>Save New Address</Button>
+                                            <Button onClick={handleCancleSave} className='buyButton  h-[40px]' >Cancel</Button>
+                                        </div>
+                                    </>
+                                )}
+                                <br />
+                                {!isAddNew && (
+                                    <>
+                                        <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
+                                        {selectedAddressDetails ? (
+                                            <div style={{ padding: '16px 0 0px 0' }}>
+                                                <div className="shopRecipientDom">
+                                                    <div className="userDom" style={{ marginBottom: '12px' }}>
+                                                        <span>{selectedAddressDetails.consignee}</span>
+                                                        <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
+                                                    </div>
+                                                    <div className="addressDom" style={{ marginBottom: '12px' }}>
+                                                        {selectedAddressDetails.addr}
+                                                    </div>
+                                                </div>
+                                                {
+                                                    !isConfirmClicked &&  <Button
+                                                    onClick={handleConfirm}
+                                                    disabled={isConfirmClicked}
+                                                    className='buyButton w-[100px] h-[40px] ml-auto'
+                                                >
+                                                    Confirm
+                                                </Button>
+                                                }
+                                               
+                                            </div>
+                                        ) : (
+                                            <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
+                                        )}
+                                    </>
+                                )}
+                            </CardDescription>
+                        }
+
+
+
+                    </div>
+
+                </>
+            }
 
         </div>
     );
