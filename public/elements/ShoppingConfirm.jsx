@@ -151,6 +151,7 @@ export default function ShoppingConfirm() {
       payload: {
         id: itemId,
         payment_type: "paypal",
+        addrId: selectedAddressDetails.addrId,
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
@@ -166,6 +167,7 @@ export default function ShoppingConfirm() {
       payload: {
         id: itemId,
         payment_type: "wechat",
+        addrId: selectedAddressDetails.addrId,
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
@@ -181,6 +183,7 @@ export default function ShoppingConfirm() {
       payload: {
         id: itemId,
         payment_type: "alipay",
+        addrId: selectedAddressDetails.addrId,
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
@@ -417,6 +420,7 @@ export default function ShoppingConfirm() {
             id: itemId,
             payment_type: "usdc",
             status: "finish",
+            addrId: selectedAddressDetails.addrId,
             username: selectedAddressDetails.consignee,
             address: selectedAddressDetails.addr,
             mobile: selectedAddressDetails.mobile

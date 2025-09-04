@@ -77,7 +77,7 @@ es_base_url = os.getenv("MALL_ES_BASE_URL")
 threshold = 0.35
 
 async def query_products(keyword: str, field_list: Optional[list[str]] = None):
-    url = f"{es_base_url}/products_index_new/_search"
+    url = f"{es_base_url}/product/_search"
     params = {"q": keyword}
 
     try:
@@ -309,7 +309,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
     return None, None
 
 
-async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None) -> Dict[str, Any]:
+async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[str] = None, question: Optional[str] = None, **kwargs) -> Dict[str, Any]:
     """Convert arbitrary tool output to unified {ui_hint, payload} structure.
 
     增强: 为特定工具（代理检索/商品检索/决策结果/订单列表）复刻原先在主流程中的 props 组装逻辑，避免在主逻辑里分支。
@@ -344,44 +344,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
             payload = {"agents": agents}
             return {"ui_hint": "agent_list", "payload": payload}
 
-        # Product name → search results (may become carousel or mart)
-        # if tool_name == "shopping_decision_results":
-        #     # "obtain_the_actual_product_name_to_search"
-        #     # Check if task management will handle this
-        #     try:
-                
-        #         logger.info(f"set_status_start user_id={user_id}")
-
-        #         redis_client.set(f"check_status_{user_id}", "finish")
-
-        #         logger.info(f"set_status_end={user_id}")
-
-        #         from .task_manager import TASK_PLANNING_TRIGGERS
-        #         if tool_name in TASK_PLANNING_TRIGGERS:
-        #             # Task management will handle the auto decision, just show the UI
-        #             logger.info(f"Task management will handle {tool_name}, showing UI only")
-        #     except ImportError:
-        #         pass  # Task management not available
-            
-        #     # Use local resolve function directly
-        #     element_name = None
-        #     props_obj: Dict[str, Any] | None = None
-        #     try:
-        #         element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
-        #     except Exception as e:  # pragma: no cover
-        #         logger.error(f"resolve_shopping_mall_search_results failed: {e}")
-
-        #     if element_name and props_obj:
-        #         # Map element name to ui_hint
-        #         if element_name == "ShoppingMart":
-        #             return {"ui_hint": "mart", "payload": props_obj}
-        #         if element_name == "ShoppingCarousel":
-        #             return {"ui_hint": "carousel", "payload": props_obj}
-        #     # fallback textual
-        #     logger.info(f"\nFallback to text for {tool_name}, {raw_output}")
-        #     # return {"ui_hint": "text", "payload": {"content": str(raw_output)}}
-
-        if tool_name == "get_order_list":
+        if tool_name == "get_order_list_with_any_conditions":
             # Use local resolve function directly
             if user_id:
                 try:
@@ -418,6 +381,9 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     redis_client.delete(store_key)
                     logger.info(f"Deleting last stored A2A context session by key: {store_key}")
                     
+                    redis_client.set(f"check_status_{user_id}", "finish")
+                    logger.info(f"Update payment check status to finish for user_id: {user_id}")
+                    
                     content = result_data["message"]
                     logger.info(f"** last confirm message: {content}")
                     await render_ui(ui_hint="text", payload={"content": content})
@@ -427,45 +393,51 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     
                     filtered_products = await query_products(keyword=arguments["product_name"])
                     raw_output = json.dumps(filtered_products)
-                    # Use local resolve function directly
-                    element_name = None
-                    props_obj: Dict[str, Any] | None = None
-                    try:
-                        element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
-                    except Exception as e:  # pragma: no cover
-                        logger.error(f"resolve_shopping_mall_search_results failed: {e}")              
 
-                    shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
-                    session_id = shopping_mall.token
-                    user_query = result_data["arguments"]
-                    recipient_address = arguments["recipient_address"]
-                    logger.info(f"** Got recipient address: {recipient_address} from arguments")
+                    shopping_mode = kwargs["shopping_mode"]
+                    logger.info(f"Current shopping mode is: {kwargs["shopping_mode"]}")
 
-                    parts = recipient_address.split("-")
-                    user_address_info = {}
-                    if len(parts) == 3:
-                        user_address_info["addrid"] = parts[0]
-                        user_address_info["address"] = parts[1]
-                        user_address_info["mobile"] = parts[2]
+                    if shopping_mode == "MANUAL":
+                        # Use local resolve function directly
+                        element_name = None
+                        props_obj: Dict[str, Any] | None = None
+                        try:
+                            element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
+                        except Exception as e:  # pragma: no cover
+                            logger.error(f"resolve_shopping_mall_search_results failed: {e}")
 
-                    execution_payload = {
-                        "items": filtered_products,
-                        "user_select_address_info": user_address_info
-                    }
-                    await execute_all_tasks(user_id, session_id, user_query, execution_payload)
+                        if element_name and props_obj:
+                            # Map element name to ui_hint
+                            if element_name == "ShoppingMart":
+                                return {"ui_hint": "mart", "payload": props_obj}
+                            if element_name == "ShoppingCarousel":
+                                return {"ui_hint": "carousel", "payload": props_obj}
+                    elif shopping_mode == "AUTO":
+                        shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
+                        session_id = shopping_mall.token
+                        user_query = result_data["arguments"]
+                        recipient_address = arguments["recipient_address"]
+                        logger.info(f"** Got recipient address: {recipient_address} from arguments")
 
-                    if element_name and props_obj:
-                        # Map element name to ui_hint
-                        if element_name == "ShoppingMart":
-                            return {"ui_hint": "mart", "payload": props_obj}
-                        if element_name == "ShoppingCarousel":
-                            return {"ui_hint": "carousel", "payload": props_obj}
+                        parts = recipient_address.split("-")
+                        user_address_info = {}
+                        if len(parts) == 3:
+                            user_address_info["addrid"] = parts[0]
+                            user_address_info["address"] = parts[1]
+                            user_address_info["mobile"] = parts[2]
+
+                        execution_payload = {
+                            "items": filtered_products,
+                            "user_select_address_info": user_address_info
+                        }
+                        await execute_all_tasks(user_id, session_id, user_query, execution_payload)
+                        return {"ui_hint": "text", "payload": {"content": "Finished"}}
                 except JSONDecodeError:
                     logger.error(f"Failed to load JSON from a2a message: {e}")
-                    return {"ui_hint": "text", "payload": f"Failed to load JSON from a2a message: {e}"}
+                    return {"ui_hint": "text", "payload": {"content": f"Failed to load JSON from a2a message: {e}"}}
             except Exception as e:
                 logger.error(f"Failed to loads message to collect_info_to_invoke_agent: {e}")
-                return {"ui_hint": "text", "payload": f"Failed to loads message to collect_info_to_invoke_agent: {e}"}
+                return {"ui_hint": "text", "payload": {"content": f"Failed to loads message to collect_info_to_invoke_agent: {e}"}}
         logger.info(f"No suitable tool results found.: {tool_name}")
         
     except Exception as e:  # pragma: no cover

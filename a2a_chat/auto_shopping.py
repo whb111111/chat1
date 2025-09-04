@@ -63,7 +63,7 @@ async def auto_llm_decide_and_push(user_id: str, user_query: str, products: dict
 		explanation = None
 		# Limit candidate count (avoid oversized prompt): keep first 30 after sorting
 		if len(products) > 30:
-			products = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[:30]
+			products = sorted(products, key=lambda p: (p.get("priceFee", float("inf")), -p.get("stock", 0)))[:30]
 		# Heuristic if no model client
 		
 		system_prompt = """You are a shopping decision assistant.
@@ -122,13 +122,13 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 		explanation = decision_json.get("analysis") if decision_json else None
 		chosen_id = decision_json.get("chosen_id") if decision_json else None
 		if isinstance(chosen_id, (int, str)):
-			chosen = next((p for p in products if str(p.get("id")) == str(chosen_id)), None)
+			chosen = next((p for p in products if str(p.get("spuId")) == str(chosen_id)), None)
 		if not chosen:
-			chosen = sorted(products, key=lambda p: (p.get("price", float("inf")), -p.get("repertory", 0)))[0]
+			chosen = sorted(products, key=lambda p: (p.get("priceFee", float("inf")), -p.get("stock", 0)))[0]
 			explanation = explanation
 		if chosen:
-			logger.info(f"mart_item_adapter chosen_id : {chosen["id"]};")
-			spu_id = chosen["id"]
+			logger.info(f"mart_item_adapter chosen_id : {chosen["spuId"]};")
+			spu_id = chosen["spuId"]
 			item_selection = ShoppingMall.mart_item_adapter(str(spu_id))
 			# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
 			# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
@@ -152,8 +152,8 @@ async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
 	try:
 		props = {"order_confirm_info": {
 					 "Order": order.get("order_id") or "",
-					 "Product": product.get("name") or "",
-					 "Price": product.get("price") or "",
+					 "Product": product.get("spuName") or "",
+					 "Price": product.get("priceFee") or "",
 					 "username": order.get("username") or "",
 					 "Address":order.get("address") or "",
 					 "Mobile": order.get("mobile") or "",
@@ -173,9 +173,9 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 			"order_id": order.get("order_id") or "",
 			"username": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
-			"image_url": product.get("image_url") or "",
-			"name": product.get("name") or "",
-			"price": product.get("price") or ""
+			"image_url": product.get("mainImgUrl") or "",
+			"name": product.get("spuName") or "",
+			"price": product.get("priceFee") or ""
 		}
 		# await render_ui("payment", props)
 		await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()    
@@ -186,11 +186,11 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 # update order pay status 
 async def update_order_status(user_id: str, order_id: str):
 	try:
-		logger.error(f"update_order_status order_id: {order_id}")
+		logger.info(f"update_order_status order_id: {order_id}")
 		# 创建 ShoppingMall 实例
 		session = ShoppingMall.session_aware(wallet_address=user_id, username=None, password=None)
 		res = session.update_order(order_id=order_id)
-		logger.error(f"update_order_status res: {res}")
+		logger.info(f"update_order_status res: {res}")
 	except Exception as e:
 	  logger.error(f"update_order_status error: {e}")
 
@@ -198,7 +198,7 @@ async def update_order_status(user_id: str, order_id: str):
 async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any] ):
 	"""Create an order automatically for the chosen item and push order info to user."""
 	try:
-		product_id = chosen.get("id")
+		product_id = chosen.get("spuId")
 		if not product_id:
 			return
 		base_wallet = user_id.lower()
@@ -211,11 +211,11 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 		mobile = chosen_address.get("mobile")
 		addrid = chosen_address.get("addrid")
 
-		resp = session.create_order(addrid = addrid, address_name=address_name, address=address, mobile=mobile, product_id=product_id, quantity=1)
+		resp = session.create_order(addrid = addrid, product_id=product_id, quantity=1)
 		if resp.get("status") == "success":
 			order_number = resp["data"][0]
-			price = chosen.get("price")
-			name = chosen.get("name") or chosen.get("title")
+			price = chosen.get("priceFee")
+			name = chosen.get("spuName")
 
 			chosen_address['order_id'] = order_number
 

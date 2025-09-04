@@ -131,6 +131,7 @@ export default function SetBudgetBox() {
       const selectedDate = new Date(deadlineAt);
       if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
       const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
+      console.log(`deadline: ${deadline}`)
       const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
       // Added logging for domain parameters
       console.log('EIP-712 Domain Parameters:', {
@@ -169,13 +170,13 @@ export default function SetBudgetBox() {
 
       // 通知后端（Chainlit callAction）签名已完成
       try {
-        // const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
+        const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
         // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
-        // console.log('Sending budget_signed action with payload:', payloadToSend);
-        // callAction({
-        //   name: 'budget_signed',
-        //   payload: payloadToSend
-        // });
+        console.log('Sending budget_signed action with payload:', payloadToSend);
+        callAction({
+          name: 'budget_signed',
+          payload: payloadToSend
+        });
         const message = {
           threadId: '',
           id: uuidv4(),

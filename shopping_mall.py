@@ -223,7 +223,7 @@ class ShoppingMall:
     def list_user_address(self) -> list[dict[str, Any]]:
         return ShoppingMall._handle_request(name="list_user_address", method="post", url_path=f"/mall4cloud_user/ua/user/useraddrlist", payload={"userId":self.user_id},content_type = "application/json",token=self.token)
     
-    def create_order(self, addrid: str, address_name: str, address: str, mobile: str, product_id: int, quantity: int) -> dict[str, Any]:
+    def create_order(self, addrid: str, product_id: int, quantity: int = 1) -> dict[str, Any]:
         resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
         logger.info(f"=== resp_spu: {resp_spu}")
 
