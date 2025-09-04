@@ -23,7 +23,7 @@ const getTypes = () => ({
   ],
 });
 
-// Sepolia网络参数
+// Sepolia network parameters
 const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
 const SEPOLIA_PARAMS = {
   chainId: SEPOLIA_CHAIN_ID_HEX,
@@ -70,12 +70,12 @@ export default function SetBudgetBox() {
   const [orderStatus, setorderStatus] = useState('')
   const pollTimerRef = useRef(null)
 
-  // 你自己的参数
+  // Your parameters
   const usdcAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"; // Sepolia USDC
   const usdcName = "USDC"; // Hardcoded as per user's request
   const usdcVersion = "2"; // Hardcoded as per user's request
   const chainId = 11155111; // Sepolia
-  const spender = "0xd29427Eee41C6cB3BCb58F84820c62E8A9ab324b"; // 后端钱包地址
+  const spender = "0xd29427Eee41C6cB3BCb58F84820c62E8A9ab324b"; // Backend wallet address
 
   let expiresAt = "";
   if (deadlineAt) {
@@ -95,12 +95,41 @@ export default function SetBudgetBox() {
     setSignature(null);
     try {
       if (!window.ethereum) throw new Error("MetaMask not connected");
-      // 1. 自动切换到sepolia
+      // 1. Automatically switch to sepolia
       await switchToSepolia(window.ethereum);
-      // 2. 获取当前账户
+      // 2. Get current account
       const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
       const owner = accounts[0];
-      setwaletAddress(owner)
+      setwaletAddress(owner);
+
+      // 1. Check Sepolia ETH balance (for gas)
+      const ethBalanceHex = await window.ethereum.request({
+        method: 'eth_getBalance',
+        params: [owner, 'latest']
+      });
+      const ethBalance = parseInt(ethBalanceHex, 16);
+      if (ethBalance <= 0) {
+        setError('Insufficient Sepolia ETH for gas. Please get testnet ETH first.');
+        setSigning(false);
+        return;
+      }
+
+      // 2. Check USDC balance
+      const balanceData = await window.ethereum.request({
+        method: 'eth_call',
+        params: [{
+          to: usdcAddress,
+          data: '0x70a08231' + owner.slice(2).padStart(64, '0')
+        }, 'latest']
+      });
+      const usdcBalance = parseInt(balanceData, 16); // USDC contract returns balance in smallest unit (6 decimals)
+      const value = Math.floor(Number(budget) * 1e6); // User input amount, also in smallest unit
+      if (usdcBalance < value) {
+        setError(`Insufficient USDC balance. Current: ${(usdcBalance / 1e6).toFixed(2)}, Required: ${(value / 1e6).toFixed(2)}`);
+        setSigning(false);
+        return;
+      }
+
       // --- START: Dynamic Nonce Fetching ---
       // Get current nonce from USDC contract
       const nonceData = await window.ethereum.request({
@@ -114,12 +143,11 @@ export default function SetBudgetBox() {
       console.log('Fetched Nonce:', nonce); // Log fetched nonce
       // --- END: Dynamic Nonce Fetching ---
 
-      // 3. 组装 EIP-712 数据
-      const value = Math.floor(Number(budget) * 100); // USDC 6位小数
+      // 3. Assemble EIP-712 data
       if (!deadlineAt) throw new Error("Please select a deadline");
       const selectedDate = new Date(deadlineAt);
       if (isNaN(selectedDate.getTime())) throw new Error("Invalid deadline");
-      const deadline = Math.floor(selectedDate.getTime() / 1000); // 选中的绝对过期时间（秒）
+      const deadline = Math.floor(selectedDate.getTime() / 1000); // Selected absolute expiry time (seconds)
       const domain = getDomain(usdcAddress, chainId, usdcName, usdcVersion); // Use hardcoded usdcName, usdcVersion
       // Added logging for domain parameters
       console.log('EIP-712 Domain Parameters:', {
@@ -130,7 +158,7 @@ export default function SetBudgetBox() {
       });
       const types = getTypes();
       const message = { owner, spender, value, nonce, deadline };
-      // 4. 生成签名
+      // 4. Generate signature
       const signatureStr = await window.ethereum.request({
         method: 'eth_signTypedData_v4',
         params: [owner, JSON.stringify({
@@ -149,14 +177,14 @@ export default function SetBudgetBox() {
       });
       setSignature(signatureStr);
       console.log('EIP-2612 Permit Signature:', signatureStr);
-      //更新状态
+      //Update status
       updateOrderStatus(accounts[0])
-      // 解析签名
+      // Parse signature
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
       const v = parseInt(signatureStr.slice(130, 132), 16);
 
-      // 通知后端（Chainlit callAction）签名已完成
+      // Notify backend (Chainlit callAction) signature completed
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
         // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
@@ -185,7 +213,7 @@ export default function SetBudgetBox() {
     }
   }
 
-  //设置订单状态
+  //Set order status
   const updateOrderStatus = async (AccountAddress) => {
     try {
       const response = await fetch(`/front/set_status `, {
@@ -212,7 +240,7 @@ export default function SetBudgetBox() {
       throw new Error('Network response was not ok');
     }
   }
-  //轮询拿到订单状态
+  //Poll order status
   const pollOrderStatus = async () => {
     try {
       if (!waletAddress) return;
