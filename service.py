@@ -98,7 +98,10 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     
     # Enhanced prompt for better shopping intent understanding
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a helpful assistant with access to powerful tools."),
+        ("system", "You are a helpful assistant with access to powerful tools.+"
+        " Use the tools to assist the user with their shopping needs. +"
+        " How to identify the user's intention to purchase, please use the tool to provide recommended products. +"
+        " If the user inputs the purchase intention in Chinese, please answer in Chinese."),
         ("human", "{input}"),
         ("user", "{messages}"),
         MessagesPlaceholder(variable_name="chat_history"),
