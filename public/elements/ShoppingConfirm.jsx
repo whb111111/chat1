@@ -487,13 +487,13 @@ export default function ShoppingConfirm() {
         <>
           <CardContent className='p-0 pt-3'>
             <div className="shopConfirmShow">
-              <CardDescription className='pt-3'>
+              <div className='pt-3 '  style={{ margin: '20px 24px 20px 0' }}>
                 <img
                   src={image_url}
                   className="w-20 h-auto object-cover " // Adjust size and add float/margin
                   style={{ margin: '20px 24px 20px 0', width: '124px' }}
                 />
-              </CardDescription>
+              </div>
               <CardDescription>
                 <div className=" ShopConfirmInfos " style={{ paddingTop: '50px' }}>
                   <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
