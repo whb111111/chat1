@@ -160,12 +160,6 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
             tool_name = event.get("name")
             tool_output = event['data'].get('output')
         
-            # Defer task planning until AFTER UI rendering so user sees list first
-            # needs_task_plan = tool_name in TASK_PLANNING_TRIGGERS
-            # if needs_task_plan:
-            #     logger.info(f"Deferring task planning for tool {tool_name} until after UI render")
-
-            # Store tool call (with flag) for UI rendering phase in main.on_message
             tool_call_store[user_id].append({
                 "name": tool_name,
                 "output": tool_output
@@ -181,9 +175,6 @@ async def get_graph(user_id: str, chat_profile: str):
              .compile())
     return graph
     
-# graph.get_graph().draw_mermaid_png(output_file_path="graph.png")
-
-
 async def main():
     user_id = "user1"
     config = {"configurable": {"session_id": "user1"}}
@@ -214,10 +205,3 @@ async def main():
 if __name__ == "__main__":
     import asyncio
     asyncio.run(main())
-    # query = "Hello"
-    # messages = [
-    #     SystemMessage(content="You are a helpful assistant."),
-    #     HumanMessage(content=query)
-    # ]
-    # res = model.invoke(messages)
-    # print(res)

@@ -206,20 +206,14 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 		if not session:
 			await cl.Message(content="Auto order failed: cannot obtain mall session." ).send()
 			return
-		address_name =chosen_address.get("username")
-		address = chosen_address.get("address")
-		mobile = chosen_address.get("mobile")
+
 		addrid = chosen_address.get("addrid")
 
 		resp = session.create_order(addrid = addrid, product_id=product_id, quantity=1)
 		if resp.get("status") == "success":
 			order_number = resp["data"][0]
-			price = chosen.get("priceFee")
-			name = chosen.get("spuName")
-
 			chosen_address['order_id'] = order_number
-
-			await render_orderinfo_ui(chosen_address, chosen )
+			await render_orderinfo_ui(chosen_address, chosen)
 			
 			# Auto-call execute-permit backend to create payment and render payment UI
 			#await auto_payment(user_id,  chosen, chosen_address)

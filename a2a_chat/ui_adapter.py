@@ -117,7 +117,7 @@ async def query_products(keyword: str, field_list: Optional[list[str]] = None):
                     if field_list:
                         item_store = {}
                         for field in field_list:
-                            if field == "price":
+                            if field == "priceFee":
                                 item_store[field] = float(record[field])
                             else:
                                 item_store[field] = record[field]
@@ -367,13 +367,10 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     for message_category in result_data:
                         if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT", "BYPASS"]:
                             content = result_data[message_category]
-                            if message_category == "PROVIDE_ADDRESS":
+                            if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT"]:
                                 await render_ui(ui_hint="text", payload={"content": content})
                                 shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
                                 return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
-                            elif message_category == "PROVIDE_AMOUNT":
-                                await render_ui(ui_hint="text", payload={"content": content})
-                                return {"ui_hint": "set_budget_box", "payload": {}}
                             elif message_category == "BYPASS":
                                 await render_ui(ui_hint="text", payload={"content": content})
                                 return
@@ -397,22 +394,28 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     shopping_mode = kwargs["shopping_mode"]
                     logger.info(f"Current shopping mode is: {kwargs["shopping_mode"]}")
 
-                    if shopping_mode == "MANUAL":
-                        # Use local resolve function directly
-                        element_name = None
-                        props_obj: Dict[str, Any] | None = None
-                        try:
-                            element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
-                        except Exception as e:  # pragma: no cover
-                            logger.error(f"resolve_shopping_mall_search_results failed: {e}")
+                   
+                    # Use local resolve function directly
+                    element_name = None
+                    props_obj: Dict[str, Any] | None = None
+                    try:
+                        element_name, props_obj = resolve_shopping_mall_search_results(raw_output)
+                    except Exception as e:  # pragma: no cover
+                        logger.error(f"resolve_shopping_mall_search_results failed: {e}")
 
-                        if element_name and props_obj:
-                            # Map element name to ui_hint
-                            if element_name == "ShoppingMart":
-                                return {"ui_hint": "mart", "payload": props_obj}
-                            if element_name == "ShoppingCarousel":
-                                return {"ui_hint": "carousel", "payload": props_obj}
-                    elif shopping_mode == "AUTO":
+                    if shopping_mode == "Manual" and element_name and props_obj:
+                        # Map element name to ui_hint
+                        if element_name == "ShoppingMart":
+                            return {"ui_hint": "mart", "payload": props_obj}
+                        if element_name == "ShoppingCarousel":
+                            return {"ui_hint": "carousel", "payload": props_obj}
+                    elif shopping_mode == "Auto":
+
+                        if element_name == "ShoppingMart":
+                            await render_ui(ui_hint="mart", payload=props_obj)
+                        if element_name == "ShoppingCarousel":
+                            await render_ui(ui_hint="carousel", payload=props_obj)
+                            
                         shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
                         session_id = shopping_mall.token
                         user_query = result_data["arguments"]
@@ -425,6 +428,14 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                             user_address_info["addrid"] = parts[0]
                             user_address_info["address"] = parts[1]
                             user_address_info["mobile"] = parts[2]
+
+                        res_user_address_list = shopping_mall.list_user_address()
+                        if res_user_address_list["status"] == "success":
+                            mall_user_address_list = res_user_address_list["data"]
+                            for mall_user_address in mall_user_address_list:
+                                if mall_user_address["addrId"] == int(user_address_info["addrid"]):
+                                    user_address_info["username"] = mall_user_address["consignee"]
+                                    break
 
                         execution_payload = {
                             "items": filtered_products,

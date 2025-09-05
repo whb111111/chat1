@@ -391,8 +391,8 @@ async def start(m: cl.Message):
             )
             logger.info(f"[ToolRenderQueue] Rendering tool={tool_name}")
             
-            shopping_mode = "AUTO"
-           
+            shopping_mode = cl.user_session.get("shopping_mode")
+
             normalized = await normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question, shopping_mode=shopping_mode)
 
             try:
@@ -424,17 +424,18 @@ async def on_regist_avatar(action: cl.Action):
     walletaddress = user.identifier
     await render_register_address_ui(walletaddress)
    
+@cl.action_callback("shopping_method_confirm")
+async def on_shopping_mode_confirm(action: cl.Action):
+    logger.info(f"Payload of shopping_method_confirm: {action.payload}")
+    shopping_method = action.payload["shopping_method"] or "Auto"
+    cl.user_session.set("shopping_mode", shopping_method)
+    logger.info(f"** Set shopping_method as {shopping_method}")
 
 @cl.action_callback("SelectAddress")
 async def on_select_address(action: cl.Action):
     # 保存地址信息
-    cl.user_session.set("user_select_address_info", action.payload)
-    await cl.Message(
-            content="Confirm the budget first, then transfer me the money.",
-            elements=[cl.CustomElement(name="SetBudgetBox")]
-    ).send()
+    cl.user_session.set(f"user_select_address_info", action.payload)
     
-
 @cl.action_callback("budget_signed")
 async def on_budget_signed(action: cl.Action):
     """Continue the conversation after EIP-2612 signature in SetBudgetBox."""
