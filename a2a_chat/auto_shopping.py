@@ -392,10 +392,10 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                                     transfer_error_msg += f" - Response text: {transfer_res.text}"
                                 
                                 logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-                                return transfer_error_msg
+                                return False
                     except Exception as tf_pe:
                         logger.error(f"Auto transferFrom failed: {tf_pe}")
-                        return f"Auto transferFrom failed: {tf_pe}"
+                        return False
                     # --- END: Auto-call transferFrom ---
                 else:
                     status_code = res.status_code if res else "No response"
@@ -411,7 +411,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                         error_msg += f" - Response text: {res.text}"
                     
                     logger.error(f"[AutoShoppingPayment] {error_msg}")
-                    return error_msg
+                    return False
         else:
             error_msg = "Skip calling payment service: "
             if not payment_base:
@@ -420,8 +420,8 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                 if not payment_base:
                     error_msg += " and "
                 error_msg += "missing signature"
-            return error_msg
+            return False
             
     except Exception as pe:
         logger.error(f"Auto execute-permit failed: {pe}")
-        return f"Auto execute-permit failed: {pe}"
+        return False

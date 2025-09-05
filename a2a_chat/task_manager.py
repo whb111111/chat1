@@ -352,7 +352,7 @@ class TaskManager:
 # Task planning triggers configuration - simplified for shopping workflow
 # only shopping-related tasks are included , triggered by LLM output messages
 TASK_PLANNING_TRIGGERS = {
-    "shopping_decision_results": {
+    "summarize_and_format_results": {
         "task_type": TaskType.DECISION_TO_ORDER,
         "next_tasks": [
             {

@@ -8,7 +8,7 @@ import os
 import json
 from requests.auth import HTTPBasicAuth
 from fastapi import Request, Response
-
+from orderstatusanalyzer import OrderStatusAnalyzer
 import http.cookies
 
 from service import MyState, tool_call_store, get_graph
@@ -380,11 +380,11 @@ async def start(m: cl.Message):
         user_memories["wallet_address"] = user_id
         await render_register_address_ui(user_id)
         return
-    await manual_shopping()
+    await continue_chat()
          
 
 
-async def manual_shopping():
+async def continue_chat():
 
     question = cl.user_session.get("pending_buy_question")
 
@@ -426,7 +426,7 @@ async def manual_shopping():
             element, props = resolve_shopping_mall_search_results(tool_output)
             logger.info(f"Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif tool_name == "shopping_decision_results":
+        elif tool_name == "summarize_and_format_results":
             # await final_answer.remove()
             element, props = resolve_shopping_mall_search_results(tool_output)
             logger.info(f"Search products, element: {element}, props: {props}")
@@ -483,7 +483,7 @@ async def shopping_method_confirm(action: cl.Action):
         logger.info(f"shopping_method_confirm action.payload: {action.payload}")
         cl.user_session.set("user_select_shopping_method_info", action.payload)
         if(action.payload["shopping_method"] == "Manual"):
-          await manual_shopping()
+          await continue_chat()
     except Exception as e:
        logger.error(f"shopping_method_confirm error: {e}")
         
@@ -511,8 +511,8 @@ async def auto_shopping():
         if message.content:
             await final_answer.stream_token(token=message.content)
     await final_answer.send()
-    logger.info(f"tool call store: {tool_call_store[user_id]}")
-    if len(tool_call_store[user_id]) > 0:
+    logger.info(f"tool call store: {tool_call_store[user_id]} user_id:{user_id}")
+    if len(tool_call_store[user_id]) >0:
         tool_calls_queue = tool_call_store[user_id]
         logger.info(f"[ToolRenderQueue] pending_count={len(tool_calls_queue)}")
         while tool_calls_queue:
@@ -533,7 +533,7 @@ async def auto_shopping():
                 logger.info(f"[ToolRenderQueue] Rendered ui_hint={ui_hint}")
             except Exception as e:
                 logger.error(f"[ToolRenderQueue] Render failed for {tool_name}: {e}")
-            if needs_task_plan and tool_name in TASK_PLANNING_TRIGGERS:
+            if tool_name in ["summarize_and_format_results"]:
             # If the tool output indicates a need for a task plan, create one
                 await cl.sleep(3)
                 logger.info(f"[TaskPlan] Executing all tasks for tool={tool_name}")
