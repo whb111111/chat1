@@ -3,11 +3,14 @@ from typing import Any
 import requests
 from urllib.parse import urljoin
 import json
+import asyncio
 
+import chainlit as cl
 from dotenv import load_dotenv
 import os
 import redis
 from requests.auth import HTTPBasicAuth
+from orderstatusanalyzer import OrderStatusAnalyzer
 
 load_dotenv()
 
@@ -275,8 +278,24 @@ class ShoppingMall:
                                              url_path=f"/mall4cloud_payment/pay/paySuccess", token=self.token)
     
     def list_order(self) -> dict[str, Any]:
-        return ShoppingMall._handle_request(name="list_order", method="get", url_path="/mall4cloud_order/p/myOrder/ua/search_order_userid_chat?pageNum=0&pageSize=100&token=" + str(self.token), token=self.token)
+        status =  self.get_order_status_from_question()
+        return ShoppingMall._handle_request(
+            name="list_order",
+            method="get",
+            url_path=f"/mall4cloud_order/p/myOrder/ua/search_order_userid_chat?status={status}&pageNum=0&pageSize=100&token={self.token}",
+            token=self.token
+        )
     
+    def get_order_status_from_question(self) -> int:
+        question = cl.user_session.get("pending_buy_question")
+        if not question or not isinstance(question, str):
+            logger.error("No valid pending_buy_question found in user_session.")
+            return 0
+        q = question.lower()
+        # 快速匹配不成功，尝试LLM精确分析
+        status =  OrderStatusAnalyzer().get_order_status_from_question(q)
+        return status
+
 if __name__ == "__main__":
     resp = redis_client.get("mall_0x840708dafdf68f8a66ea822b93b8b7dadc3010f5_18")
     logger.info(f"Resp: {resp}")
