@@ -26,16 +26,40 @@ export default function ShoppingOrderList() {
 
   console.log(items, 'items');
   const [currentPage, setCurrentPage] = useState(1);
+  const filterItems = ['All', 'Pending Payment', 'Paid', 'Deliveried', 'Cancelled']
+  const [currentChoise, setcurrentChoise] = useState('All')
   const itemsPerPage = 5; // Display 5 cards per page
 
   // Ensure props is an array
-  const agents = Array.isArray(items) ? items : [];
+  // const agents = Array.isArray(items) ? items : [];
+  const [agentListData, setagentListData] = useState([])
+  useEffect(() => {
+    if(!items) return ;
+     const agents = Array.isArray(items) ? items : [];
+     switch (currentChoise) {
+      case 'All':
+         setagentListData(agents)
+        break;
+     
+      default:
+        const newAgentList = agents.filter(item => item.details && item.details.status === currentChoise);
+
+         setagentListData(newAgentList)
+        break;
+     }
+   
+  
+    return () => {
+      
+    }
+  }, [currentChoise])
+  
 
   // Calculate pagination data
-  const totalPages = Math.ceil(agents.length / itemsPerPage);
+  const totalPages = Math.ceil(agentListData.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const currentAgents = agents.slice(startIndex, endIndex);
+  const currentAgents = agentListData.slice(startIndex, endIndex);
 
   // Pagination control function
   const goToPage = (page) => {
@@ -48,6 +72,15 @@ export default function ShoppingOrderList() {
         <span> My Orders</span>
         <span> Page {currentPage} of {totalPages} </span>
       </h2>
+      <div className="OrderfilterDom">
+        {
+          filterItems.map((item, index) => {
+            return <div className={`itemFilter ${currentChoise === item ? 'activeSelect' : ''}`} key={index} onClick={()=>{
+              setcurrentChoise(item)
+            }} >{item}</div>
+          })
+        }
+      </div>
       {currentAgents.map((order) => (
         <AccordionCard order={order}></AccordionCard>
       ))}
@@ -119,6 +152,7 @@ export default function ShoppingOrderList() {
 
 function AccordionCard({ order }) {
   const [isExpanded, setIsExpanded] = useState(false);
+
   const getStatusBadge = (status) => {
     const statusConfig = {
       "Pending Payment": { color: "orderstatus orderstatus1", text: "Pending Payment" },
