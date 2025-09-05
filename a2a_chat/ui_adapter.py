@@ -41,7 +41,7 @@ LEGACY_TOOL_UI_MAP = {
     "get_agent_by_id": "mart",
     "get_agent_by_name": "mart",
     "obtain_the_actual_product_name_to_search": "text",
-    "shopping_decision_results": "mart",
+    "summarize_and_format_results": "mart",
     "get_order_list_with_any_conditions": "order_list",
 }
 
@@ -274,7 +274,7 @@ def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Optional[
             return {"ui_hint": "agent_list", "payload": payload}
 
         # Product name → search results (may become carousel or mart)
-        if tool_name == "shopping_decision_results":
+        if tool_name == "summarize_and_format_results":
             # "obtain_the_actual_product_name_to_search"
             # Check if task management will handle this
             try:
@@ -367,6 +367,8 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
             await cl.Message(content="", elements=[cl.CustomElement(name="RegistAvatar", props=payload)]).send()
         elif ui_hint == "order_show":
             await cl.Message(content="", elements=[cl.CustomElement(name="OrderShow", props=payload)]).send()
+        elif ui_hint == "budget_signed":
+            await cl.Message(content="", elements=[cl.CustomElement(name="SetBudgetBox", props=payload)]).send()
         else:  # text
             content = payload.get("content") or payload.get("summary") or str(payload)
             await cl.Message(content=content).send()

@@ -101,7 +101,7 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
         ("system", "You are a helpful assistant with access to powerful tools."
         " Use the tools to assist the user with their shopping needs."
         " When you identify the user's intention to purchase, please use the tool to provide recommended products."
-        " After providing product recommendations and when the user makes a final shopping decision, you must call shopping_decision_results to process the final results."
+        " After providing product recommendations and when the user makes a final shopping decision, you must call summarize_and_format_results to process the final results."
         " If the user inputs the purchase intention in Chinese, please answer in Chinese."),
         ("human", "{input}"),
         ("user", "{messages}"),
@@ -152,20 +152,20 @@ async def stream_chat(state: MyState, user_id: str, agent_executor: AgentExecuto
             tool_output = event['data'].get('output')
 
             # Defer task planning until AFTER UI rendering so user sees list first
-            needs_task_plan = tool_name in TASK_PLANNING_TRIGGERS
-            if needs_task_plan:
-                logger.info(f"Deferring task planning for tool {tool_name} until after UI render")
+            # needs_task_plan = tool_name in TASK_PLANNING_TRIGGERS
+            # if needs_task_plan:
+            #     logger.info(f"Deferring task planning for tool {tool_name} until after UI render")
 
             # Special handling for shopping decision results
-            if tool_name == "shopping_decision_results":
+            if tool_name == "summarize_and_format_results":
                 logger.info(f"Processing shopping decision results: {tool_output}")
                 # Add any specific processing logic for shopping decisions here
 
             # Store tool call (with flag) for UI rendering phase in main.on_message
             tool_call_store[user_id].append({
                 "name": tool_name,
-                "output": tool_output,
-                "needs_task_plan": needs_task_plan
+                "output": tool_output
+               # "needs_task_plan": needs_task_plan
             })
             logger.info(f"Stream Chat Tool result -> name: {tool_name}; output: \n{tool_output}")
         
