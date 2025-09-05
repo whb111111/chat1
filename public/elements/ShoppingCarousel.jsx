@@ -104,7 +104,7 @@ export default function ShoppingCarousel() {
             <Carousel opts={{ align: "start" }} className="w-full h-auto max-w-4xl mx-auto">
                 <CarouselContent className='CarouselContentDom'>
                     {items.map((item) => ( 
-                        <CarouselItem key={item.id} className="mr-4 CarouselItem basis-1/3 rounded-lg" style={{ marginRight: '1rem', paddingLeft: '0' }}> 
+                        <CarouselItem key={item.id} className="mr-4 CarouselItem basis-1/3 rounded-lg" style={{ marginRight: '1rem', paddingLeft: '0' }} onClick={event => handleSelection(event, item.id)}> 
                             <Card className='ShoppingCarouselCard'>
                                 <CardContent className="flex ShopCardContent">
                                     <img src={item.image_url} alt={item.name} className=" h-auto object-cover rounded-t-lg" /> 
