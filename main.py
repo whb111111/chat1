@@ -293,15 +293,20 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
 def get_category_props(categoryIds: list) -> list:
     try:
         category_props = []
+        categoryId = None
         for cid in categoryIds:
             if cid:
                 categoryId = cid
                 break
+        if not categoryId:
+            logger.warning("No valid categoryId found in categoryIds.")
+            return []
         category_prop = ShoppingMall.get_product_full_properties(categoryId)
         category_props.append(category_prop)
         return category_props
     except Exception as e:
         logger.error(f"Failed to get properties for categoryId {categoryId}: {e}")
+        return []
 
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
