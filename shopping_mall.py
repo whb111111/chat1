@@ -4,9 +4,10 @@ import requests
 from urllib.parse import urljoin
 import json
 import asyncio
-
+import httpx
 import chainlit as cl
 from dotenv import load_dotenv
+from typing import Optional, Any
 import os
 import redis
 from requests.auth import HTTPBasicAuth
@@ -64,25 +65,78 @@ class ShoppingMall:
 
 
     @classmethod
-    def get_product_full_properties(cls, spuId: str) -> dict[str, Any]:
+    def get_product_full_properties(cls, categoryId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/product_full3/_search?q=spu_id:{spuId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/category_attr_index/_search?q=category_id:{categoryId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
         if res.ok:
             content = res.content.decode("utf-8")
             data = json.loads(content)
-            item_info = {"id": spuId}
-            payload =  data['hits']['hits'][0]['_source']
-            item_info["properties"] = payload["sale_attr_name"]
-            logger.info(f"get_product_full_properties: {item_info}")
-            return item_info
+            category_properties =  data['hits']['hits'][0]['_source']
+            logger.info(f"get_product_full_properties: {category_properties}")
+            return category_properties
         else:
             raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
 
+    @classmethod
+    async def search_products_by_keyword(cls, keyword: str, field_list: Optional[list[str]] = None):
+        url = f"{MALL_ES_BASE_URL}/products_full_index/_search"
+        params = {"q": keyword}
+        try:
+            async with httpx.AsyncClient(auth=("elastic", "zen7.0804"), timeout=10.0) as client:
+                resp = await client.get(url, params=params)
 
+            if resp.status_code == 200:
+                data = resp.json()
+                max_score = data["hits"]["max_score"]
+                hits = data["hits"]["hits"]
+                results = []
+
+                if hits:
+                    logger.info(f"hits: {hits}")
+                    for row in hits:
+                        score = row["_score"]
+                        logger.info(f"Max score: {max_score}, current score: {score}")
+
+
+                        record = row["_source"]
+                        attributes_raw = record.get("attributes_data")
+
+                        if attributes_raw:
+                            try:
+                                attributes = json.loads(attributes_raw)
+                                record["attributes_data"] = attributes
+                            except json.JSONDecodeError:
+                                logger.warning(f"Invalid JSON in attributes_data: {attributes_raw}")
+                                record["attributes_data"] = []
+                        else:
+                            record["attributes_data"] = []
+
+                        logger.info(f"field_list: {field_list}")
+                        if field_list:
+                            item_store = {}
+                            for field in field_list:
+                                if field == "priceFee":
+                                    item_store[field] = float(record[field])
+                                else:
+                                    item_store[field] = record[field]
+                            logger.info(f"Item store: {item_store}")
+                            results.append(item_store)
+                        else:
+                            results.append(record)
+
+                        logger.info(f"Query results: {results}")
+                return results
+            else:
+                logger.error(f"Failed to request search products API with status code: {resp.status_code}")
+
+        except httpx.RequestError as e:
+            logger.error(f"HTTP request error occurred: {e}")
+
+        return []
 
 
     @classmethod

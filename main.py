@@ -250,31 +250,58 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                     logger.error("Empty product list")
                     return None, None
                 item_show_list = []
+                category_ids =[]
+                spu_ids = []
                 for item in data:
                     spuId = item.get("spuId")
+                    categoryId = item.get("categoryId")
                     if not spuId:
                         logger.warning(f"Item missing spuId: {item}")
                         continue
-                    properties = []
-                    try:
-                        properties = ShoppingMall.get_product_full_properties(spuId).get("properties", [])
-                    except Exception as e:
-                        logger.warning(f"Failed to get properties for spuId {spuId}: {e}")
+
+                    if categoryId and categoryId not in category_ids:
+                        category_ids.append(categoryId)
+
+                    spu_ids.append(spuId)
+
                     item_show_list.append({
                         "id": spuId,
                         "name": item.get("spuName", ""),
                         "image_url": item.get("mainImgUrl", ""),
-                        "price": item.get("priceFee", ""),
-                        "properties": properties
+                        "price": item.get("priceFee", "")
                     })
+
+                user = cl.user_session.get("user")
+                if user and user.identifier:
+                    user_id = user.identifier
+                    redis_client.set("choosen_spu_ids_" + user_id, json.dumps(spu_ids))
+
                 if not item_show_list:
                     logger.error("No valid items in product list")
                     return None, None
-                logger.info(f"Shopping mall search properties: {item_show_list}")
-                return "ShoppingCarousel", {"items": item_show_list}
+                logger.info(f"categoryIds {category_ids}")
+                category_props = get_category_props(category_ids)
+                logger.info(f"category_props {category_props}")
+                props = {"items": item_show_list, "props": category_props}
+                logger.info(f"Shopping mall search properties: {props}")
+                return "ShoppingCarousel", props
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None
+
+def get_category_props(categoryIds: list) -> list:
+    try:
+        category_props = []
+        for cid in categoryIds:
+            if cid:
+                categoryId = cid
+                break
+        category_prop = ShoppingMall.get_product_full_properties(categoryId)
+        category_props.append(category_prop)
+        return category_props
+    except Exception as e:
+        logger.error(f"Failed to get properties for categoryId {categoryId}: {e}")
+
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
