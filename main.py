@@ -9,6 +9,7 @@ import json
 from requests.auth import HTTPBasicAuth
 from fastapi import Request, Response
 from orderstatusanalyzer import OrderStatusAnalyzer
+import shopping_mode_action_example
 import http.cookies
 
 from service import MyState, tool_call_store, get_graph
@@ -473,11 +474,6 @@ async def continue_chat():
             element, props = resolve_shopping_mall_search_results(tool_output)
             logger.info(f"Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif tool_name == "summarize_and_format_results":
-            # await final_answer.remove()
-            element, props = resolve_shopping_mall_search_results(tool_output)
-            logger.info(f"Search products, element: {element}, props: {props}")
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name == "get_order_list_with_any_conditions":
             wallet_address = user_id
             element, props = resolve_shopping_mall_order_list(wallet_address)
@@ -485,26 +481,35 @@ async def continue_chat():
 
 
 async def render_register_address_ui(wallet_address : str):
-     user = cl.user_session.get("user")
-     wallet_address = user.identifier
-     res = ShoppingMall.user_exists(wallet_address)
-     if res.get("status") == "success":
-       data = res.get("data", {})
-       if data and data.get("userId"):
-        logger.info(f"render_register_address_ui select_address data={data}")
-        payload ={"wallet_address": wallet_address, "token": data.get("token")}
-        await cl.Message(
-             content="Confirm the budget first, then transfer me the money.",
-             elements=[cl.CustomElement(name="SelectAddress" , props=payload)]
-        ).send()
-        #await render_ui("select_address", {"Token":data.get("token"), "wallet_address": wallet_address})
-       else:
-        logger.info(f"render_register_address_ui register_avatar data={data}")
-        await render_ui("register_avatar", {"Token": "", "wallet_address": wallet_address})
-     else:
-         logger.info(f"request user_exists is fail ")
-       
-      
+     try:
+        user = cl.user_session.get("user")
+        wallet_address = user.identifier
+        res = ShoppingMall.user_exists(wallet_address)
+        if res.get("status") == "success" or res.get("success") == True:
+            data = res.get("data", {})
+            shopping_mode = cl.user_session.get("shopping_mode")
+            if data and data.get("userId"): # user exist
+                    logger.info(f"render_register_address_ui select_address data={data}")
+                
+                    if shopping_mode and shopping_mode == "auto":  # auto shopping mode
+                        payload ={"wallet_address": wallet_address, "token": data.get("token")}
+                        await cl.Message(
+                        content="",
+                        elements=[cl.CustomElement(name="SelectAddress" , props=payload)]
+                        ).send()
+                    else:   # manual shopping mode
+                        await continue_chat()
+                # await render_ui("select_address", {"Token":data.get("token"), "wallet_address": wallet_address})
+            else: # user not exist
+                    logger.info(f"render_register_address_ui register_avatar data={data}")
+                    if shopping_mode and shopping_mode == "auto":
+                        await render_ui("register_avatar", {"Token": "", "wallet_address": wallet_address})
+                    else:
+                        await continue_chat()
+        else:
+            logger.info(f"request user_exists is fail ")
+     except Exception as e:
+         logger.error(f"render_register_address_ui error: {e}")
 
 
 

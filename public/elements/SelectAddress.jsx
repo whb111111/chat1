@@ -220,6 +220,7 @@ export default function SelectAddress() {
       setorderStatus('start')
       setbudgetisFinished(true)
       setisShowAddress(true)
+      setisClickConfirm(true)
       // 解析签名
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
@@ -553,33 +554,30 @@ export default function SelectAddress() {
 
   return (
     <div className="autoModelContainer">
-      <div className="selectModel flex  justify-between items-center ">
+      {/* <div className="selectModel flex  justify-between items-center ">
         <div className="flex items-center">
           <div className="methodTit" >Shopping Method</div>
-          <RadioGroup defaultValue={selectModel} onValueChange={(v) => {
-            setselectModel(v)
-           
-          }} className='flex RadioGroup' >
+          <RadioGroup defaultValue={selectModel} onValueChange={(v) => setselectModel(v)} className='flex RadioGroup' >
             <div className="flex items-center ">
-              <RadioGroupItem id="Manual" value="Manual" disabled={budgetisFinished || isClickConfirm} />
+              <RadioGroupItem id="Manual" value="Manual" disabled={budgetisFinished} />
               <label htmlFor="Manual" className={`flex ${selectModel === 'Manual' ? 'active' : ''}`} >
                 <Pointer className='w-[16px] h-[16px]' />
                 Manual</label>
             </div>
             <div className="flex items-center">
-              <RadioGroupItem id="Auto" value="Auto" disabled={budgetisFinished || isClickConfirm} />
+              <RadioGroupItem id="Auto" value="Auto" disabled={budgetisFinished} />
               <label htmlFor="Auto" className={`flex ${selectModel === 'Auto' ? 'active' : ''}`}><BotMessageSquare className='w-[16px] h-[16px]' />Auto</label>
             </div>
           </RadioGroup>
         </div>
         {
           !isClickConfirm && <Button onClick={handleChooseMode}>Confirm</Button>
-        }
+        } */}
 
-      </div>
+      {/* </div> */}
       {/* budget组件 */}
       {
-        selectModel === 'Auto' && isClickConfirm && <div className="SetBudgetBox w-full">
+        <div className="SetBudgetBox w-full">
           <hr />
           <div className="firstLabel flex">
             {
@@ -651,7 +649,7 @@ export default function SelectAddress() {
       }
       {/* 选择地址组件 */}
       {
-        selectModel === 'Auto' && isShowAddress && isClickConfirm && <>
+         isClickConfirm && <>
           <div className="addressDomContainer">
             {
               isShowLoading ? <Loading /> : <CardDescription className='p-0'>
