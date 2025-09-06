@@ -64,6 +64,28 @@ class ShoppingMall:
 
 
     @classmethod
+    def get_product_full_properties(cls, spuId: str) -> dict[str, Any]:
+        base_url = MALL_API_BASE_URL
+
+        request_url = f"{MALL_ES_BASE_URL}/product_full3/_search?q=spu_id:{spuId}&pretty"
+        res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
+        #res = requests.get(request_url)
+        logger.info(f"requested url: {request_url} with status: ")
+        if res.ok:
+            content = res.content.decode("utf-8")
+            data = json.loads(content)
+            item_info = {"id": spuId}
+            payload =  data['hits']['hits'][0]['_source']
+            item_info["properties"] = payload["sale_attr_name"]
+            logger.info(f"get_product_full_properties: {item_info}")
+            return item_info
+        else:
+            raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
+
+
+
+
+    @classmethod
     def _handle_request(cls, name: str, method: str, url_path: str, payload: dict[str, Any] = None, token: str = None, content_type: str = "application/json") -> dict[str, Any] | RuntimeError:
         request_url = urljoin(cls.base_url, url_path)
         headers = {"Content-Type": content_type}
@@ -100,7 +122,7 @@ class ShoppingMall:
             res["status"] = "failed"
             res["msg"] = msg
         return res
-
+    
     @classmethod
     def register(cls, wallet_address: str, username: str, password: str) -> dict[str, Any]:
         return cls._handle_request(name="register", method="post", url_path="/mall4cloud_user/ua/user/chatregister", 

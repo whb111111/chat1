@@ -239,18 +239,38 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             if isinstance(data, str):
                 data = json.loads(data)
             if isinstance(data, dict):
-                spuId = data["spuId"]
+                spuId = data.get("spuId")
+                if not spuId:
+                    logger.error("No spuId in dict data")
+                    return None, None
                 item_selection = ShoppingMall.item_adapter(spuId)
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
+                if not data:
+                    logger.error("Empty product list")
+                    return None, None
                 item_show_list = []
                 for item in data:
+                    spuId = item.get("spuId")
+                    if not spuId:
+                        logger.warning(f"Item missing spuId: {item}")
+                        continue
+                    properties = []
+                    try:
+                        properties = ShoppingMall.get_product_full_properties(spuId).get("properties", [])
+                    except Exception as e:
+                        logger.warning(f"Failed to get properties for spuId {spuId}: {e}")
                     item_show_list.append({
-                        "id": item["spuId"],
-                        "name": item["spuName"],
-                        "image_url": item["mainImgUrl"],
-                        "price": item["priceFee"],
+                        "id": spuId,
+                        "name": item.get("spuName", ""),
+                        "image_url": item.get("mainImgUrl", ""),
+                        "price": item.get("priceFee", ""),
+                        "properties": properties
                     })
+                if not item_show_list:
+                    logger.error("No valid items in product list")
+                    return None, None
+                logger.info(f"Shopping mall search properties: {item_show_list}")
                 return "ShoppingCarousel", {"items": item_show_list}
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
