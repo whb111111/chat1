@@ -246,10 +246,14 @@ async def search_products_by_props(request: Request):
         wallet_address = request.headers.get("Authorization")
         if not wallet_address:
             return JSONResponse({"error": "wallet_address is required"}, status_code=400)
-        keyword = request.query_params.get("keyword")
-        if not keyword:
-            return JSONResponse({"error": "keyword is required"}, status_code=400)
- 
+        prop = request.query_params.get("prop")
+        if not prop:
+            return JSONResponse({"error": "prop is required"}, status_code=400)
+        
+        value = request.query_params.get("value")
+        if not value:
+            return JSONResponse({"error": "value is required"}, status_code=400)
+
         choisen_spu_ids = []
         choisen_spu_ids_str = ""
         if wallet_address:
@@ -257,8 +261,8 @@ async def search_products_by_props(request: Request):
             logger.info(f"search_products_by_props choisen_spu_ids_str: {choisen_spu_ids_str}")
             choisen_spu_ids = json.loads(choisen_spu_ids_str) if choisen_spu_ids_str else []
 
-        logger.info(f"search_products_by_keyword: {keyword}")
-        items = await ShoppingMall.search_products_by_keyword(keyword, field_list=["spuId", "spuName", "mainImgUrl", "priceFee", "props"])
+        logger.info(f"search_products_by_keyword: {value}")
+        items = await ShoppingMall.search_products_by_keyword(prop,value, field_list=["spuId", "spuName", "mainImgUrl", "priceFee", "props"])
         logger.info(f"search_products_by_props choisen_spu_ids_str: {choisen_spu_ids_str}")
         result_items = []
 

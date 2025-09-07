@@ -55,7 +55,7 @@ export default function ShoppingCarousel() {
       // toggle-like
   const getFilterData = async (filterItem) => {
     try {
-      const response = await fetch(`/front/search_products_by_props?keyword=${filterItem}`, {
+      const response = await fetch(`/front/search_products_by_props?prop=${activeTab}&value=${filterItem}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
