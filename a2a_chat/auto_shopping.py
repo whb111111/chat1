@@ -315,7 +315,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
         logger.info(f"[AutoShoppingPayment] user_id={user_id}")
         pay_method = cl.user_session.get("PayMethod")
         if pay_method and pay_method != "usdc":
-            cl.sleep(3)
+            await cl.sleep(3)
             return True
 
         payment_base = os.getenv("PAYMENT_API_BASE_URL")
