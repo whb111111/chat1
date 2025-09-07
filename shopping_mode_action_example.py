@@ -21,14 +21,14 @@ async def shopping_mode_change(action):
     # 可以在这里添加更多业务逻辑
     if mode == "auto":
         await cl.Message(
-            content=f"🛒 自动购物模式已启用！系统将为您智能推荐商品。",
+            content=f"🛒 shopping by auto.",
             author="System"
         ).send()
 
         
     else:
         await cl.Message(
-            content=f"🛍️ 手动购物模式已启用！您可以自由选择商品。",
+            content=f"🛍️ shopping by manual.",
             author="System"
         ).send()
 
