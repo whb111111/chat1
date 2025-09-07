@@ -590,28 +590,6 @@ export default function SelectAddress() {
 
   return (
     <div className="autoModelContainer">
-      {/* <div className="selectModel flex  justify-between items-center ">
-        <div className="flex items-center">
-          <div className="methodTit" >Shopping Method</div>
-          <RadioGroup defaultValue={selectModel} onValueChange={(v) => setselectModel(v)} className='flex RadioGroup' >
-            <div className="flex items-center ">
-              <RadioGroupItem id="Manual" value="Manual" disabled={budgetisFinished} />
-              <label htmlFor="Manual" className={`flex ${selectModel === 'Manual' ? 'active' : ''}`} >
-                <Pointer className='w-[16px] h-[16px]' />
-                Manual</label>
-            </div>
-            <div className="flex items-center">
-              <RadioGroupItem id="Auto" value="Auto" disabled={budgetisFinished} />
-              <label htmlFor="Auto" className={`flex ${selectModel === 'Auto' ? 'active' : ''}`}><BotMessageSquare className='w-[16px] h-[16px]' />Auto</label>
-            </div>
-          </RadioGroup>
-        </div>
-        {
-          !isClickConfirm && <Button onClick={handleChooseMode}>Confirm</Button>
-        } */}
-
-      {/* </div> */}
-      {/* budget组件 */}
       {
         <div className="SetBudgetBox w-full">
           <hr />
@@ -630,7 +608,7 @@ export default function SelectAddress() {
               <span>Pay Method</span>
               <DropdownMenu open={budgetDropdownOpen} onOpenChange={setBudgetDropdownOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1 h-[40px] min-h-[40px]'>
+                  <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1 h-[40px] min-h-[40px]' disabled={budgetisFinished}>
                     {budgetDropdownLabel || "usdc"}
                     {budgetDropdownOpen ? (
                       <ChevronUp className="h-4 w-4 text-gray-500" />
@@ -696,9 +674,9 @@ export default function SelectAddress() {
           {
             orderStatus === 'start' ?
               <div className="buttonDom">
-                <Button className="ml-auto" disabled >
-                  {/* <LoadingSpinner size="w-4 h-4" /> */}
-                  Pending...</Button>
+                {/* <Button className="ml-auto" disabled > */}
+                {/* <LoadingSpinner size="w-4 h-4" /> */}
+                {/* Pending...</Button> */}
               </div>
 
               : orderStatus === 'finish' ? <>
