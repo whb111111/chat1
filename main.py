@@ -1,6 +1,8 @@
 from log import logger
 
 import chainlit as cl
+from chainlit import context
+from chainlit.chat_context import chat_context
 
 from typing import Optional, Dict
 import jwt
@@ -9,7 +11,6 @@ import json
 from requests.auth import HTTPBasicAuth
 from fastapi import Request, Response
 from orderstatusanalyzer import OrderStatusAnalyzer
-import shopping_mode_action_example
 import http.cookies
 
 from service import MyState, tool_call_store, get_graph
@@ -815,6 +816,48 @@ async def on_click_checkout(action: cl.Action):
     except Exception as e:
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code: {e}")
+
+@cl.action_callback("shopping_mode_change")
+async def shopping_mode_change(action):
+    """Handle shopping mode change"""
+    payload = action.payload
+    mode = payload.get("mode")
+    timestamp = payload.get("timestamp")
+
+
+    
+    # Store shopping mode in user session
+    cl.user_session.set("shopping_mode", mode)
+    
+    # Log the change
+    logger.info(f"Shopping mode changed to: {mode} at {timestamp}")
+    
+    # Add more business logic here if needed
+    if mode == "auto":
+        await cl.Message(
+            content=f"🛒 Auto shopping mode enabled! ",
+            author="System"
+        ).send()
+
+        
+    else:
+        await cl.Message(
+            content=f"🛍️ Manual shopping mode enabled! ",
+            author="System"
+        ).send()
+
+        # Clear previous chat content first, but keep the last message
+    messages = chat_context.get()  
+          
+        # 删除除最后一条消息外的所有消息
+    if len(messages) > 1:
+        for msg in messages[:-1]:  # Keep the last message by excluding it
+            await msg.remove()  
+        logger.info(f"Cleared previous chat content for shopping mode change to {mode}, kept last message")
+    else:
+        logger.info(f"No messages to clear for shopping mode change to {mode}")
+    
+    return {"status": "success", "mode": mode}
 
 @cl.set_chat_profiles  
 async def chat_profile():  
