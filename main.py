@@ -256,6 +256,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 for item in data:
                     spuId = item.get("spuId")
                     categoryId = item.get("categoryId")
+                    logger.info(f"categoryIds222222222222222222222 {spuId} ccc{categoryId}")
                     if not spuId:
                         logger.warning(f"Item missing spuId: {item}")
                         continue
@@ -289,25 +290,27 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None
-
 def get_category_props(categoryIds: list) -> list:
     try:
         category_props = []
-        categoryId = None
-        for cid in categoryIds:
-            if cid:
-                categoryId = cid
-                break
-        if not categoryId:
-            logger.warning("No valid categoryId found in categoryIds.")
-            return []
-        category_prop = ShoppingMall.get_product_full_properties(categoryId)
-        category_props.append(category_prop)
+        for categoryId in categoryIds:
+            if not categoryId:
+                continue
+                
+            try:
+                category_prop = ShoppingMall.get_product_full_properties(categoryId)
+                if category_prop:  # 确保返回的数据有效
+                    category_props.append(category_prop)
+                    logger.info(f"Successfully got properties for categoryId {categoryId}")
+                    break  # 找到一个有效的分类属性后就停止
+            except Exception as e:
+                logger.warning(f"Failed to get properties for categoryId {categoryId}: {e}")
+                continue
+                
         return category_props
     except Exception as e:
-        logger.error(f"Failed to get properties for categoryId {categoryId}: {e}")
+        logger.error(f"Unexpected error in get_category_props: {e}")
         return []
-
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
@@ -471,13 +474,13 @@ async def continue_chat():
             if len(tool_output) > 0:
                 result = tool_output[0].content.text
                 element, props = resolve_shopping_mall_search_results(result)
-                logger.info(f"Search products, element: {element}, props: {props}")
+                logger.info(f"obtain_the_actual_product_name_to_search Search products, element: {element}, props: {props}")
                 await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
 
         elif tool_name == "summarize_and_format_results":
             # await final_answer.remove()
             element, props = resolve_shopping_mall_search_results(tool_output)
-            logger.info(f"Search products, element: {element}, props: {props}")
+            logger.info(f"summarize_and_format_results Search products, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name == "get_order_list_with_any_conditions":
             wallet_address = user_id
