@@ -282,7 +282,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                     logger.error("No valid items in product list")
                     return None, None
                 logger.info(f"categoryIds {category_ids}")
-                category_props = get_category_props(category_ids)
+                category_props = ShoppingMall.get_category_props(category_ids)
                 logger.info(f"category_props {category_props}")
                 props = {"items": item_show_list, "props": category_props, "wallet_address": user_id}
                 logger.info(f"Shopping mall search properties: {props}")
@@ -290,27 +290,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None
-def get_category_props(categoryIds: list) -> list:
-    try:
-        category_props = []
-        for categoryId in categoryIds:
-            if not categoryId:
-                continue
-                
-            try:
-                category_prop = ShoppingMall.get_product_full_properties(categoryId)
-                if category_prop:  # 确保返回的数据有效
-                    category_props.append(category_prop)
-                    logger.info(f"Successfully got properties for categoryId {categoryId}")
-                    break  # 找到一个有效的分类属性后就停止
-            except Exception as e:
-                logger.warning(f"Failed to get properties for categoryId {categoryId}: {e}")
-                continue
-                
-        return category_props
-    except Exception as e:
-        logger.error(f"Unexpected error in get_category_props: {e}")
-        return []
+
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
