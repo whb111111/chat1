@@ -592,7 +592,6 @@ export default function SelectAddress() {
     <div className="autoModelContainer">
       {
         <div className="SetBudgetBox w-full">
-          <hr />
           <div className="firstLabel flex">
             {
               error ? <CircleX className='iconerrorFinish'></CircleX> :
