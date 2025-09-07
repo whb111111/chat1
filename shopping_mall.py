@@ -372,6 +372,29 @@ class ShoppingMall:
         # 快速匹配不成功，尝试LLM精确分析
         status =  OrderStatusAnalyzer().get_order_status_from_question(q)
         return status
+    
+    @classmethod
+    def get_category_props(self, categoryIds: list) -> list:
+        try:
+            category_props = []
+            for categoryId in categoryIds:
+                if not categoryId:
+                    continue
+                    
+                try:
+                    category_prop = self.get_product_full_properties(categoryId)
+                    if category_prop:  # 确保返回的数据有效
+                        category_props.append(category_prop)
+                        logger.info(f"Successfully got properties for categoryId {categoryId}")
+                        break  # 找到一个有效的分类属性后就停止
+                except Exception as e:
+                    logger.warning(f"Failed to get properties for categoryId {categoryId}: {e}")
+                    continue
+                    
+            return category_props
+        except Exception as e:
+            logger.error(f"Unexpected error in get_category_props: {e}")
+            return []
 
 if __name__ == "__main__":
     resp = redis_client.get("mall_0x840708dafdf68f8a66ea822b93b8b7dadc3010f5_18")

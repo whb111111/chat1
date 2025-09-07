@@ -225,6 +225,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
                 item_show_list = []
+                category_ids = []
                 for item in data:
                     item_show_list.append({
                         "id": item["spuId"],
@@ -232,7 +233,18 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                         "image_url": item["mainImgUrl"],
                         "price": item["priceFee"],
                     })
-                return "ShoppingCarousel", {"items": item_show_list}
+                    categoryId = item.get("categoryId")
+                    if categoryId and categoryId not in category_ids:
+                        category_ids.append(categoryId)
+
+                category_props = ShoppingMall.get_category_props(category_ids)
+                logger.info(f"category_props {category_props}")
+                user = cl.user_session.get("user")
+                if user and user.identifier:
+                    user_id = user.identifier
+                props = {"items": item_show_list, "props": category_props, "wallet_address": user_id}
+
+                return "ShoppingCarousel", props
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None

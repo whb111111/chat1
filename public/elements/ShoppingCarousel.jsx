@@ -14,7 +14,10 @@ export default function ShoppingCarousel() {
     console.log(props, 'propsss');
     const [shopData, setshopData] = useState([])
     // New filter data format: array of single-key objects
-    const filterData = props.props[0].props
+    const filterData = Array.isArray(props.props) && props.props[0] && props.props[0].props
+  ? props.props[0].props
+  : [];
+
     const handleSelection = (event, id) => {
         console.log(`id: ${id}`)
         if (localStorage.getItem('Mode') !== 'auto') {
@@ -22,8 +25,8 @@ export default function ShoppingCarousel() {
         }
     }
     // Extract tab names from array of single-key objects
-    const filterTabs = filterData.map((obj) => Object.keys(obj)[0]).filter(Boolean)
-    const [activeTab, setActiveTab] = useState(filterTabs[0] || "")
+    const filterTabs = filterData.map((obj) => Object.keys(obj)[0]).filter(Boolean);
+const [activeTab, setActiveTab] = useState(filterTabs[0] || "")
 
     const [selectedFilters, setSelectedFilters] = useState(() => {
         const initialFilters = {}
@@ -133,7 +136,7 @@ export default function ShoppingCarousel() {
             </div>
             <Carousel opts={{ align: "start" }} className="w-full h-auto max-w-4xl mx-auto">
                 <CarouselContent className='CarouselContentDom'>
-                    {shopData.length!==0 && shopData.map((item) => (
+                    {Array.isArray(shopData) && shopData.length !== 0 && shopData.map((item) => (
                         <CarouselItem key={item.id} className="mr-4 CarouselItem basis-1/3 rounded-lg" style={{ marginRight: '1rem', paddingLeft: '0' }} onClick={event => handleSelection(event, item.id)}>
                             <Card className='ShoppingCarouselCard'>
                                 <CardContent className="flex ShopCardContent">
