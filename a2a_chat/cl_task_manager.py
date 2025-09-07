@@ -8,10 +8,10 @@ from log import logger
 
 async def get_or_create_task_list():
     """Get or create session-level task list"""
-    user_task_list = cl.user_session.get("task_list")
-    if not user_task_list:
-        user_task_list = cl.TaskList()
-        cl.user_session.set("task_list", user_task_list)
+
+    # Always create a new task list to clear previous tasks
+    user_task_list = cl.TaskList()
+    cl.user_session.set("task_list", user_task_list)
 
     # Add tasks
     tasks = ["Product Decision", "Order Submission", "Payment Submission", "Order Completion"]
