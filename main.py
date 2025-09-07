@@ -257,7 +257,6 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 for item in data:
                     spuId = item.get("spuId")
                     categoryId = item.get("categoryId")
-                    logger.info(f"categoryIds222222222222222222222 {spuId} ccc{categoryId}")
                     if not spuId:
                         logger.warning(f"Item missing spuId: {item}")
                         continue
@@ -285,7 +284,7 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 logger.info(f"categoryIds {category_ids}")
                 category_props = get_category_props(category_ids)
                 logger.info(f"category_props {category_props}")
-                props = {"items": item_show_list, "props": category_props}
+                props = {"items": item_show_list, "props": category_props, "wallet_address": user_id}
                 logger.info(f"Shopping mall search properties: {props}")
                 return "ShoppingCarousel", props
         except Exception as e:
@@ -609,6 +608,8 @@ async def on_budget_signed(action: cl.Action):
 
     payload = (action.payload or {}) if action else {}
     logger.info(f"[BudgetSigned] payload={payload}")
+
+    cl.user_session.set("PayMethod", payload.get("PayMethod"))
 
     # 保存签名
     #cl.user_session.set("last_budget_signature", payload)
