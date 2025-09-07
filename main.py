@@ -609,6 +609,8 @@ async def on_budget_signed(action: cl.Action):
     payload = (action.payload or {}) if action else {}
     logger.info(f"[BudgetSigned] payload={payload}")
 
+    cl.user_session.set("PayMethod", payload.get("PayMethod"))
+
     # 保存签名
     #cl.user_session.set("last_budget_signature", payload)
 

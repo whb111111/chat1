@@ -237,7 +237,7 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 	try:
 		props = {
 			"status": status,
-			"payment_type": "usdc", 
+			"payment_type": cl.user_session.get("PayMethod", "usdc"),	
 			"order_id": order.get("order_id") or "",
 			"username": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
@@ -313,6 +313,11 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any]):
     try:
         logger.info(f"[AutoShoppingPayment] user_id={user_id}")
+        pay_method = cl.user_session.get("PayMethod")
+        if pay_method and pay_method != "usdc":
+            cl.sleep(3)
+            return True
+
         payment_base = os.getenv("PAYMENT_API_BASE_URL")
         permit_payload_str = redis_client.get("USDC_budget_signature_" + user_id)
         permit_payload = json.loads(permit_payload_str) if permit_payload_str else {}

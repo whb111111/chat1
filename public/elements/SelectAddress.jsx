@@ -128,6 +128,21 @@ export default function SelectAddress() {
   }
 
   async function executePermitSignature() {
+
+    PayMethod = localStorage.getItem('PayMethod') || 'usdc'
+    if (PayMethod !== 'usdc') {
+      setorderStatus('start')
+      setbudgetisFinished(true)
+      setisShowAddress(true)
+      setisClickConfirm(true)
+      payloadToSend = {}
+      payloadToSend["PayMethod"]=PayMethod
+       callAction({
+          name: 'budget_signed',
+          payload: payloadToSend
+        });
+       return 
+    }
     setError(null);
     setSigning(true);
     setSignature(null);
@@ -229,6 +244,7 @@ export default function SelectAddress() {
       // Notify backend (Chainlit callAction) signature completed
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
+        payloadToSend["PayMethod"]=localStorage.getItem('PayMethod') || 'usdc'
         // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
         console.log('Sending budget_signed action with payload:', payloadToSend);
         callAction({
@@ -456,6 +472,11 @@ export default function SelectAddress() {
     setErrors({});
   }
 
+  const handlePayMethodSelect  = (value, label) => {
+    localStorage.setItem('PayMethod',value)
+  }
+
+
   const handleAddNew = () => {
     setIsAddNew(true)
     setIsOpen(false)
@@ -521,6 +542,21 @@ export default function SelectAddress() {
     return () => {
     }
   }, [isOpen])
+
+// ...在 SelectAddress 组件内其它 useState 定义后添加如下代码...
+
+// 新增：Set Budget 下拉专用状态
+const [budgetDropdownOpen, setBudgetDropdownOpen] = useState(true);
+const [budgetDropdownValue, setBudgetDropdownValue] = useState('usdc');
+const [budgetDropdownLabel, setBudgetDropdownLabel] = useState('usdc');
+// ...existing code...
+// 组件挂载时设置默认值
+useEffect(() => {
+  // 设置默认支付方式为usdc
+  setBudgetDropdownValue('usdc');
+  setBudgetDropdownLabel('usdc');
+  localStorage.setItem('PayMethod', 'usdc');
+}, []);
 
   const handleConfirm = () => {
     const username = selectedAddressDetails.consignee
@@ -613,6 +649,54 @@ export default function SelectAddress() {
               }
 
             </div>
+            {/* 新增：预算下方的固定下拉组件 */}
+              <div style={{ marginTop: 8 }}>
+                 <span>Pay Method</span>
+                <DropdownMenu open={budgetDropdownOpen} onOpenChange={setBudgetDropdownOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1'>
+                      {budgetDropdownLabel || "usdc"} 
+                      {budgetDropdownOpen ? (
+                        <ChevronUp className="h-4 w-4 text-gray-500" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-gray-500" />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                    <DropdownMenuGroup className='ShopDropContentDom'>
+                      {[
+            { label: "usdc", value: "usdc" },
+            { label: "alipay", value: "alipay" }
+          ].map((option) => (
+                       // 修改下拉菜单项部分
+                <DropdownMenuItem
+                  key={option.value}
+                  onSelect={() => {
+                    handlePayMethodSelect(option.value, option.label);
+                    setBudgetDropdownValue(option.value);
+                    setBudgetDropdownLabel(option.label);
+                    setBudgetDropdownOpen(false);
+                  }}
+                  className={`DropItemMenu ${
+                    (budgetDropdownValue === option.value || 
+                    (budgetDropdownValue === '' && option.value === 'usdc')) // 如果值为空，默认选中usdc
+                      ? "activeItem bg-blue-100" 
+                      : ""
+                  }`}
+                >
+                  {option.label}
+                  {(budgetDropdownValue === option.value || 
+                    (budgetDropdownValue === '' && option.value === 'usdc')) && (
+                    <span className="ml-2 text-blue-600">✓</span>
+                  )}
+                </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator className='DropLine' />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
           </div>
           {
             orderStatus === 'start' ?
