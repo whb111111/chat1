@@ -7,7 +7,7 @@ import chainlit as cl
 
 @cl.action_callback("shopping_mode_change")
 async def shopping_mode_change(action):
-    """处理购物模式变更"""
+    """Handle shopping mode change"""
     payload = action.payload
     mode = payload.get("mode")
     timestamp = payload.get("timestamp")
@@ -47,25 +47,25 @@ async def start():
     cl.user_session.set("shopping_mode", "manual")
     
     await cl.Message(
-        content="🛍️ 欢迎使用购物助手！\n\n您可以通过下方的切换按钮来选择购物模式：\n- 🛍️ 手动模式：您可以自由选择商品\n- 🤖 自动模式：系统将为您智能推荐商品\n\n请发送消息开始购物！",
+        content="🛍️ Welcome to the Shopping Assistant!\n\nYou can choose your shopping mode using the toggle button below:\n- 🛍️ Manual Mode: You can freely select products\n- 🤖 Auto Mode: The system will intelligently recommend products for you\n\nPlease send a message to start shopping!",
         author="Assistant"
     ).send()
 
 
 @cl.on_message
 async def main(message: cl.Message):
-    """处理用户消息"""
-    # 获取当前购物模式
+    """Handle user messages"""
+    # Get current shopping mode
     shopping_mode = cl.user_session.get("shopping_mode", "manual")
-    
-    response_content = f"收到消息: {message.content}\n当前购物模式: {shopping_mode}"
-    
+
+    response_content = f"Received message: {message.content}\nCurrent shopping mode: {shopping_mode}"
+
     if shopping_mode == "auto":
-        response_content += "\n🤖 自动模式：正在为您分析最佳商品..."
-        # 这里可以添加自动推荐逻辑
-        response_content += "\n\n推荐商品：\n- 商品A (性价比高)\n- 商品B (用户评价好)\n- 商品C (热销商品)"
+        response_content += "\n🤖 Auto Mode: Analyzing the best products for you..."
+        # You can add auto recommendation logic here
+        response_content += "\n\nRecommended products:\n- Product A (Best value)\n- Product B (Highly rated)\n- Product C (Best seller)"
     else:
-        response_content += "\n👤 手动模式：请告诉我您想要什么商品。"
-        response_content += "\n\n您可以：\n- 搜索特定商品\n- 浏览分类\n- 查看推荐"
-    
+        response_content += "\n👤 Manual Mode: Please tell me what product you want."
+        response_content += "\n\nYou can:\n- Search for specific products\n- Browse categories\n- View recommendations"
+
     await cl.Message(content=response_content).send()
