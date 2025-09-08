@@ -130,7 +130,6 @@ export default function SelectAddress() {
   async function executePermitSignature() {
 
     const PayMethod = localStorage.getItem('PayMethod')
-    console.log('Selected PayMethod:', PayMethod);
     if (PayMethod !== 'usdc') {
       setorderStatus('start')
       setbudgetisFinished(true)
@@ -538,15 +537,15 @@ export default function SelectAddress() {
 
   // 新增：Set Budget 下拉专用状态
   const [budgetDropdownOpen, setBudgetDropdownOpen] = useState(false);
-  const [budgetDropdownValue, setBudgetDropdownValue] = useState('usdc');
-  const [budgetDropdownLabel, setBudgetDropdownLabel] = useState('usdc');
+  const [budgetDropdownValue, setBudgetDropdownValue] = useState('alipay');
+  const [budgetDropdownLabel, setBudgetDropdownLabel] = useState('alipay');
   // ...existing code...
   // 组件挂载时设置默认值
   useEffect(() => {
     // 设置默认支付方式为usdc
-    setBudgetDropdownValue('usdc');
-    setBudgetDropdownLabel('usdc');
-    localStorage.setItem('PayMethod', 'usdc');
+    setBudgetDropdownValue('alipay');
+    setBudgetDropdownLabel('alipay');
+    localStorage.setItem('PayMethod', 'alipay');
   }, []);
 
   const handleConfirm = () => {
@@ -599,7 +598,7 @@ export default function SelectAddress() {
               <DropdownMenu open={budgetDropdownOpen} onOpenChange={setBudgetDropdownOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1 h-[40px] min-h-[40px]' disabled={budgetisFinished}>
-                    {budgetDropdownLabel || "usdc"}
+                    {budgetDropdownLabel || "alipay"}
                     {budgetDropdownOpen ? (
                       <ChevronUp className="h-4 w-4 text-gray-500" />
                     ) : (
@@ -610,11 +609,12 @@ export default function SelectAddress() {
                 <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
                   <DropdownMenuGroup className='ShopDropContentDom'>
                     {[
+                       { label: "alipay", value: "alipay" },
                       { label: "usdc", value: "usdc" },
-                      { label: "alipay", value: "alipay" }
+                     
                     ].map((option) => {
                       const isSelected = budgetDropdownValue === option.value ||
-                        (budgetDropdownValue === '' && option.value === 'usdc');
+                        (budgetDropdownValue === '' && option.value === 'alipay');
                       return (
                         <DropdownMenuItem
                           key={option.value}
