@@ -837,7 +837,8 @@ async def shopping_mode_change(action):
         logger.info(f"Cleared previous chat content for shopping mode change to {mode}, kept last message")
     else:
         logger.info(f"No messages to clear for shopping mode change to {mode}")
-    
+    user_task_list = cl.TaskList()    
+    await user_task_list.remove()
     return {"status": "success", "mode": mode}
 
 @cl.set_chat_profiles  
