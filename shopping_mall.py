@@ -82,10 +82,11 @@ class ShoppingMall:
             raise RuntimeError(f"Failed to request api: {request_url} with status code: {res.status_code}")
 
     @classmethod
-    async def search_products_by_keyword(cls, prop: str, value: str, field_list: Optional[list[str]] = None):
+    async def search_products_by_props(cls, choisen_spu_ids, prop: str, value: str, field_list: Optional[list[str]] = None):
         url = f"{MALL_ES_BASE_URL}/products_full_index/_search"
-        params = {"q": f'props.{prop}:"{value}"', "pretty": "true","size":100}
-        logger.info(f"search_products_by_keyword: params {params}")
+        spu_id_query = " OR ".join([f"{spuId}" for spuId in choisen_spu_ids])
+        params = {"q": f'spuId:({spu_id_query}) AND props.{prop}:"{value}"', "pretty": "true","size":100}    
+        logger.info(f"search_products_by_props: params {params}")
         try:
             async with httpx.AsyncClient(auth=("elastic", "zen7.0804"), timeout=10.0) as client:
                 resp = await client.get(url, params=params)

@@ -261,15 +261,13 @@ async def search_products_by_props(request: Request):
             logger.info(f"search_products_by_props choisen_spu_ids_str: {choisen_spu_ids_str}")
             choisen_spu_ids = json.loads(choisen_spu_ids_str) if choisen_spu_ids_str else []
 
-        logger.info(f"search_products_by_keyword: {value}")
-        items = await ShoppingMall.search_products_by_keyword(prop,value, field_list=["spuId", "spuName", "mainImgUrl", "priceFee", "props"])
+        logger.info(f"search_products_by_props:spuids {choisen_spu_ids} prop {prop} value {value}")
+        items = await ShoppingMall.search_products_by_props(choisen_spu_ids, prop, value, field_list=["spuId", "spuName", "mainImgUrl", "priceFee", "props"])
         logger.info(f"search_products_by_props choisen_spu_ids_str: {choisen_spu_ids_str}")
         result_items = []
 
         for item in items:
             spu_id = item.get("spuId", "")
-            if choisen_spu_ids and spu_id not in choisen_spu_ids:
-                continue
             item_temp ={}
             item_temp["id"] = spu_id
             item_temp["image_url"] = item.get("mainImgUrl", "")
