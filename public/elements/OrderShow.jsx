@@ -22,7 +22,7 @@ export default function OrderShow() {
                         <Label className='ShopLabelValueText'>{order_confirm_info.Order}</Label></p>
                     <p className="mb-1">
                         <div className="ShopLabelText">Payment</div>
-                        <Label className='ShopLabelValueText1' >USDC</Label></p>
+                        <Label className='ShopLabelValueText1' >{order_confirm_info.pay_method || '--'}</Label></p>
                 </div>
                 <hr style={{ margin: '20px 0' }} />
 

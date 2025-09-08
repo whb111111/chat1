@@ -225,6 +225,7 @@ async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
 					 "ImageUrl":product.get("image_url") or "",
 					 "username": order.get("username") or "",
 					 "Address":order.get("address") or "",
+					 "pay_method": cl.user_session.get("PayMethod") or "",
 					 "Mobile": order.get("mobile") or "",
 					}
 			}
@@ -237,7 +238,7 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 	try:
 		props = {
 			"status": status,
-			"payment_type": cl.user_session.get("PayMethod", "usdc"),	
+			"payment_type": cl.user_session.get("PayMethod", ""),	
 			"order_id": order.get("order_id") or "",
 			"username": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
