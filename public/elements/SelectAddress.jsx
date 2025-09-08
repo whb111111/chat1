@@ -251,16 +251,6 @@ export default function SelectAddress() {
           name: 'budget_signed',
           payload: payloadToSend
         });
-        // const message = {
-        //   threadId: '',
-        //   id: uuidv4(),
-        //   name: 'User',
-        //   type: 'user_message',
-        //   output: `the amount is ${value} CNY`,
-        //   createdAt: new Date().toISOString(),
-        //   metadata: { location: window.location.href }
-        // };
-        // sendMessage(message, [])
       } catch (err) {
         console.warn('callAction failed:', err);
       }
