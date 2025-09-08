@@ -414,11 +414,54 @@ async def start(m: cl.Message):
     # 新增：如果用户输入包含buy关键字，显示预算组件
     if "buy" in question.lower() or "买" in question:
         user_memories["wallet_address"] = user_id
-        await render_register_address_ui(user_id)
+        await shopping(user_id)
         return
     await continue_chat()
          
+async def manual_shopping():
 
+    question = cl.user_session.get("pending_buy_question")
+
+    user = cl.user_session.get("user")
+
+    user_id = user.identifier
+
+    graph = cl.user_session.get("default_graph")
+    config = cl.user_session.get("default_config")
+    state = MyState(input=question)
+    final_answer = cl.Message(content="")
+    async for message, _ in graph.astream(state, config=config, stream_mode="messages"):
+        if message.content:
+            logger.info(f"manual_shopping: {message.content}")
+            # await final_answer.stream_token(token=message.content)
+    # await final_answer.send()
+    logger.info(f"tool call store: {tool_call_store[user_id]}")
+    if len(tool_call_store[user_id]) > 0:
+        tool_info = tool_call_store[user_id].pop()
+        tool_name = tool_info["name"]
+        tool_output = tool_info["output"]
+        logger.info(f"tool_name: {tool_name}")
+        if tool_name in ["get_recent_agents", "search_agents_by_keyword", "get_agent_by_id", "get_agent_by_name"]:
+            await final_answer.remove()
+            element = "AgentList"
+            data = parse_agent_data(tool_output)
+            props = {"agents": data}
+            logger.info(f"Search agents, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+        elif tool_name == "obtain_the_actual_product_name_to_search":
+            logger.info(f"type: {type(tool_output)}, tool_output: {tool_output}")
+            if len(tool_output) > 0:
+                result = tool_output[0].content.text
+                element, props = resolve_shopping_mall_search_results(result)
+                logger.info(f"obtain_the_actual_product_name_to_search Search products, element: {element}, props: {props}")
+                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
+
+        elif tool_name == "summarize_and_format_results":
+            # await final_answer.remove()
+            element, props = resolve_shopping_mall_search_results(tool_output)
+            logger.info(f"summarize_and_format_results Search products, element: {element}, props: {props}")
+            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
+       
 
 async def continue_chat():
 
@@ -449,26 +492,13 @@ async def continue_chat():
             props = {"agents": data}
             logger.info(f"Search agents, element: {element}, props: {props}")
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
-        elif tool_name == "obtain_the_actual_product_name_to_search":
-            logger.info(f"type: {type(tool_output)}, tool_output: {tool_output}")
-            if len(tool_output) > 0:
-                result = tool_output[0].content.text
-                element, props = resolve_shopping_mall_search_results(result)
-                logger.info(f"obtain_the_actual_product_name_to_search Search products, element: {element}, props: {props}")
-                await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()    
-
-        elif tool_name == "summarize_and_format_results":
-            # await final_answer.remove()
-            element, props = resolve_shopping_mall_search_results(tool_output)
-            logger.info(f"summarize_and_format_results Search products, element: {element}, props: {props}")
-            await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
         elif tool_name == "get_order_list_with_any_conditions":
             wallet_address = user_id
             element, props = resolve_shopping_mall_order_list(wallet_address)
             await cl.Message(content="", elements=[cl.CustomElement(name=element, props=props)]).send()
 
 
-async def render_register_address_ui(wallet_address : str):
+async def shopping(wallet_address : str):
      try:
         user = cl.user_session.get("user")
         wallet_address = user.identifier
@@ -477,7 +507,7 @@ async def render_register_address_ui(wallet_address : str):
             data = res.get("data", {})
             shopping_mode = cl.user_session.get("shopping_mode")
             if data and data.get("userId"): # user exist
-                    logger.info(f"render_register_address_ui select_address data={data}")
+                    logger.info(f"shopping select_address data={data}")
                 
                     if shopping_mode and shopping_mode == "auto":  # auto shopping mode
                         payload ={"wallet_address": wallet_address, "token": data.get("token")}
@@ -486,18 +516,18 @@ async def render_register_address_ui(wallet_address : str):
                         elements=[cl.CustomElement(name="SelectAddress" , props=payload)]
                         ).send()
                     else:   # manual shopping mode
-                        await continue_chat()
+                        await manual_shopping()
                 # await render_ui("select_address", {"Token":data.get("token"), "wallet_address": wallet_address})
             else: # user not exist
-                    logger.info(f"render_register_address_ui register_avatar data={data}")
+                    logger.info(f"shopping register_avatar data={data}")
                     if shopping_mode and shopping_mode == "auto":
                         await render_ui("register_avatar", {"Token": "", "wallet_address": wallet_address})
                     else:
-                        await continue_chat()
+                        await manual_shopping()
         else:
             logger.info(f"request user_exists is fail ")
      except Exception as e:
-         logger.error(f"render_register_address_ui error: {e}")
+         logger.error(f"shopping error: {e}")
 
 
 
@@ -507,7 +537,7 @@ async def on_regist_avatar(action: cl.Action):
     cl.user_session.set("user_register_token_info", action.payload)
     user = cl.user_session.get("user")
     walletaddress = user.identifier
-    await render_register_address_ui(walletaddress)
+    await shopping(walletaddress)
    
 
 @cl.action_callback("SelectAddress")
@@ -523,14 +553,14 @@ async def shopping_method_confirm(action: cl.Action):
         logger.info(f"shopping_method_confirm action.payload: {action.payload}")
         cl.user_session.set("user_select_shopping_method_info", action.payload)
         if(action.payload["shopping_method"] == "Manual"):
-          await continue_chat()
+          await manual_shopping()
     except Exception as e:
        logger.error(f"shopping_method_confirm error: {e}")
         
 
 
 async def auto_shopping(): 
-    #await render_register_address_ui(user_id)
+    #await shopping(user_id)
     user_select_address_info  = cl.user_session.get("user_select_address_info")
     pending_question = cl.user_session.get("pending_buy_question")
     if not pending_question:
@@ -549,8 +579,9 @@ async def auto_shopping():
     final_answer = cl.Message(content="")
     async for message, _ in graph.astream(state, config=config, stream_mode="messages"):
         if message.content:
-            await final_answer.stream_token(token=message.content)
-    await final_answer.send()
+             logger.info(f"[ToolRenderQueue] message.content={message.content}")
+            # await final_answer.stream_token(token=message.content)
+    # await final_answer.send()
     logger.info(f"tool call store: {tool_call_store[user_id]} user_id:{user_id}")
     if len(tool_call_store[user_id]) >0:
         tool_calls_queue = tool_call_store[user_id]
@@ -837,7 +868,8 @@ async def shopping_mode_change(action):
         logger.info(f"Cleared previous chat content for shopping mode change to {mode}, kept last message")
     else:
         logger.info(f"No messages to clear for shopping mode change to {mode}")
-    
+    user_task_list = cl.TaskList()    
+    await user_task_list.remove()
     return {"status": "success", "mode": mode}
 
 @cl.set_chat_profiles  
