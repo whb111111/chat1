@@ -129,7 +129,8 @@ export default function SelectAddress() {
 
   async function executePermitSignature() {
 
-    const PayMethod = localStorage.getItem('PayMethod') || 'usdc'
+    const PayMethod = localStorage.getItem('PayMethod')
+    console.log('Selected PayMethod:', PayMethod);
     if (PayMethod !== 'usdc') {
       setorderStatus('start')
       setbudgetisFinished(true)
