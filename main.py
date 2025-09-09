@@ -831,6 +831,21 @@ async def on_click_checkout(action: cl.Action):
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code: {e}")
 
+
+@cl.action_callback("show_shopping_payment_wx")
+async def on_click_checkout_wx(action: cl.Action):
+   payment_type = action.payload["payment_type"]
+
+   logger.info(f"Payload of shopping_checkout: {action.payload}")
+   payment_type = action.payload["payment_type"]
+   username = action.payload["username"]   
+   address = action.payload["address"]
+   mobile = action.payload["mobile"]
+
+   props = {"payment_type": payment_type, "qr_url": action.payload["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
+   handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
+   await handle_0.send()
+
 @cl.action_callback("shopping_checkout_wx")
 async def on_click_checkout_wx(action: cl.Action):
    payment_type = action.payload["payment_type"]

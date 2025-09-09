@@ -218,6 +218,21 @@ payment_type = "";
         });
         setShowPayment(true);
 
+        callAction({
+          name: "show_shopping_payment_wx",
+          payload: {
+            id: itemId,
+            payment_type: "wechat",
+            "order_id": order_id,
+            username: selectedAddressDetails.consignee,
+            address: selectedAddressDetails.addr,
+            mobile: selectedAddressDetails.mobile,
+            qr_url: res.data.qr_url,
+            payment_type: "wechat",
+            order_id: order_id
+          }
+    });
+
 
 
  const orderres = await axios.post(
@@ -255,7 +270,10 @@ payment_type = "";
         "order_id": order_id,
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile
+        mobile: selectedAddressDetails.mobile,
+        qr_url: res.data.qr_url,
+        payment_type: "wechat",
+        order_id: order_id,
       }
     });
   };
@@ -750,11 +768,6 @@ payment_type = "";
          
          </>
       }
-       {qrUrl && (
-  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 0" }}>
-    <div style={{ marginBottom: 14 }}>Please scan the QR code to complete the payment.</div>
-    <img src={qrUrl} alt="WeChat Pay QR" style={{ width: 180, height: 180, display: "block" }} />
-  </div>
-)}
+      
     </Card>)
 }
