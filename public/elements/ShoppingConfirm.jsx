@@ -112,6 +112,10 @@ export default function ShoppingConfirm() {
 
   const [addresses, setAddresses] = useState([]);
   const [options, setOptions] = useState([]);
+  const [showPayment, setShowPayment] = useState(false);
+  const [paymentProps, setPaymentProps] = useState({});
+
+  const [qrUrl, setQrUrl] = useState(""); // 新增 qrUrl 状态
 
   function handleEmail(e) {
     setEmail(e.target.value);
@@ -157,15 +161,98 @@ export default function ShoppingConfirm() {
       }
     });
   };
+const BASE_MALL_URL = "https://avatar.sr007.com";
+qr_url = "";
+payment_type = "";
 
-  const handleWeChatCheckout = (event, itemId) => {
+  const handleWeChatCheckout = async (event, itemId) => {
     setVisible(false);
     setConfirm(true);
+
+    try {
+
+      payment_type = "wechat";
+      username = selectedAddressDetails.consignee;
+      address= selectedAddressDetails.addr;
+      mobile= selectedAddressDetails.mobile;
+//  const orderidres = await axios.post(
+//         BASE_MALL_URL+"/mall4cloud_user/a/order/get_order_id",
+//         {
+//         },
+//         {
+//           headers: {
+//             "Content-Type": "application/json",
+//             "Authorization": localStorage.getItem('TOKEN')
+//           }
+//         }
+//       );
+
+    //  alert(JSON.stringify(orderidres));
+    //  order_id = orderidres.data.data;
+    // console.log(order_id,'order_idorder_id');
+    order_id = Date.now()+"";
+      const res = await axios.post(
+        "https://sr007.com/checkout/orders/submit",
+        {
+          "order_id": order_id,
+          "item_name": name,
+          "item_price": price,
+          "item_count": 1
+        },
+        {
+          headers: {
+            "Content-Type": "application/json"
+          }
+        }
+      );
+      let is_registered = false;
+     
+      // 正确获取二维码链接
+      if (res && res.data.qr_url) {
+        setQrUrl(res.data.qr_url); // 设置 qrUrl 状态
+        setPaymentProps({
+          qr_url: res.data.qr_url,
+          payment_type: "wechat",
+          order_id: order_id,
+          // 其它需要的参数
+        });
+        setShowPayment(true);
+
+
+
+ const orderres = await axios.post(
+        "/front/create_order_manual",
+        {
+          "address_name": username,
+          "address": address,
+          "mobile": mobile,
+          "product_id": itemId,
+          "wallet_address": wallet_address,
+          "token": localStorage.getItem('TOKEN'),
+          "orderId": order_id
+        },
+        {
+          headers: {
+            "Content-Type": "application/json"
+          }
+        }
+      );
+
+
+
+      } else {
+        console.log("No QR code returned!");
+      }
+    } catch (err) {
+      console.log("WeChat order failed: " + (err?.message || err));
+    }
+
     callAction({
-      name: "shopping_checkout",
+      name: "shopping_checkout_wx",
       payload: {
         id: itemId,
         payment_type: "wechat",
+        "order_id": order_id,
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
@@ -201,7 +288,6 @@ export default function ShoppingConfirm() {
     setErrors({}); // Clear any validation errors
   };
 
-  const BASE_MALL_URL = "https://avatar.sr007.com"
 
   useEffect(() => {
     const check_is_registered = async () => {
@@ -447,7 +533,7 @@ export default function ShoppingConfirm() {
   }
 
   return (
-    <Card className="ShopConfirmCard">
+      <Card className="ShopConfirmCard">
       <CardHeader className='p-0'>
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
@@ -664,6 +750,11 @@ export default function ShoppingConfirm() {
          
          </>
       }
-     
+       {qrUrl && (
+  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 0" }}>
+    <div style={{ marginBottom: 14 }}>Please scan the QR code to complete the payment.</div>
+    <img src={qrUrl} alt="WeChat Pay QR" style={{ width: 180, height: 180, display: "block" }} />
+  </div>
+)}
     </Card>)
 }

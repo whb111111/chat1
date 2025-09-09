@@ -283,5 +283,30 @@ async def search_products_by_props(request: Request):
     except Exception as e:
         logger.error(f"Failed to get_frontcomp_status errors: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)    
+    
+@app.post("/front/create_order_manual")
+async def create_order_manual(request: Request):
+    try:
+        
+
+        order_data = await request.json()
+        address_name = order_data.get("address_name")
+        address = order_data.get("address")
+        mobile = order_data.get("mobile")
+        product_id = order_data.get("product_id")
+        wallet_address = order_data.get("wallet_address")
+        token = order_data.get("token")
+        order_id = order_data.get("orderId")
+
+        logger.info(f"create_order_manual by order_data: {order_data}")
+
+        # Call the appropriate service to create the order
+        result =  ShoppingMall.create_order_manual_v1(address_name, address, mobile, product_id, 1, wallet_address, token, order_id)
+        logger.info(f"create_order_manual result: {result}")
+
+        return JSONResponse(result)
+    except Exception as e:
+        logger.error(f"Failed to create_order_manual errors: {e}")
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 mount_chainlit(app=app, target="main.py", path="/")
