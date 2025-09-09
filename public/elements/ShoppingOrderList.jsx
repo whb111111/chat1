@@ -20,13 +20,15 @@ import { Button } from '@/components/ui/button';
 
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from '@/components/ui/card'; // Import the Card component
+import { EmptyDom } from '@/components/EmptyDom';
+
 
 export default function ShoppingOrderList() {
   const { items } = props;
 
   console.log(items, 'items');
   const [currentPage, setCurrentPage] = useState(1);
-  const filterItems = ['All', 'Pending Payment', 'Paid', 'Deliveried', 'Cancelled']
+  const filterItems = ['All', 'Pending Payment', 'Paid', 'Delivered', 'Cancelled']
   const [currentChoise, setcurrentChoise] = useState('All')
   const itemsPerPage = 5; // Display 5 cards per page
 
@@ -81,9 +83,12 @@ export default function ShoppingOrderList() {
           })
         }
       </div>
-      {currentAgents.map((order) => (
+      {
+        currentAgents.length!== 0 ? 
+      currentAgents.map((order) => (
         <AccordionCard order={order}></AccordionCard>
-      ))}
+      )) : <EmptyDom></EmptyDom>
+      }
       {/* Pagination controls */}
       {
         totalPages > 1 && (
