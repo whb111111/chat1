@@ -87,7 +87,7 @@ class X402MetaMaskClient {
 }
 
 export default function ShoppingConfirm() {
-  const { id, image_url, name, price, id_index, wallet_address, mall_account_name } = props;
+  const { id, image_url, name, price, id_index, wallet_address, mall_account_name, sku_id, shopId } = props;
   const [showLoading, setshowLoading] = useState(true)
   const [txtEmail, setEmail] = useState('');
   const [txtPassword, setPassword] = useState('');
@@ -112,10 +112,6 @@ export default function ShoppingConfirm() {
 
   const [addresses, setAddresses] = useState([]);
   const [options, setOptions] = useState([]);
-  const [showPayment, setShowPayment] = useState(false);
-  const [paymentProps, setPaymentProps] = useState({});
-
-  const [qrUrl, setQrUrl] = useState(""); // 新增 qrUrl 状态
 
   function handleEmail(e) {
     setEmail(e.target.value);
@@ -154,6 +150,10 @@ export default function ShoppingConfirm() {
       name: "shopping_checkout",
       payload: {
         id: itemId,
+        sku_id: sku_id,
+        shop_id: shopId,
+        addrId: selectedValue,
+        token: localStorage.getItem('TOKEN'),
         payment_type: "paypal",
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
@@ -161,119 +161,22 @@ export default function ShoppingConfirm() {
       }
     });
   };
-const BASE_MALL_URL = "https://avatar.sr007.com";
-qr_url = "";
-payment_type = "";
 
-  const handleWeChatCheckout = async (event, itemId) => {
+  const handleWeChatCheckout = (event, itemId) => {
     setVisible(false);
     setConfirm(true);
-
-    try {
-
-      payment_type = "wechat";
-      username = selectedAddressDetails.consignee;
-      address= selectedAddressDetails.addr;
-      mobile= selectedAddressDetails.mobile;
-//  const orderidres = await axios.post(
-//         BASE_MALL_URL+"/mall4cloud_user/a/order/get_order_id",
-//         {
-//         },
-//         {
-//           headers: {
-//             "Content-Type": "application/json",
-//             "Authorization": localStorage.getItem('TOKEN')
-//           }
-//         }
-//       );
-
-    //  alert(JSON.stringify(orderidres));
-    //  order_id = orderidres.data.data;
-    // console.log(order_id,'order_idorder_id');
-    order_id = Date.now()+"";
-      const res = await axios.post(
-        "https://sr007.com/checkout/orders/submit",
-        {
-          "order_id": order_id,
-          "item_name": name,
-          "item_price": price,
-          "item_count": 1
-        },
-        {
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
-      );
-      let is_registered = false;
-     
-      // 正确获取二维码链接
-      if (res && res.data.qr_url) {
-        setQrUrl(res.data.qr_url); // 设置 qrUrl 状态
-        setPaymentProps({
-          qr_url: res.data.qr_url,
-          payment_type: "wechat",
-          order_id: order_id,
-          // 其它需要的参数
-        });
-        setShowPayment(true);
-
-        callAction({
-          name: "show_shopping_payment_wx",
-          payload: {
-            id: itemId,
-            payment_type: "wechat",
-            "order_id": order_id,
-            username: selectedAddressDetails.consignee,
-            address: selectedAddressDetails.addr,
-            mobile: selectedAddressDetails.mobile,
-            qr_url: res.data.qr_url,
-            payment_type: "wechat",
-            order_id: order_id
-          }
-    });
-
-
-
- const orderres = await axios.post(
-        "/front/create_order_manual",
-        {
-          "address_name": username,
-          "address": address,
-          "mobile": mobile,
-          "product_id": itemId,
-          "wallet_address": wallet_address,
-          "token": localStorage.getItem('TOKEN'),
-          "orderId": order_id
-        },
-        {
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
-      );
-
-
-
-      } else {
-        console.log("No QR code returned!");
-      }
-    } catch (err) {
-      console.log("WeChat order failed: " + (err?.message || err));
-    }
-
     callAction({
-      name: "shopping_checkout_wx",
+      name: "shopping_checkout",
       payload: {
         id: itemId,
+        sku_id: sku_id,
+        shop_id: shopId,
+        addrId: selectedValue,
+        token: localStorage.getItem('TOKEN'),
         payment_type: "wechat",
-        "order_id": order_id,
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile,
-        qr_url: res.data.qr_url,
-        payment_type: "wechat",
-        order_id: order_id,
+        mobile: selectedAddressDetails.mobile
       }
     });
   };
@@ -286,6 +189,10 @@ payment_type = "";
       payload: {
         id: itemId,
         payment_type: "alipay",
+        sku_id: sku_id,
+        shop_id: shopId,
+        addrId: selectedValue,
+        token: localStorage.getItem('TOKEN'),
         username: selectedAddressDetails.consignee,
         address: selectedAddressDetails.addr,
         mobile: selectedAddressDetails.mobile
@@ -293,7 +200,7 @@ payment_type = "";
     });
   };
 
-
+  
   const handleSelect = (itemValue, itemLabel) => {
     setSelectedValue(itemValue);
     setSelectedLabel(itemLabel);
@@ -306,6 +213,7 @@ payment_type = "";
     setErrors({}); // Clear any validation errors
   };
 
+  const BASE_MALL_URL = "https://avatar.sr007.com"
 
   useEffect(() => {
     const check_is_registered = async () => {
@@ -521,6 +429,10 @@ payment_type = "";
             id: itemId,
             payment_type: "usdc",
             status: "finish",
+            sku_id: sku_id,
+            shop_id: shopId,
+            addrId: selectedValue,
+            token: localStorage.getItem('TOKEN'),
             username: selectedAddressDetails.consignee,
             address: selectedAddressDetails.addr,
             mobile: selectedAddressDetails.mobile
@@ -538,6 +450,10 @@ payment_type = "";
         name: "shopping_checkout",
         payload: {
           id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+          addrId: selectedValue,
+          token: localStorage.getItem('TOKEN'),
           payment_type: "usdc",
           status: "failed",
           err_message: "Transaction canceled."
@@ -551,7 +467,7 @@ payment_type = "";
   }
 
   return (
-      <Card className="ShopConfirmCard">
+    <Card className="ShopConfirmCard">
       <CardHeader className='p-0'>
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
@@ -768,6 +684,6 @@ payment_type = "";
          
          </>
       }
-      
+     
     </Card>)
 }

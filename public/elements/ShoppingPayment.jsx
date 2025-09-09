@@ -78,6 +78,8 @@ export default function ShoppingPayment() {
         return { "title": "Payment canceled", "response": (<p className="" style={{ paddingTop: '20px' }}>Operation timed out, transaction canceled.</p>) };
       case "failed":
         return { "title": "Payment failed", "response": (<p className="font-bold" style={{ paddingTop: '20px' }}>{err_message || "Unknown error, transaction failed."}</p>) };
+      default:
+        return { title: "Unknown status", response: (<p style={{ paddingTop: '20px' }}>Unknown payment status.</p>) };
     }
   }
   current_response = resolve_status_response(status);
