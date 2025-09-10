@@ -282,8 +282,9 @@ export default function SelectAddress() {
                         <div className="w-[245px] flex-[1]">
                             <span>Pay Method</span>
                             <DropdownMenu open={budgetDropdownOpen} onOpenChange={setBudgetDropdownOpen}>
-                                <DropdownMenuTrigger asChild disabled={isConfirmClicked}>
-                                    <Button variant="outline" className=' px-2 py-1 h-[40px] min-h-[40px]' >
+                                <DropdownMenuTrigger asChild disabled={isConfirmClicked} className='w-[245px]' >
+                                    <Button variant="outline" className='justify-start  pl-[10px] py-1 h-[40px] min-h-[40px]' >
+                                        <img src={budgetDropdownLabel === 'alipay' ? 'public/images/alipay-logo.png' : 'public/images/usdc-logo.png'} alt="" className="w-[18px] h-[18px] mr-[4px]" />
                                         {budgetDropdownLabel || "alipay"}
                                         {budgetDropdownOpen ? (
                                             <ChevronUp className="h-4 w-4 text-gray-500" />
@@ -292,8 +293,8 @@ export default function SelectAddress() {
                                         )}
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent className=''>
-                                    <DropdownMenuGroup className=''>
+                                <DropdownMenuContent className='w-[245px]'>
+                                    <DropdownMenuGroup className='dropMenuGrop '>
                                         {[
                                             { label: "alipay", value: "alipay",imgUrl:'public/images/alipay-logo.png' },
                                             { label: "usdc", value: "usdc",imgUrl:'public/images/usdc-logo.png' },
@@ -310,15 +311,15 @@ export default function SelectAddress() {
                                                         setBudgetDropdownLabel(option.label);
                                                         setBudgetDropdownOpen(false);
                                                     }}
-                                                    className={`DropItemMenu ${isSelected ? "activeItem bg-blue-100" : ""}`}
+                                                    className={`DropItemMenu mb-[4px] ${isSelected ? "activeItem bg-blue-100" : ""}`}
                                                 >
+                                                     <img src={option.imgUrl} alt="" className="w-[18px] h-[18px] mr-[4px]" />
                                                     {option.label}
                                                     {isSelected && <span className="ml-2 text-blue-600">✓</span>}
                                                 </DropdownMenuItem>
                                             );
                                         })}
                                     </DropdownMenuGroup>
-                                    <DropdownMenuSeparator className='DropLine' />
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </div>
