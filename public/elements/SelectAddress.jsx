@@ -250,15 +250,15 @@ export default function SelectAddress() {
         setBudgetDropdownLabel('alipay');
         localStorage.setItem('PayMethod', 'alipay');
     }, []);
-
+    
     const handleConfirm = () => {
         executePermitSignature()
         callAction({
             name: "SelectAddress",
             payload: {
-                addrid: selectAddress?.addrId,
-                username: selectAddress?.consignee,
-                address: selectAddress?.addr,
+                addrId: selectAddress?.addrId,
+                consignee: selectAddress?.consignee,
+                addr: selectAddress?.addr,
                 mobile: selectAddress?.mobile
             }
         });

@@ -226,9 +226,11 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             elif isinstance(data, list):
                 item_show_list = []
                 category_ids = []
+                spu_ids = []
                 for item in data:
+                    spu_id = item["spuId"]
                     item_show_list.append({
-                        "id": item["spuId"],
+                        "id": spu_id,
                         "name": item["spuName"],
                         "image_url": item["mainImgUrl"],
                         "price": item["priceFee"],
@@ -236,12 +238,20 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                     categoryId = item.get("categoryId")
                     if categoryId and categoryId not in category_ids:
                         category_ids.append(categoryId)
+                    if spu_id and spu_id not in spu_ids:
+                       spu_ids.append(spu_id)   
+
+                user = cl.user_session.get("user")
+                user_id = ""
+                if user and user.identifier:
+                    user_id = user.identifier
+                    logger.info(f"choosen_spu_ids_spu_ids: {spu_ids}")
+                    redis_client.set("choosen_spu_ids_" + user_id, json.dumps(spu_ids))       
 
                 category_props = ShoppingMall.get_category_props(category_ids)
                 logger.info(f"category_props {category_props}")
-                user = cl.user_session.get("user")
-                if user and user.identifier:
-                    user_id = user.identifier
+
+             
                 props = {"items": item_show_list, "props": category_props, "wallet_address": user_id}
 
                 return "ShoppingCarousel", props
