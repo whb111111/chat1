@@ -127,7 +127,6 @@ async def instance_agent_executor(user_id: str, chat_profile: str):
     #     # Fallback to default model configuration
     #     model = ChatOpenAI(model=model_name, base_url=model_base_url, api_key=model_api_key)
     model = ChatGoogleGenerativeAI(model='gemini-2.0-flash-lite')
-
     # logger.info(f"Using model: {model.model_name} with profile: {chat_profile}")
 
     agent = create_tool_calling_agent(llm=model, tools=tools, prompt=prompt)

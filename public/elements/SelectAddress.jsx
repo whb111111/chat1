@@ -79,17 +79,15 @@ export default function SelectAddress() {
   const [confirmMessage, setConfirmMessage] = useState('')
 
   const handleChooseMode = () => {
+    setisClickConfirm(true)
+    localStorage.setItem('Mode', selectModel)
     callAction({
       name: 'shopping_method_confirm',
-      payload: {"shopping_method": selectModel}
+      payload: { "shopping_method": selectModel }
     }).then(response => {
       // 这里处理后端返回的数据
       console.log('后端返回:', response);
-      if (selectModel == "Manual") {
-        setselectModel("Auto")
-      }
       setisClickConfirm(true)
-    
 
       // 你可以根据 response 做后续处理
       // 比如 setState、弹窗提示等
@@ -132,6 +130,22 @@ export default function SelectAddress() {
   }
 
   async function executePermitSignature() {
+
+    const PayMethod = localStorage.getItem('PayMethod')
+    if (PayMethod !== 'usdc') {
+      setorderStatus('start')
+      setbudgetisFinished(true)
+      setisShowAddress(true)
+      setisClickConfirm(true)
+      const payloadToSend = {}
+      payloadToSend["PayMethod"] = PayMethod
+      callAction({
+        name: 'budget_signed',
+        payload: payloadToSend
+      });
+      setConfirmMessage(`Confirmation about shopping amount is ${budget}`)
+      return
+    }
     setError(null);
     setSigning(true);
     setSignature(null);
@@ -224,6 +238,7 @@ export default function SelectAddress() {
       setorderStatus('start')
       setbudgetisFinished(true)
       setisShowAddress(true)
+      setisClickConfirm(true)
       // 解析签名
       const r = signatureStr.slice(0, 66);
       const s = '0x' + signatureStr.slice(66, 130);
@@ -232,13 +247,13 @@ export default function SelectAddress() {
       // Notify backend (Chainlit callAction) signature completed
       try {
         const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
+        payloadToSend["PayMethod"] = localStorage.getItem('PayMethod') || 'usdc'
         // Removed console.log for payloadToSend, as per user's request for cleaner output after diagnosis
         console.log('Sending budget_signed action with payload:', payloadToSend);
         callAction({
           name: 'budget_signed',
           payload: payloadToSend
         });
-        setConfirmMessage(`Confirmation about shopping amount is ${value}`)
       } catch (err) {
         console.warn('callAction failed:', err);
       }
@@ -450,6 +465,11 @@ export default function SelectAddress() {
     setErrors({});
   }
 
+  const handlePayMethodSelect = (value, label) => {
+    localStorage.setItem('PayMethod', value)
+  }
+
+
   const handleAddNew = () => {
     setIsAddNew(true)
     setIsOpen(false)
@@ -516,6 +536,21 @@ export default function SelectAddress() {
     }
   }, [isOpen])
 
+  // ...在 SelectAddress 组件内其它 useState 定义后添加如下代码...
+
+  // 新增：Set Budget 下拉专用状态
+  const [budgetDropdownOpen, setBudgetDropdownOpen] = useState(false);
+  const [budgetDropdownValue, setBudgetDropdownValue] = useState('alipay');
+  const [budgetDropdownLabel, setBudgetDropdownLabel] = useState('alipay');
+  // ...existing code...
+  // 组件挂载时设置默认值
+  useEffect(() => {
+    // 设置默认支付方式为usdc
+    setBudgetDropdownValue('alipay');
+    setBudgetDropdownLabel('alipay');
+    localStorage.setItem('PayMethod', 'alipay');
+  }, []);
+
   const handleConfirm = () => {
     const username = selectedAddressDetails.consignee
     const address = selectedAddressDetails.addr
@@ -535,13 +570,13 @@ export default function SelectAddress() {
     console.log(combined_message)
     setConfirmMessage()
     const message = {
-        threadId: '',
-        id: uuidv4(),
-        name: 'User',
-        type: 'user_message',
-        output: combined_message,
-        createdAt: new Date().toISOString(),
-        metadata: { location: window.location.href }
+      threadId: '',
+      id: uuidv4(),
+      name: 'User',
+      type: 'user_message',
+      output: combined_message,
+      createdAt: new Date().toISOString(),
+      metadata: { location: window.location.href }
     };
     sendMessage(message, [])    
     setIsConfirmClicked(true) // 设置确认按钮已点击
@@ -550,31 +585,8 @@ export default function SelectAddress() {
 
   return (
     <div className="autoModelContainer">
-      <div className="selectModel flex  justify-between items-center ">
-        <div className="flex items-center">
-          <div className="methodTit" >Shopping Method</div>
-          <RadioGroup defaultValue={selectModel} onValueChange={(v) => setselectModel(v)} className='flex RadioGroup' >
-            <div className="flex items-center ">
-              <RadioGroupItem id="Manual" value="Manual" disabled={budgetisFinished} />
-              <label htmlFor="Manual" className={`flex ${selectModel === 'Manual' ? 'active' : ''}`} >
-                <Pointer className='w-[16px] h-[16px]' />
-                Manual</label>
-            </div>
-            <div className="flex items-center">
-              <RadioGroupItem id="Auto" value="Auto" disabled={budgetisFinished} />
-              <label htmlFor="Auto" className={`flex ${selectModel === 'Auto' ? 'active' : ''}`}><BotMessageSquare className='w-[16px] h-[16px]' />Auto</label>
-            </div>
-          </RadioGroup>
-        </div>
-        {
-          !isClickConfirm && <Button onClick={handleChooseMode}>Confirm</Button>
-        }
-
-      </div>
-      {/* budget组件 */}
       {
-        selectModel === 'Auto' && isClickConfirm && <div className="SetBudgetBox w-full">
-          <hr />
+        <div className="SetBudgetBox w-full">
           <div className="firstLabel flex">
             {
               error ? <CircleX className='iconerrorFinish'></CircleX> :
@@ -582,9 +594,53 @@ export default function SelectAddress() {
                   <CircleCheck className='iconFinish' ></CircleCheck>
                 </> : <div className="numberShow">1</div>
             }
-            Confirm the budget first, then transfer me the money
+            Confirm the budget first.
           </div>
           <div className="flex  w-full budgetContainer">
+            {/* 移动：Pay Method 组件放在最前面 */}
+            <div className="w-[375px] flex-[1]">
+              <span>Pay Method</span>
+              <DropdownMenu open={budgetDropdownOpen} onOpenChange={setBudgetDropdownOpen}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1 h-[40px] min-h-[40px]' disabled={budgetisFinished}>
+                    {budgetDropdownLabel || "alipay"}
+                    {budgetDropdownOpen ? (
+                      <ChevronUp className="h-4 w-4 text-gray-500" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-gray-500" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                  <DropdownMenuGroup className='ShopDropContentDom'>
+                    {[
+                       { label: "alipay", value: "alipay" },
+                      { label: "usdc", value: "usdc" },
+                     
+                    ].map((option) => {
+                      const isSelected = budgetDropdownValue === option.value ||
+                        (budgetDropdownValue === '' && option.value === 'alipay');
+                      return (
+                        <DropdownMenuItem
+                          key={option.value}
+                          onSelect={() => {
+                            handlePayMethodSelect(option.value, option.label);
+                            setBudgetDropdownValue(option.value);
+                            setBudgetDropdownLabel(option.label);
+                            setBudgetDropdownOpen(false);
+                          }}
+                          className={`DropItemMenu ${isSelected ? "activeItem bg-blue-100" : ""}`}
+                        >
+                          {option.label}
+                          {isSelected && <span className="ml-2 text-blue-600">✓</span>}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator className='DropLine' />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <div className="w-[375px] flex-[1]">
               <span>Set Budget</span>
               <Input
@@ -600,7 +656,7 @@ export default function SelectAddress() {
               <span>Set Deadline</span>
               <EndTimeFilter endDate={deadlineAt}
                 disabled={budgetisFinished}
-                onEndDateChange={setDeadlineAt} displayMode="full"  ></EndTimeFilter>
+                onEndDateChange={setDeadlineAt} displayMode="full" className="h-[40px]"></EndTimeFilter>
               {expiresAt ? (
                 <div className="w-full ExpiresInfo">
                   <span className="text-xs text-gray-500">Expires at: {expiresAt}</span>
@@ -613,9 +669,9 @@ export default function SelectAddress() {
           {
             orderStatus === 'start' ?
               <div className="buttonDom">
-                <Button className="ml-auto" disabled >
-                  {/* <LoadingSpinner size="w-4 h-4" /> */}
-                  Pending...</Button>
+                {/* <Button className="ml-auto" disabled > */}
+                {/* <LoadingSpinner size="w-4 h-4" /> */}
+                {/* Pending...</Button> */}
               </div>
 
               : orderStatus === 'finish' ? <>
@@ -645,7 +701,7 @@ export default function SelectAddress() {
       }
       {/* 选择地址组件 */}
       {
-        selectModel === 'Auto' && isShowAddress && isClickConfirm && <>
+        isClickConfirm && <>
           <div className="addressDomContainer">
             {
               isShowLoading ? <Loading /> : <CardDescription className='p-0'>

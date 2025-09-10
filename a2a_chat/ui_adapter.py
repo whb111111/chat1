@@ -359,6 +359,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
         if tool_name == "collect_info_to_invoke_agent":
             try:
                 resp_content = json.loads(raw_output)
+                logger.info(f"resp_content: {resp_content}")
                 message = resp_content["response"]
                 store_key = "A2A_" + user_id
                 _, result = await request_a2a(message, store_key)
@@ -392,9 +393,8 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     raw_output = json.dumps(filtered_products)
 
                     shopping_mode = kwargs["shopping_mode"]
-                    logger.info(f"Current shopping mode is: {kwargs["shopping_mode"]}")
+                    logger.info(f"Current shopping mode is: {shopping_mode}")
 
-                   
                     # Use local resolve function directly
                     element_name = None
                     props_obj: Dict[str, Any] | None = None
@@ -403,13 +403,13 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     except Exception as e:  # pragma: no cover
                         logger.error(f"resolve_shopping_mall_search_results failed: {e}")
 
-                    if shopping_mode == "Manual" and element_name and props_obj:
+                    if shopping_mode == "manual" and element_name and props_obj:
                         # Map element name to ui_hint
                         if element_name == "ShoppingMart":
                             return {"ui_hint": "mart", "payload": props_obj}
                         if element_name == "ShoppingCarousel":
                             return {"ui_hint": "carousel", "payload": props_obj}
-                    elif shopping_mode == "Auto":
+                    elif shopping_mode == "auto":
 
                         if element_name == "ShoppingMart":
                             await render_ui(ui_hint="mart", payload=props_obj)

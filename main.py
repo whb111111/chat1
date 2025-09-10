@@ -1,6 +1,7 @@
 from log import logger
 
 import chainlit as cl
+from chainlit.chat_context import chat_context
 
 from typing import Optional, Dict
 import jwt
@@ -391,7 +392,7 @@ async def start(m: cl.Message):
             )
             logger.info(f"[ToolRenderQueue] Rendering tool={tool_name}")
             
-            shopping_mode = cl.user_session.get("shopping_mode")
+            shopping_mode = cl.user_session.get("shopping_mode", "manual")
 
             normalized = await normalize_tool_output(tool_name, tool_output, user_id=user_id, question=question, shopping_mode=shopping_mode)
 
@@ -427,7 +428,7 @@ async def on_regist_avatar(action: cl.Action):
 @cl.action_callback("shopping_method_confirm")
 async def on_shopping_mode_confirm(action: cl.Action):
     logger.info(f"Payload of shopping_method_confirm: {action.payload}")
-    shopping_method = action.payload["shopping_method"] or "Auto"
+    shopping_method = action.payload["shopping_method"] or "auto"
     cl.user_session.set("shopping_mode", shopping_method)
     logger.info(f"** Set shopping_method as {shopping_method}")
 
@@ -643,6 +644,122 @@ async def on_click_checkout(action: cl.Action):
     except Exception as e:
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code: {e}")
+
+@cl.action_callback("show_shopping_payment_wx")
+async def on_click_checkout_wx(action: cl.Action):
+   payment_type = action.payload["payment_type"]
+
+   logger.info(f"Payload of shopping_checkout: {action.payload}")
+   payment_type = action.payload["payment_type"]
+   username = action.payload["username"]   
+   address = action.payload["address"]
+   mobile = action.payload["mobile"]
+
+   props = {"payment_type": payment_type, "qr_url": action.payload["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
+   handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
+   await handle_0.send()
+
+@cl.action_callback("shopping_checkout_wx")
+async def on_click_checkout_wx(action: cl.Action):
+   payment_type = action.payload["payment_type"]
+   pay_prefix_url = "https://sr007.com"
+   logger.info(f"Payload of shopping_checkout: {action.payload}")
+   payment_type = action.payload["payment_type"]
+   id = action.payload["id"]
+   username = action.payload["username"]   
+   address = action.payload["address"]
+   mobile = action.payload["mobile"]
+   order_id = action.payload["order_id"]
+
+   item_selection =  ShoppingMall.mart_item_adapter(id)
+
+   user = cl.user_session.get("user")
+   wallet_address = user.identifier
+   mall_address_name = f"{username.lower()}"
+   mall_address = address
+   mall_mobile = mobile
+   product_id = id
+   quantity = 1
+   retries = 60   
+   handle_1 = cl.Message(content="")
+   while retries > 0:
+        if payment_type == "alipay":
+            res_pay = requests.get(f"{pay_prefix_url}/alipay/get_order_payment/{order_id}")
+        else:
+            res_pay = requests.get(f"{pay_prefix_url}/get_order_payment/{order_id}")
+        if res_pay and res_pay.ok:
+            data_pay = res_pay.json()
+            payment_status = data_pay["payment_status"]
+            logger.info(f"Payment status: {payment_status}")
+            if payment_status == "SUCCESS":
+                ShoppingMall.session_aware(wallet_address=wallet_address).update_order(order_id=order_id)
+                props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
+                        "name": item_selection["name"], "price": item_selection["price"], 
+                        "image_url": item_selection["image_url"],
+                        "username": username, "address": address, "mobile": mobile}
+                logger.info(f"Status: {props["status"]}, Props: {props}")
+                handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+                await handle_1.send()
+                break
+            elif payment_status == "FAILED":
+                props = {"status": "failed"}
+                logger.info(f"Status: {props["status"]}, Props: {props}")
+                handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+                await handle_1.send()
+                break
+        else:
+            props = {"status": "failed"}
+            logger.info(f"Status: {props["status"]}, Props: {props}")
+            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
+            await handle_1.send()
+            break
+        await asyncio.sleep(2)
+        retries -= 1
+        logger.info(f"Wait for {retries} time(s)")
+
+
+@cl.action_callback("shopping_mode_change")
+async def shopping_mode_change(action):
+    """Handle shopping mode change"""
+    payload = action.payload
+    mode = payload.get("mode")
+    timestamp = payload.get("timestamp")
+
+
+    
+    # Store shopping mode in user session
+    cl.user_session.set("shopping_mode", mode)
+    
+    # Log the change
+    logger.info(f"Shopping mode changed to: {mode} at {timestamp}")
+    
+    # Add more business logic here if needed
+    if mode == "auto":
+        await cl.Message(
+            content=f"🛒 Auto shopping mode enabled! ",
+            author="System"
+        ).send()
+
+        
+    else:
+        await cl.Message(
+            content=f"🛍️ Manual shopping mode enabled! ",
+            author="System"
+        ).send()
+
+        # Clear previous chat content first, but keep the last message
+    messages = chat_context.get()  
+          
+        # 删除除最后一条消息外的所有消息
+    if len(messages) > 1:
+        for msg in messages[:-1]:  # Keep the last message by excluding it
+            await msg.remove()  
+        logger.info(f"Cleared previous chat content for shopping mode change to {mode}, kept last message")
+    else:
+        logger.info(f"No messages to clear for shopping mode change to {mode}")
+    user_task_list = cl.TaskList()    
+    await user_task_list.remove()
+    return {"status": "success", "mode": mode}
 
 @cl.set_chat_profiles  
 async def chat_profile():  
