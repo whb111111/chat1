@@ -296,20 +296,23 @@ class ShoppingMall:
         self.user_id = user_id
         self.token = token
         self.username = username
-    @classmethod    
-    def create_user_address(self, address_name: str, address: str, mobile: str) -> dict[str, Any]:
+
+    @classmethod
+    def create_user_address(self, user_id: int, address_name: str, address: str, mobile: str, token: str) -> dict[str, Any]:
         payload = {
-            "userId": self.user_id,
+            "userId": user_id or self.user_id ,
             "consignee": address_name,
             "addr": address,
             "mobile": mobile,
             "default": True
         }
         return ShoppingMall._handle_request(name="create_user_address", method="post", url_path="/mall4cloud_user/user_addr/createUserAddress",
-            payload=payload, content_type="application/json", token=self.token)
+            payload=payload, content_type="application/json", token= token or self.token)
 
+    @classmethod
     def list_user_address(self) -> list[dict[str, Any]]:
         return ShoppingMall._handle_request(name="list_user_address", method="post", url_path=f"/mall4cloud_user/ua/user/useraddrlist", payload={"userId":self.user_id},content_type = "application/json",token=self.token)
+   
     @classmethod
     def list_user_address_v1(cls, wallet_address: str, token: str) -> list[dict[str, Any]]:
         # 先查用户信息
@@ -327,36 +330,19 @@ class ShoppingMall:
             token=token
         )
     
-
-    def create_order(self, addrid: str, address_name: str, address: str, mobile: str, product_id: int, quantity: int) -> dict[str, Any]:
-        resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
-        logger.info(f"=== resp_spu: {resp_spu}")
-
-        payload = {
-            "shopCartItem":{
-                "spuId": product_id,
-                "skuId": resp_spu["data"]["skus"][0]["skuId"],
-                "count":1,
-                "shopId":resp_spu["data"]["shopId"]
-            },
-            "userId": self.user_id,
-            "dvyType": 1,
-            "addrId":addrid
-        }
-        return ShoppingMall._handle_request(name="create_order", method="post", url_path="/mall4cloud_order/a/order/ua/confirm_submit", 
-            payload=payload, content_type="application/json", token=self.token)
     @classmethod
-    def create_order_manual(self, address_name: str, address: str, mobile: str, product_id: int, quantity: int, sku_id: int, shop_id: int, addrId: int, token: str) -> dict[str, Any]:
-        if not addrId:
-            resp_address = self.list_user_address()
-            default_address = None
-            for address in resp_address["data"]:
-                if address["consignee"] == address_name:
-                    default_address = address
-                    break
-            if not default_address:
-                resp_address = self.create_user_address(address_name, address, mobile)
-                default_address = resp_address["data"]
+    def create_order(self, chosen_product: dict[str, Any], chosen_address: dict[str, Any], token: str) -> dict[str, Any]:
+        addrId = chosen_address.get("addrId")
+        address_name = chosen_address.get("consignee")
+        address = chosen_address.get("addr")
+        mobile = chosen_address.get("mobile")
+        product_id = chosen_product.get("id")
+        sku_id = chosen_product.get("sku_id", 0)
+        count = chosen_product.get("count", 1)
+        shop_id = chosen_product.get("shop_id", 0)
+        token = token if token else self.token
+        wallet_address = cl.user_session.get("user").identifier
+        logger.info(f"=== create_order: addrId={addrId}, address_name={address_name}, address={address}, mobile={mobile}, product_id={product_id}, sku_id={sku_id}, shop_id={shop_id}, token={token}")
         #resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
 
         #logger.info(f"=== resp_spu: {resp_spu}")
@@ -371,12 +357,12 @@ class ShoppingMall:
             "shopCartItem":{
                 "spuId": product_id,
                 "skuId": sku_id,
-                "count":1,
+                "count": count,
                 "shopId":shop_id
             },
             "userId": userId,
-            "dvyType": 1,
-            "addrId": addrId if addrId else default_address["addrId"]
+            "dvyType": 1, 
+            "addrId": addrId
         }
         return ShoppingMall._handle_request(name="create_order", method="post", url_path="/mall4cloud_order/a/order/ua/confirm_submit", 
             payload=payload, content_type="application/json", token=token)

@@ -201,6 +201,8 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
 				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
 				payload = item_selection
+				chosen["sku_id"] = item_selection.get("skuId", 0)
+				chosen["shop_id"] = item_selection.get("shopId", 0)
 				cl.user_session.set("last_decision", {
 					"chosen_id": item_selection.get("id"),
 					"analysis": explanation,
@@ -254,11 +256,11 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 # update order pay status 
 async def update_order_status(user_id: str, order_id: str):
 	try:
-		logger.error(f"update_order_status order_id: {order_id}")
+		logger.info(f"update_order_status order_id: {order_id}")
 		# 创建 ShoppingMall 实例
 		session = ShoppingMall.session_aware(wallet_address=user_id, username=None, password=None)
 		res = session.update_order(order_id=order_id)
-		logger.error(f"update_order_status res: {res}")
+		logger.info(f"update_order_status res: {res}")
 	except Exception as e:
 	  logger.error(f"update_order_status error: {e}")
 
@@ -274,12 +276,8 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 		if not session:
 			await cl.Message(content="Auto order failed: cannot obtain mall session." ).send()
 			return
-		address_name =chosen_address.get("username")
-		address = chosen_address.get("address")
-		mobile = chosen_address.get("mobile")
-		addrid = chosen_address.get("addrid")
 
-		resp = session.create_order(addrid = addrid, address_name=address_name, address=address, mobile=mobile, product_id=product_id, quantity=1)
+		resp = session.create_order(chosen_product=chosen, chosen_address=chosen_address, token=session.token)
 		if resp.get("status") == "success":
 			order_number = resp["data"][0]
 			price = chosen.get("price")

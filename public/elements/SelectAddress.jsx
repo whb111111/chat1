@@ -368,11 +368,16 @@ export default function SelectAddress() {
   // 获取地址信息
   const getAddressList = async () => {
     try {
+      const token = Token || localStorage.getItem('TOKEN');
+      if (!token) {
+        // 跳转到登录页或弹出登录框
+        return;
+      }
       const response = await fetch(`${BASE_MALL_URL}/mall4cloud_user/ua/user/useraddrlist`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          "Authorization": Token ? Token : localStorage.getItem('TOKEN')
+          "Authorization": token
         },
         body: JSON.stringify(
           {
@@ -539,7 +544,6 @@ export default function SelectAddress() {
   const [budgetDropdownOpen, setBudgetDropdownOpen] = useState(false);
   const [budgetDropdownValue, setBudgetDropdownValue] = useState('alipay');
   const [budgetDropdownLabel, setBudgetDropdownLabel] = useState('alipay');
-  // ...existing code...
   // 组件挂载时设置默认值
   useEffect(() => {
     // 设置默认支付方式为usdc
@@ -564,13 +568,13 @@ export default function SelectAddress() {
       createdAt: new Date().toISOString(),
       metadata: { location: window.location.href }
     };
-
+   
     callAction({
       name: "SelectAddress",
       payload: {
-        addrid: addrid,
-        username: username,
-        address: address,
+        addrId: addrid,
+        consignee: username,
+        addr: address,
         mobile: mobile
       }
     });

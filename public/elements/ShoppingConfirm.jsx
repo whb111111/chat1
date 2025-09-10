@@ -18,6 +18,7 @@ import axios from "axios";
 import { withPaymentInterceptor, decodeXPaymentResponse } from "x402-axios";
 import { createWalletClient, custom, publicActions } from "viem";
 import { base } from "viem/chains";
+import { channel } from "diagnostics_channel";
 
 // Make sure you have window.chainlit available for callAction
 // This typically comes from Chainlit's runtime environment
@@ -149,15 +150,14 @@ export default function ShoppingConfirm() {
     callAction({
       name: "shopping_checkout",
       payload: {
-        id: itemId,
-        sku_id: sku_id,
-        shop_id: shopId,
-        addrId: selectedValue,
+        chosen_product: {
+          id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+        },
+        chosen_address: selectedAddressDetails,
         token: localStorage.getItem('TOKEN'),
-        payment_type: "paypal",
-        username: selectedAddressDetails.consignee,
-        address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile
+        payment_type: "paypal"
       }
     });
   };
@@ -168,15 +168,14 @@ export default function ShoppingConfirm() {
     callAction({
       name: "shopping_checkout",
       payload: {
-        id: itemId,
-        sku_id: sku_id,
-        shop_id: shopId,
-        addrId: selectedValue,
+        chosen_product: {
+          id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+        },
+        chosen_address: selectedAddressDetails,
         token: localStorage.getItem('TOKEN'),
-        payment_type: "wechat",
-        username: selectedAddressDetails.consignee,
-        address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile
+        payment_type: "wechat"
       }
     });
   };
@@ -187,15 +186,14 @@ export default function ShoppingConfirm() {
     callAction({
       name: "shopping_checkout",
       payload: {
-        id: itemId,
+         chosen_product: {
+          id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+        },
+        chosen_address: selectedAddressDetails,
         payment_type: "alipay",
-        sku_id: sku_id,
-        shop_id: shopId,
-        addrId: selectedValue,
-        token: localStorage.getItem('TOKEN'),
-        username: selectedAddressDetails.consignee,
-        address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile
+        token: localStorage.getItem('TOKEN')
       }
     });
   };
@@ -426,16 +424,16 @@ export default function ShoppingConfirm() {
         callAction({
           name: "shopping_checkout",
           payload: {
-            id: itemId,
+            chosen_product: {
+            "id": itemId,
+            "sku_id": sku_id,
+            "shop_id": shopId
+          },
+          chosen_address: selectedAddressDetails,
             payment_type: "usdc",
             status: "finish",
-            sku_id: sku_id,
-            shop_id: shopId,
-            addrId: selectedValue,
-            token: localStorage.getItem('TOKEN'),
-            username: selectedAddressDetails.consignee,
-            address: selectedAddressDetails.addr,
-            mobile: selectedAddressDetails.mobile
+            token: localStorage.getItem('TOKEN')
+        
           }
         });
       }
@@ -449,10 +447,12 @@ export default function ShoppingConfirm() {
       callAction({
         name: "shopping_checkout",
         payload: {
-          id: itemId,
-          sku_id: sku_id,
-          shop_id: shopId,
-          addrId: selectedValue,
+          chosen_product: {
+            "id": itemId,
+            "sku_id": sku_id,
+            "shop_id": shopId
+          },
+          chosen_address: selectedAddressDetails,
           token: localStorage.getItem('TOKEN'),
           payment_type: "usdc",
           status: "failed",

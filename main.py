@@ -678,28 +678,21 @@ async def on_click_show_details(action: cl.Action):
 @cl.action_callback("shopping_checkout")
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
+    chosen_product = action.payload["chosen_product"]
+    chosen_address = action.payload["chosen_address"]
     payment_type = action.payload["payment_type"]
-    id = action.payload["id"]
-    username = action.payload["username"]   
-    address = action.payload["address"]
-    mobile = action.payload["mobile"]
-    shop_id = action.payload["shop_id"]
-    addrId = action.payload.get("addrId", 0)
+    id = chosen_product["id"]
+    username = chosen_address["consignee"]
+    address = chosen_address["addr"]
+    mobile = chosen_address["mobile"]
     token = action.payload.get("token", "")
-    sku_id = action.payload.get("sku_id", 0)
 
     item_selection =  ShoppingMall.mart_item_adapter(id)
 
     user = cl.user_session.get("user")
     wallet_address = user.identifier
-    mall_address_name = f"{username.lower()}"
-    mall_address = address
-    mall_mobile = mobile
-    product_id = id
-    quantity = 1
-    res_order_mall = ShoppingMall.create_order_manual(address_name=mall_address_name, address=mall_address, 
-            mobile=mall_mobile, product_id=product_id, quantity=quantity, sku_id=sku_id, 
-            shop_id=shop_id, addrId=addrId, token=token)
+    
+    res_order_mall = ShoppingMall.create_order(chosen_product, chosen_address, token=token)
     logger.info(f"Response of order in mall: {res_order_mall}")
 
     order_mall_id = None
