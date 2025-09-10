@@ -272,7 +272,11 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                         "id": spuId,
                         "name": item.get("spuName", ""),
                         "image_url": item.get("mainImgUrl", ""),
-                        "price": item.get("priceFee", "")
+                        "price": item.get("priceFee", ""),
+                        "shopId": item.get("shopId", ""), 
+                        "shopName": item.get("shopName", ""),
+                        "sku_id": item.get("skuId", 0),
+                        "stock": item.get("stock", 0)
                     })
 
                 user = cl.user_session.get("user")
@@ -509,6 +513,7 @@ async def shopping(wallet_address : str):
             data = res.get("data", {})
             shopping_mode = cl.user_session.get("shopping_mode")
             if data and data.get("userId"): # user exist
+                    cl.user_session.set("user_register_user_info", data)
                     logger.info(f"shopping select_address data={data}")
                 
                     if shopping_mode and shopping_mode == "auto":  # auto shopping mode
@@ -655,7 +660,7 @@ async def on_click_show_details(action: cl.Action):
     item_selection = ShoppingMall.mart_item_adapter(id)
     id_index = resolve_shopping_item_id_index(id)
     props = {"id": id, "shopId": item_selection["shopId"], "name": item_selection["name"], "price": item_selection["price"], 
-            "image_url": item_selection["image_url"], "id_index": id_index}
+            "image_url": item_selection["image_url"], "id_index": id_index,"sku_id": item_selection["skuId"]}
  
     user = cl.user_session.get("user")
     wallet_address = user.identifier
@@ -678,6 +683,10 @@ async def on_click_checkout(action: cl.Action):
     username = action.payload["username"]   
     address = action.payload["address"]
     mobile = action.payload["mobile"]
+    shop_id = action.payload["shop_id"]
+    addrId = action.payload.get("addrId", 0)
+    token = action.payload.get("token", "")
+    sku_id = action.payload.get("sku_id", 0)
 
     item_selection =  ShoppingMall.mart_item_adapter(id)
 
@@ -688,9 +697,9 @@ async def on_click_checkout(action: cl.Action):
     mall_mobile = mobile
     product_id = id
     quantity = 1
-    res_order_mall = ShoppingMall.session_aware(wallet_address=wallet_address
-        ).create_order_manual(address_name=mall_address_name, address=mall_address, 
-            mobile=mall_mobile, product_id=product_id, quantity=quantity)
+    res_order_mall = ShoppingMall.create_order_manual(address_name=mall_address_name, address=mall_address, 
+            mobile=mall_mobile, product_id=product_id, quantity=quantity, sku_id=sku_id, 
+            shop_id=shop_id, addrId=addrId, token=token)
     logger.info(f"Response of order in mall: {res_order_mall}")
 
     order_mall_id = None
@@ -830,6 +839,21 @@ async def on_click_checkout(action: cl.Action):
     except Exception as e:
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code: {e}")
+
+
+@cl.action_callback("show_shopping_payment_wx")
+async def on_click_checkout_wx(action: cl.Action):
+   payment_type = action.payload["payment_type"]
+
+   logger.info(f"Payload of shopping_checkout: {action.payload}")
+   payment_type = action.payload["payment_type"]
+   username = action.payload["username"]   
+   address = action.payload["address"]
+   mobile = action.payload["mobile"]
+
+   props = {"payment_type": payment_type, "qr_url": action.payload["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
+   handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
+   await handle_0.send()
 
 @cl.action_callback("shopping_checkout_wx")
 async def on_click_checkout_wx(action: cl.Action):
