@@ -419,12 +419,21 @@ async def start(m: cl.Message):
      # 保存当前用户的问题，待签名完成后继续
     cl.user_session.set("pending_buy_question", question)
     # 新增：如果用户输入包含buy关键字，显示预算组件
-    if "buy" in question.lower() or "买" in question:
+    if is_shopping_intent(question):
         user_memories["wallet_address"] = user_id
         await shopping(user_id)
         return
     await continue_chat()
-         
+
+SHOPPING_KEYWORDS = [
+    "buy", "购买", "买", "下单", "shopping", "shop", "purchase", "购", "订购", "我要买", "我要下单","颜色" ,"尺寸","规格","型号","款式","风格","材质","品牌","价格","优惠","折扣","促销","活动","包邮","小号","中号","大号","加大","加厚","儿童","成人","男士","女士","女款","男款","新款","限量","经典","时尚","潮流","复古","简约","商务","休闲","运动","户外","旅行","办公","电子产品","数码产品","手机配件","智能设备"
+]
+
+def is_shopping_intent(question: str) -> bool:
+    q = question.lower()
+    return any(keyword in q for keyword in SHOPPING_KEYWORDS)
+
+
 async def manual_shopping():
 
     question = cl.user_session.get("pending_buy_question")
