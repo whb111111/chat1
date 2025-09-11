@@ -282,7 +282,8 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 user = cl.user_session.get("user")
                 if user and user.identifier:
                     user_id = user.identifier
-                    redis_client.set("choosen_spu_ids_" + user_id, json.dumps(spu_ids))
+                    logger.info(f"mainchosen_spu_ids_: chosen_spu_ids_{user_id}, spu_ids: {json.dumps(spu_ids)}")
+                    redis_client.set("chosen_spu_ids_" + user_id, json.dumps(spu_ids))
 
                 if not item_show_list:
                     logger.error("No valid items in product list")
