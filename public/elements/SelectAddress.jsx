@@ -254,6 +254,7 @@ export default function SelectAddress() {
           name: 'budget_signed',
           payload: payloadToSend
         });
+        setConfirmMessage(`Confirmation about shopping amount is ${budget}`)
       } catch (err) {
         console.warn('callAction failed:', err);
       }
