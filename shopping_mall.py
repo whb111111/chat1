@@ -32,7 +32,7 @@ class ShoppingMall:
     def mart_item_adapter(cls, spuId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/products_full_index1/_search?q=spuId:{spuId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/products_full_index/_search?q=spuId:{spuId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
@@ -93,8 +93,10 @@ class ShoppingMall:
         # 构建 props 查询部分
         props_query_parts = []
         for prop, values in query_data.items():
-            for value in values:
-                props_query_parts.append(f'AND props.{prop}:"{value}"')
+            if values:
+                # 多个 value 用 OR 连接，单个 value 也适用
+                value_query = " OR ".join([f'"{value}"' for value in values])
+                props_query_parts.append(f'AND props.{prop}:({value_query})')
         props_query = " ".join(props_query_parts)
 
         params = {
