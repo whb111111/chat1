@@ -356,7 +356,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
             # fallback empty list
             return {"ui_hint": "order_list", "payload": {"items": []}}
         
-        if tool_name == "collect_info_to_invoke_agent":
+        if tool_name == "understand_shopping_relevant_message":
             try:
                 resp_content = json.loads(raw_output)
                 logger.info(f"resp_content: {resp_content}")
