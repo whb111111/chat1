@@ -254,7 +254,7 @@ export default function SelectAddress() {
           name: 'budget_signed',
           payload: payloadToSend
         });
-        setConfirmMessage(`Confirmation about shopping amount is ${budget}`)
+        setConfirmMessage(`Confirmation about shopping amount is ${budget * 1000 * 1000}`)
       } catch (err) {
         console.warn('callAction failed:', err);
       }
@@ -567,7 +567,7 @@ export default function SelectAddress() {
         mobile: mobile
       }
     });
-    const combined_message = `${confirmMessage} and the recipient address is ${addrid}-${address}-${mobile}`
+    const combined_message = `${confirmMessage} and the recipient address id is ${addrid}`
     console.log(combined_message)
     setConfirmMessage()
     const message = {

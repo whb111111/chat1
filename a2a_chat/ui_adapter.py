@@ -419,22 +419,18 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                         shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
                         session_id = shopping_mall.token
                         user_query = result_data["arguments"]
-                        recipient_address = arguments["recipient_address"]
-                        logger.info(f"** Got recipient address: {recipient_address} from arguments")
-
-                        parts = recipient_address.split("-")
+                        recipient_address_id = arguments["recipient_address_id"]
+                        logger.info(f"** Got recipient address id: {recipient_address_id} from arguments")
                         user_address_info = {}
-                        if len(parts) == 3:
-                            user_address_info["addrid"] = parts[0]
-                            user_address_info["address"] = parts[1]
-                            user_address_info["mobile"] = parts[2]
-
                         res_user_address_list = shopping_mall.list_user_address()
                         if res_user_address_list["status"] == "success":
                             mall_user_address_list = res_user_address_list["data"]
                             for mall_user_address in mall_user_address_list:
-                                if mall_user_address["addrId"] == int(user_address_info["addrid"]):
+                                if mall_user_address["addrId"] == recipient_address_id:
+                                    user_address_info["addrid"] = mall_user_address["addrId"]
+                                    user_address_info["address"] = mall_user_address["addr"]
                                     user_address_info["username"] = mall_user_address["consignee"]
+                                    user_address_info["mobile"] = mall_user_address["mobile"]
                                     break
 
                         execution_payload = {
