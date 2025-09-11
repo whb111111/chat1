@@ -358,17 +358,27 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
         
         if tool_name == "understand_shopping_relevant_message":
             try:
+                shopping_mode = kwargs["shopping_mode"]
+                logger.info(f"Current shopping mode is: {shopping_mode}")
                 resp_content = json.loads(raw_output)
                 logger.info(f"resp_content: {resp_content}")
                 message = resp_content["response"]
                 store_key = "A2A_" + user_id
+
+                a2a_payload = redis_client.get(store_key)
+                if not a2a_payload:
+                    confirm_message = f"The current shopping mode is {shopping_mode}"
+                    await request_a2a(confirm_message, store_key)
+                    import asyncio
+                    await asyncio.sleep(2)
+
                 _, result = await request_a2a(message, store_key)
                 try:
                     result_data = json.loads(result)
                     for message_category in result_data:
-                        if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT", "BYPASS"]:
+                        if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT", "PROVIDE_NAME", "BYPASS"]:
                             content = result_data[message_category]
-                            if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT"]:
+                            if message_category in ["PROVIDE_ADDRESS", "PROVIDE_AMOUNT", "PROVIDE_NAME"]:
                                 await render_ui(ui_hint="text", payload={"content": content})
                                 shopping_mall = ShoppingMall.session_aware(wallet_address=user_id)
                                 return {"ui_hint": "select_address", "payload": {"Token": shopping_mall.token, "wallet_address": user_id}}
@@ -391,9 +401,6 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                     
                     filtered_products = await query_products(keyword=arguments["product_name"])
                     raw_output = json.dumps(filtered_products)
-
-                    shopping_mode = kwargs["shopping_mode"]
-                    logger.info(f"Current shopping mode is: {shopping_mode}")
 
                     # Use local resolve function directly
                     element_name = None
@@ -439,7 +446,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                         }
                         await execute_all_tasks(user_id, session_id, user_query, execution_payload)
                         return {"ui_hint": "text", "payload": {"content": "Finished"}}
-                except JSONDecodeError:
+                except JSONDecodeError as e:
                     logger.error(f"Failed to load JSON from a2a message: {e}")
                     return {"ui_hint": "text", "payload": {"content": f"Failed to load JSON from a2a message: {e}"}}
             except Exception as e:
