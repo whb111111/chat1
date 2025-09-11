@@ -9,8 +9,10 @@ import { EndTimeFilter } from '@/components/EndTimeFilter';
 
 import { Label } from "@/components/ui/label"
 import { Loading } from '@/components/Loading';
+import { BudgetIcon } from '@/components/icons';
 import { ChatIntegrationNative } from '@/components/AddressSelector';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -276,7 +278,10 @@ export default function SelectAddress() {
             {
                 currentView === 'main' && <>
 
-                    <div className="flex budgetTit font-[InterMedium] mb-[16px] pt-[20px] font-[16px]" >Confirm the budget, then transfer me the money</div>
+                    <div className="flex budgetTit font-[InterMedium] mb-[16px] pt-[20px] font-[16px] items-center" >
+                    
+                    <BudgetIcon className='w-[15px] mr-[5px]'></BudgetIcon>
+                    Confirm the budget, then transfer me the money</div>
                     <div className="flex  w-full budgetContainer">
                         {/* 移动：Pay Method 组件放在最前面 */}
                         <div className="w-[245px] flex-[1]">
