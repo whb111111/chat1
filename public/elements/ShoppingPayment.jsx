@@ -1,5 +1,9 @@
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Label } from '@/components/ui/label';
+import { AddressIcon } from '@/components/icons';
+import React from "react";
+import { ChevronRight } from 'lucide-react';
+
 // You might need other Shadcn UI components depending on your card design, e.g., Button, Input, Label
 
 export default function ShoppingPayment() {
@@ -46,7 +50,7 @@ export default function ShoppingPayment() {
               </div>
               {payment_type == "usdc" ? (
                 <>
-                 <div className='ShopMarkDesContent pb-3'>
+                  <div className='ShopMarkDesContent pb-3'>
                     <p className="mb-1">
                       <div className="ShopLabelText">Order No</div>
                       <Label className='ShopLabelValueText'>{order_id}</Label></p>
@@ -95,56 +99,37 @@ export default function ShoppingPayment() {
         {current_response.response}
         {status == "finish" && (
           <CardDescription className='pt-3'>
-            <hr style={{ margin: '20px 0' }} />
-
-            <div className=" flex items-center  ">
-              <img
-                src={image_url}
-                alt={name}
-                width={80}
-                style={{ margin: '0 24px 20px 0' }}
-                className=" object-cover"
-              />
-              <div className="goodsDetail flex flex-col">
-                <div> {name || '--'}</div>
+<hr/>
+            <div className="flex OrderListHeaderInfo" style={{ padding: '16px 0' }}>
+                    <img
+                      src={image_url}
+                      width={80}
+                      className=" object-cover"
+                    />
+                    <div className="goodsDetail flex flex-col">
+                      <div> {name}</div>
+                    </div>
+                    <div className="flex flex-col items-end goodsDetailInfo">
+                      <span className="">¥{price}</span>
+                      <span className="">×1</span>
+                    </div>
+                  </div>
+ 
+            <div
+              className=" cursor-pointer transition-colors bg-[var(--AddrSelectBg)] addressShowDom  h-[70px] rounded-[8px] pt-[10px] px-[10px]"
+            >
+              <div className="flex-1 flex justify-between ">
+                <AddressIcon className="mr-[6px] text-[var(--AddressTextColor1)]"></AddressIcon>
+                <div className="flex-1  ">
+                  <p className="addressText"> {address}</p>
+                  <div className="flex addressText1">
+                    <p className="mr-[24px]">{username}</p>
+                    <p className="">{truncateNumber(mobile)}</p>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-gray-400 flex-shrink-0 ml-2" />
               </div>
-              <div className="flex flex-col items-end goodsDetailInfo">
-                <span className="text-lg font-semibold">{price || '--'}</span>
-                <span className="text-sm text-gray-500">×1</span>
-              </div>
-
             </div>
-            <hr />
-            <CardDescription className='p-0'>
-              <Label className="ShopLabelValueText" style={{ padding: '20px 0', display: 'inline-block' }}>Recipient information:</Label>
-              <div style={{ padding: '16px 0 20px 0' }}>
-                <div className="shopRecipientDom">
-                  <div className="userDom">
-                    <span>{username}</span>
-                    <span>{truncateNumber(mobile)}</span>
-                  </div>
-                  <div className="addressDom">
-                    {address}
-                  </div>
-                </div>
-              </div>
-              {/* <div className="ShopMarkTopInfo">
-                <div className='' style={{ marginRight: '16px' }}>
-                  <div className="ShopConfirmLabelText ">Name:</div>
-                  <div className="ShopMarkValueShow ">{username}</div>
-                </div>
-
-                <div>
-                  <div className="ShopConfirmLabelText ">Mobile Phone:</div>
-                  <div className="ShopMarkValueShow ">{mobile}</div>
-
-                </div>
-              </div>
-              <div className="ShopMarkBottomInfo " style={{ paddingTop: '20px' }}>
-                <div className="ShopConfirmLabelText ">Address:</div>
-                <div className="ShopMarkValueShow ">{address}</div>
-              </div> */}
-            </CardDescription>
           </CardDescription>
         )}
       </CardContent>
