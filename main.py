@@ -400,7 +400,10 @@ async def start_chat():
         default_graph = await get_graph(user_id=user_id, chat_profile=chat_profile)
         cl.user_session.set("default_graph", default_graph)
         default_config = {"configurable": {"session_id": user_id}}
-        cl.user_session.set("default_config", default_config)    
+        cl.user_session.set("default_config", default_config) 
+        store_key = "A2A_" + user_id 
+        redis_client.delete(store_key)
+        logger.info(f"Deleting last stored A2A context session by key: {store_key}")   
 
 @cl.on_message
 async def start(m: cl.Message):
@@ -540,7 +543,7 @@ async def on_click_checkout(action: cl.Action):
     chosen_product = action.payload["chosen_product"]
     chosen_address = action.payload["chosen_address"]
     payment_type = action.payload["payment_type"]
-    id = chosen_product["id"]
+    id = chosen_product["spuId"]
     username = chosen_address["consignee"]
     address = chosen_address["addr"]
     mobile = chosen_address["mobile"]

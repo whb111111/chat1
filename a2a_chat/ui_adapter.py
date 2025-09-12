@@ -455,7 +455,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                             mall_user_address_list = res_user_address_list["data"]
                             for mall_user_address in mall_user_address_list:
                                 if mall_user_address["addrId"] == recipient_address_id:
-                                    user_address_info["addrid"] = mall_user_address["addrId"]
+                                    user_address_info["addrId"] = mall_user_address["addrId"]
                                     user_address_info["address"] = mall_user_address["addr"]
                                     user_address_info["username"] = mall_user_address["consignee"]
                                     user_address_info["mobile"] = mall_user_address["mobile"]

@@ -344,8 +344,8 @@ class ShoppingMall:
     
     @classmethod
     def create_order(self, chosen_product: dict[str, Any], chosen_address: dict[str, Any], token: str) -> dict[str, Any]:
-        logger.info(f"=== c 44444444444444444444444444reate_order: chosen_product={chosen_product}, chosen_address={chosen_address}, token={token}")
-        addrId = chosen_address.get("addrid")
+        logger.info(f"=== create_order: chosen_product={chosen_product}, chosen_address={chosen_address}, token={token}")
+        addrId = chosen_address.get("addrId")
         address_name = chosen_address.get("consignee")
         address = chosen_address.get("addr")
         mobile = chosen_address.get("mobile")

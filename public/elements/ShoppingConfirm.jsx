@@ -151,7 +151,7 @@ export default function ShoppingConfirm() {
       name: "shopping_checkout",
       payload: {
         chosen_product: {
-          id: itemId,
+          spuId: itemId,
           sku_id: sku_id,
           shop_id: shopId,
         },
@@ -169,7 +169,7 @@ export default function ShoppingConfirm() {
       name: "shopping_checkout",
       payload: {
         chosen_product: {
-          id: itemId,
+          spuId: itemId,
           sku_id: sku_id,
           shop_id: shopId,
         },
@@ -187,7 +187,7 @@ export default function ShoppingConfirm() {
       name: "shopping_checkout",
       payload: {
          chosen_product: {
-          id: itemId,
+          spuId: itemId,
           sku_id: sku_id,
           shop_id: shopId,
         },
@@ -425,7 +425,7 @@ export default function ShoppingConfirm() {
           name: "shopping_checkout",
           payload: {
             chosen_product: {
-            "id": itemId,
+            "spuId": itemId,
             "sku_id": sku_id,
             "shop_id": shopId
           },
@@ -448,7 +448,7 @@ export default function ShoppingConfirm() {
         name: "shopping_checkout",
         payload: {
           chosen_product: {
-            "id": itemId,
+            "spuId": itemId,
             "sku_id": sku_id,
             "shop_id": shopId
           },
