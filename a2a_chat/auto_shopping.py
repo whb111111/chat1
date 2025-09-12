@@ -127,39 +127,44 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 			chosen = sorted(products, key=lambda p: (p.get("priceFee", float("inf")), -p.get("stock", 0)))[0]
 			explanation = explanation
 		if chosen:
-			logger.info(f"mart_item_adapter chosen_id : {chosen["spuId"]};")
-			spu_id = chosen["spuId"]
-			item_selection = ShoppingMall.mart_item_adapter(str(spu_id))
-			# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
-			# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
-			payload = item_selection
-			
-			cl.user_session.set("last_decision", {
-				"chosen_id": item_selection.get("id"),
-				"analysis": explanation,
-				"raw": decision_json
-			})
-			# Render the ShoppingProduct custom element using item_selection directly
-			# await render_ui("product", payload)
-			await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingProduct", props=payload)]).send()
-			return chosen	
+			try:
+				logger.info(f"mart_item_adapter chosen_id : {chosen["spuId"]};")
+				spu_id = chosen["spuId"]
+				item_selection = ShoppingMall.mart_item_adapter(str(spu_id))
+				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
+				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
+				payload = item_selection
+				chosen["sku_id"] = item_selection.get("skuId", 0)
+				chosen["shop_id"] = item_selection.get("shopId", 0)
+				cl.user_session.set("last_decision", {
+					"chosen_id": item_selection.get("id"),
+					"analysis": explanation,
+					"raw": decision_json if 'decision_json' in locals() else None
+				})
+				# Render the ShoppingProduct custom element using item_selection directly
+				await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingProduct", props=payload)]).send()
+				return chosen
+			except Exception as e:
+				logger.error(f"Decision product build error: {e}")
 	except Exception as e:
 		logger.error(f"auto_llm_decide_and_push error: {e}")
 	return None
 
 #show paysuccess page
-async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
+async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]): 
 	try:
 		props = {"order_confirm_info": {
 					 "Order": order.get("order_id") or "",
-					 "Product": product.get("spuName") or "",
-					 "Price": product.get("priceFee") or "",
+					 "Product": product.get("name") or "",
+					 "Price": product.get("price") or "",
+					 "ImageUrl":product.get("image_url") or "",
 					 "username": order.get("username") or "",
 					 "Address":order.get("address") or "",
+					 "pay_method": cl.user_session.get("PayMethod") or "",
 					 "Mobile": order.get("mobile") or "",
 					}
 			}
-		# await render_ui("order_show", props)
+
 		await cl.Message(content="", elements=[cl.CustomElement(name="OrderShow", props=props)]).send()
 	except Exception as e:
 		  logger.error(f"render_paysuccess_ui error: {e}")
@@ -169,16 +174,15 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 	try:
 		props = {
 			"status": status,
-			"payment_type": "usdc", 
+			"payment_type": cl.user_session.get("PayMethod", ""),	
 			"order_id": order.get("order_id") or "",
 			"username": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
-			"image_url": product.get("mainImgUrl") or "",
-			"name": product.get("spuName") or "",
-			"price": product.get("priceFee") or ""
+			"image_url": product.get("image_url") or "",
+			"name": product.get("name") or "",
+			"price": product.get("price") or ""
 		}
-		# await render_ui("payment", props)
-		await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()    
+		await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)]).send()
 	except Exception as e:
 		  logger.error(f"render_paysuccess_ui error: {e}")
 
@@ -207,13 +211,15 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 			await cl.Message(content="Auto order failed: cannot obtain mall session." ).send()
 			return
 
-		addrid = chosen_address.get("addrid")
-
-		resp = session.create_order(addrid = addrid, product_id=product_id, quantity=1)
+		resp = session.create_order(chosen_product=chosen, chosen_address=chosen_address, token=session.token)
 		if resp.get("status") == "success":
 			order_number = resp["data"][0]
+			price = chosen.get("price")
+			name = chosen.get("name") or chosen.get("title")
+
 			chosen_address['order_id'] = order_number
-			await render_orderinfo_ui(chosen_address, chosen)
+
+			await render_orderinfo_ui(chosen_address, chosen )
 			
 			# Auto-call execute-permit backend to create payment and render payment UI
 			#await auto_payment(user_id,  chosen, chosen_address)
@@ -240,6 +246,11 @@ async def auto_create_order_and_push(user_id: str, chosen: dict[str, Any], chose
 async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chosen_address: dict[str, Any]):
     try:
         logger.info(f"[AutoShoppingPayment] user_id={user_id}")
+        pay_method = cl.user_session.get("PayMethod")
+        if pay_method and pay_method != "usdc":
+            await cl.sleep(3)
+            return True
+
         payment_base = os.getenv("PAYMENT_API_BASE_URL")
         permit_payload_str = redis_client.get("USDC_budget_signature_" + user_id)
         permit_payload = json.loads(permit_payload_str) if permit_payload_str else {}
@@ -279,7 +290,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
             
             logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
           
-            async with httpx.AsyncClient(timeout=120.0) as client:
+            async with httpx.AsyncClient(timeout=300.0) as client:
                 res = await client.post(url, json=payload)
                 
                 if res and res.status_code == 200:
@@ -297,7 +308,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                         logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
                         logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
                         
-                        async with httpx.AsyncClient(timeout=120.0) as transfer_client:
+                        async with httpx.AsyncClient(timeout=300.0) as transfer_client:
                             transfer_res = await transfer_client.post(transfer_url, json=transfer_payload)
                             
                             
@@ -348,7 +359,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
                     error_msg += " and "
                 error_msg += "missing signature"
             return False
-            
+
     except Exception as pe:
         logger.error(f"Auto execute-permit failed: {pe}")
         return False

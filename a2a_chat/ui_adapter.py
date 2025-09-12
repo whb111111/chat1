@@ -48,8 +48,8 @@ LEGACY_TOOL_UI_MAP = {
     "get_agent_by_id": "mart",
     "get_agent_by_name": "mart",
     "obtain_the_actual_product_name_to_search": "text",
-    "shopping_decision_results": "mart",
-    "get_order_list": "order_list",
+    "summarize_and_format_results": "mart",
+    "get_order_list_with_any_conditions": "order_list",
 }
 
 def _detect_ui_hint_from_output(output: Any) -> str | None:
@@ -296,14 +296,35 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
                 item_show_list = []
+                category_ids = []
+                spu_ids = []
                 for item in data:
+                    spu_id = item["spuId"]
                     item_show_list.append({
-                        "id": item["spuId"],
+                        "id": spu_id,
                         "name": item["spuName"],
                         "image_url": item["mainImgUrl"],
                         "price": item["priceFee"],
                     })
-                return "ShoppingCarousel", {"items": item_show_list}
+                    categoryId = item.get("categoryId")
+                    if categoryId and categoryId not in category_ids:
+                        category_ids.append(categoryId)
+                    if spu_id and spu_id not in spu_ids:
+                       spu_ids.append(spu_id)   
+
+                user = cl.user_session.get("user")
+                user_id = ""
+                if user and user.identifier:
+                    user_id = user.identifier
+                    logger.info(f"chosen_spu_ids_spu_ids: {spu_ids}")
+                    redis_client.set("chosen_spu_ids_" + user_id, json.dumps(spu_ids))
+
+                category_props = ShoppingMall.get_category_props(category_ids)
+                logger.info(f"category_props {category_props}")
+
+                props = {"items": item_show_list, "props": category_props, "wallet_address": user_id}
+
+                return "ShoppingCarousel", props
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None
@@ -429,7 +450,7 @@ async def normalize_tool_output(tool_name: str, raw_output: Any, *, user_id: Opt
                         recipient_address_id = arguments["recipient_address_id"]
                         logger.info(f"** Got recipient address id: {recipient_address_id} from arguments")
                         user_address_info = {}
-                        res_user_address_list = shopping_mall.list_user_address()
+                        res_user_address_list = ShoppingMall.list_user_address_v1(wallet_address=user_id, token=shopping_mall.token)
                         if res_user_address_list["status"] == "success":
                             mall_user_address_list = res_user_address_list["data"]
                             for mall_user_address in mall_user_address_list:
@@ -474,6 +495,7 @@ async def render_ui(ui_hint: str, payload: Optional[Dict[str, Any]] = None):
     ui_hint = ui_hint or "text"
     payload = payload or {}
     logger.info(f"Rendering UI with hint: {ui_hint}, payload: {payload}")
+
     try:
         if ui_hint == "carousel":
             await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingCarousel", props=payload)]).send()

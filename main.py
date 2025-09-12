@@ -1,6 +1,8 @@
+import token
 from log import logger
 
 import chainlit as cl
+from chainlit import context
 from chainlit.chat_context import chat_context
 
 from typing import Optional, Dict
@@ -9,8 +11,9 @@ import os
 import json
 from requests.auth import HTTPBasicAuth
 from fastapi import Request, Response
-
+from orderstatusanalyzer import OrderStatusAnalyzer
 import http.cookies
+import time
 
 from service import MyState, tool_call_store, get_graph
 # from helper import MCPConfigHelper
@@ -28,8 +31,8 @@ from urllib.parse import urljoin
 from shopping_mall import ShoppingMall
 from model import Order, Details, Logistics, Track, Receiver
 from a2a_chat.ui_adapter import normalize_tool_output, render_ui
-# from a2a_chat.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
-# from a2a_chat.cl_task_manager import get_or_create_task_list, execute_all_tasks
+from a2a_chat.task_manager import get_task_manager, TaskContext, TASK_PLANNING_TRIGGERS
+from a2a_chat.cl_task_manager import get_or_create_task_list, execute_all_tasks
 
 import json
 from openai import OpenAI
@@ -240,22 +243,61 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
             if isinstance(data, str):
                 data = json.loads(data)
             if isinstance(data, dict):
-                spuId = data["spuId"]
+                spuId = data.get("spuId")
+                if not spuId:
+                    logger.error("No spuId in dict data")
+                    return None, None
                 item_selection = ShoppingMall.item_adapter(spuId)
                 return "ShoppingMart", item_selection
             elif isinstance(data, list):
+                if not data:
+                    logger.error("Empty product list")
+                    return None, None
                 item_show_list = []
+                category_ids =[]
+                spu_ids = []
                 for item in data:
+                    spuId = item.get("spuId")
+                    categoryId = item.get("categoryId")
+                    if not spuId:
+                        logger.warning(f"Item missing spuId: {item}")
+                        continue
+
+                    if categoryId and categoryId not in category_ids:
+                        category_ids.append(categoryId)
+
+                    spu_ids.append(spuId)
+
                     item_show_list.append({
-                        "id": item["spuId"],
-                        "name": item["spuName"],
-                        "image_url": item["mainImgUrl"],
-                        "price": item["priceFee"],
+                        "id": spuId,
+                        "name": item.get("spuName", ""),
+                        "image_url": item.get("mainImgUrl", ""),
+                        "price": item.get("priceFee", ""),
+                        "shopId": item.get("shopId", ""), 
+                        "shopName": item.get("shopName", ""),
+                        "sku_id": item.get("skuId", 0),
+                        "stock": item.get("stock", 0)
                     })
-                return "ShoppingCarousel", {"items": item_show_list}
+
+                user = cl.user_session.get("user")
+                if user and user.identifier:
+                    user_id = user.identifier
+                    logger.info(f"mainchosen_spu_ids_: chosen_spu_ids_{user_id}, spu_ids: {json.dumps(spu_ids)}")
+                    redis_client.set("chosen_spu_ids_" + user_id, json.dumps(spu_ids))
+
+                if not item_show_list:
+                    logger.error("No valid items in product list")
+                    return None, None
+                logger.info(f"categoryIds {category_ids}")
+                category_props = ShoppingMall.get_category_props(category_ids)
+                logger.info(f"category_props {category_props}")
+                props = {"items": item_show_list, "props": category_props, "wallet_address": user_id}
+                logger.info(f"Shopping mall search properties: {props}")
+                return "ShoppingCarousel", props
         except Exception as e:
             logger.error(f"Failed to load search result content: {e}")
     return None, None
+
 
 def resolve_shopping_mall_order_list(wallet_address: str) -> tuple[str, list]:
     try:
@@ -441,9 +483,15 @@ async def on_select_address(action: cl.Action):
 async def on_budget_signed(action: cl.Action):
     """Continue the conversation after EIP-2612 signature in SetBudgetBox."""
     user = cl.user_session.get("user")
+    
 
     payload = (action.payload or {}) if action else {}
     logger.info(f"[BudgetSigned] payload={payload}")
+
+    cl.user_session.set("PayMethod", payload.get("PayMethod"))
+
+    # 保存签名
+    #cl.user_session.set("last_budget_signature", payload)
 
     user_id = user.identifier
 
@@ -471,7 +519,7 @@ async def on_click_show_details(action: cl.Action):
     item_selection = ShoppingMall.mart_item_adapter(id)
     id_index = resolve_shopping_item_id_index(id)
     props = {"id": id, "shopId": item_selection["shopId"], "name": item_selection["name"], "price": item_selection["price"], 
-            "image_url": item_selection["image_url"], "id_index": id_index}
+            "image_url": item_selection["image_url"], "id_index": id_index,"sku_id": item_selection["skuId"]}
  
     user = cl.user_session.get("user")
     wallet_address = user.identifier
@@ -489,22 +537,21 @@ async def on_click_show_details(action: cl.Action):
 @cl.action_callback("shopping_checkout")
 async def on_click_checkout(action: cl.Action):
     logger.info(f"Payload of shopping_checkout: {action.payload}")
+    chosen_product = action.payload["chosen_product"]
+    chosen_address = action.payload["chosen_address"]
     payment_type = action.payload["payment_type"]
-    id = action.payload["id"]
-    addrId = action.payload["addrId"]
-    username = action.payload["username"]
-    address = action.payload["address"]
-    mobile = action.payload["mobile"]
+    id = chosen_product["id"]
+    username = chosen_address["consignee"]
+    address = chosen_address["addr"]
+    mobile = chosen_address["mobile"]
+    token = action.payload.get("token", "")
 
     item_selection =  ShoppingMall.mart_item_adapter(id)
 
     user = cl.user_session.get("user")
     wallet_address = user.identifier
-   
-    product_id = id
-    quantity = 1
-    res_order_mall = ShoppingMall.session_aware(wallet_address=wallet_address
-        ).create_order(addrid=addrId,product_id=product_id, quantity=quantity)
+    
+    res_order_mall = ShoppingMall.create_order(chosen_product, chosen_address, token=token)
     logger.info(f"Response of order in mall: {res_order_mall}")
 
     order_mall_id = None

@@ -18,6 +18,7 @@ import axios from "axios";
 import { withPaymentInterceptor, decodeXPaymentResponse } from "x402-axios";
 import { createWalletClient, custom, publicActions } from "viem";
 import { base } from "viem/chains";
+import { channel } from "diagnostics_channel";
 
 // Make sure you have window.chainlit available for callAction
 // This typically comes from Chainlit's runtime environment
@@ -87,7 +88,7 @@ class X402MetaMaskClient {
 }
 
 export default function ShoppingConfirm() {
-  const { id, image_url, name, price, id_index, wallet_address, mall_account_name } = props;
+  const { id, image_url, name, price, id_index, wallet_address, mall_account_name, sku_id, shopId } = props;
   const [showLoading, setshowLoading] = useState(true)
   const [txtEmail, setEmail] = useState('');
   const [txtPassword, setPassword] = useState('');
@@ -112,10 +113,6 @@ export default function ShoppingConfirm() {
 
   const [addresses, setAddresses] = useState([]);
   const [options, setOptions] = useState([]);
-  const [showPayment, setShowPayment] = useState(false);
-  const [paymentProps, setPaymentProps] = useState({});
-
-  const [qrUrl, setQrUrl] = useState(""); // 新增 qrUrl 状态
 
   function handleEmail(e) {
     setEmail(e.target.value);
@@ -153,127 +150,32 @@ export default function ShoppingConfirm() {
     callAction({
       name: "shopping_checkout",
       payload: {
-        id: itemId,
-        payment_type: "paypal",
-        username: selectedAddressDetails.consignee,
-        address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile
+        chosen_product: {
+          id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+        },
+        chosen_address: selectedAddressDetails,
+        token: localStorage.getItem('TOKEN'),
+        payment_type: "paypal"
       }
     });
   };
-const BASE_MALL_URL = "https://avatar.sr007.com";
-qr_url = "";
-payment_type = "";
 
-  const handleWeChatCheckout = async (event, itemId) => {
+  const handleWeChatCheckout = (event, itemId) => {
     setVisible(false);
     setConfirm(true);
-
-    try {
-
-      payment_type = "wechat";
-      username = selectedAddressDetails.consignee;
-      address= selectedAddressDetails.addr;
-      mobile= selectedAddressDetails.mobile;
-//  const orderidres = await axios.post(
-//         BASE_MALL_URL+"/mall4cloud_user/a/order/get_order_id",
-//         {
-//         },
-//         {
-//           headers: {
-//             "Content-Type": "application/json",
-//             "Authorization": localStorage.getItem('TOKEN')
-//           }
-//         }
-//       );
-
-    //  alert(JSON.stringify(orderidres));
-    //  order_id = orderidres.data.data;
-    // console.log(order_id,'order_idorder_id');
-    order_id = Date.now()+"";
-      const res = await axios.post(
-        "https://sr007.com/checkout/orders/submit",
-        {
-          "order_id": order_id,
-          "item_name": name,
-          "item_price": price,
-          "item_count": 1
-        },
-        {
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
-      );
-      let is_registered = false;
-     
-      // 正确获取二维码链接
-      if (res && res.data.qr_url) {
-        setQrUrl(res.data.qr_url); // 设置 qrUrl 状态
-        setPaymentProps({
-          qr_url: res.data.qr_url,
-          payment_type: "wechat",
-          order_id: order_id,
-          // 其它需要的参数
-        });
-        setShowPayment(true);
-
-        callAction({
-          name: "show_shopping_payment_wx",
-          payload: {
-            id: itemId,
-            payment_type: "wechat",
-            "order_id": order_id,
-            username: selectedAddressDetails.consignee,
-            address: selectedAddressDetails.addr,
-            mobile: selectedAddressDetails.mobile,
-            qr_url: res.data.qr_url,
-            payment_type: "wechat",
-            order_id: order_id
-          }
-    });
-
-
-
- const orderres = await axios.post(
-        "/front/create_order_manual",
-        {
-          "address_name": username,
-          "address": address,
-          "mobile": mobile,
-          "product_id": itemId,
-          "wallet_address": wallet_address,
-          "token": localStorage.getItem('TOKEN'),
-          "orderId": order_id
-        },
-        {
-          headers: {
-            "Content-Type": "application/json"
-          }
-        }
-      );
-
-
-
-      } else {
-        console.log("No QR code returned!");
-      }
-    } catch (err) {
-      console.log("WeChat order failed: " + (err?.message || err));
-    }
-
     callAction({
-      name: "shopping_checkout_wx",
+      name: "shopping_checkout",
       payload: {
-        id: itemId,
-        payment_type: "wechat",
-        "order_id": order_id,
-        username: selectedAddressDetails.consignee,
-        address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile,
-        qr_url: res.data.qr_url,
-        payment_type: "wechat",
-        order_id: order_id,
+        chosen_product: {
+          id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+        },
+        chosen_address: selectedAddressDetails,
+        token: localStorage.getItem('TOKEN'),
+        payment_type: "wechat"
       }
     });
   };
@@ -284,16 +186,19 @@ payment_type = "";
     callAction({
       name: "shopping_checkout",
       payload: {
-        id: itemId,
+         chosen_product: {
+          id: itemId,
+          sku_id: sku_id,
+          shop_id: shopId,
+        },
+        chosen_address: selectedAddressDetails,
         payment_type: "alipay",
-        username: selectedAddressDetails.consignee,
-        address: selectedAddressDetails.addr,
-        mobile: selectedAddressDetails.mobile
+        token: localStorage.getItem('TOKEN')
       }
     });
   };
 
-
+  
   const handleSelect = (itemValue, itemLabel) => {
     setSelectedValue(itemValue);
     setSelectedLabel(itemLabel);
@@ -306,6 +211,7 @@ payment_type = "";
     setErrors({}); // Clear any validation errors
   };
 
+  const BASE_MALL_URL = "https://avatar.sr007.com"
 
   useEffect(() => {
     const check_is_registered = async () => {
@@ -328,7 +234,7 @@ payment_type = "";
           if (token) {
             localStorage.setItem('TOKEN', token)
           }
-          
+
         }
 
 
@@ -518,12 +424,16 @@ payment_type = "";
         callAction({
           name: "shopping_checkout",
           payload: {
-            id: itemId,
+            chosen_product: {
+            "id": itemId,
+            "sku_id": sku_id,
+            "shop_id": shopId
+          },
+          chosen_address: selectedAddressDetails,
             payment_type: "usdc",
             status: "finish",
-            username: selectedAddressDetails.consignee,
-            address: selectedAddressDetails.addr,
-            mobile: selectedAddressDetails.mobile
+            token: localStorage.getItem('TOKEN')
+        
           }
         });
       }
@@ -537,7 +447,13 @@ payment_type = "";
       callAction({
         name: "shopping_checkout",
         payload: {
-          id: itemId,
+          chosen_product: {
+            "id": itemId,
+            "sku_id": sku_id,
+            "shop_id": shopId
+          },
+          chosen_address: selectedAddressDetails,
+          token: localStorage.getItem('TOKEN'),
           payment_type: "usdc",
           status: "failed",
           err_message: "Transaction canceled."
@@ -551,161 +467,161 @@ payment_type = "";
   }
 
   return (
-      <Card className="ShopConfirmCard">
+    <Card className="ShopConfirmCard">
       <CardHeader className='p-0'>
         <CardTitle className='ShopConfirmCardTit p-3'>Please confirm the purchase information</CardTitle>
       </CardHeader>
       {
-         showLoading ? <Loading></Loading> : <>
+        showLoading ? <Loading></Loading> : <>
           {
-        !isRegistered &&
-        (
-          <>
-            <Label className="font-bold" style={{ padding: '20px 0', display: 'inline-block' }}>Please register a account first:</Label>&nbsp;&nbsp;
-            <div style={{}}>
-              <div className="ShopMarkBottomInfo " style={{ paddingBottom: '20px' }} >
-                <Label htmlFor="txtName" className="ShopConfirmLabelText">Email:</Label>&nbsp;
-                <Input id="txtEmail" className={'registInput'} style={{}} value={txtEmail} onChange={handleEmail} required /> {/* Add required attribute */}
-                {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
-              </div>
-              <div className="ShopMarkTopInfo">
-                <div style={{ marginRight: '16px' }}>
-                  <Label htmlFor="txtPassword" className="ShopConfirmLabelText">Password:</Label>&nbsp;
-                  <Input id="txtPassword" style={{}} value={txtPassword} onChange={handlePassword} required /> {/* Add required attribute */}
-                  {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
-
-                </div>
-                <div>
-                  <Label htmlFor="txtRepassword" className="ShopConfirmLabelText">Re-Password:</Label>&nbsp;
-                  <Input id="txtRepassword" style={{}} value={txtRepassword} onChange={handleRepassword} required /> {/* Add required attribute */}
-                  {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} {/* Display error */}
-
-                </div>
-              </div>
-
-            </div>
-            <Button onClick={handleRegister} className='buyButton w-[120px] h-[40px]' style={{ width: '120px', height: '40px', margin: '20px 0' }}>Register</Button>
-          </>
-        )}
-      {isRegistered && (
-        <>
-          <CardContent className='p-0 pt-3'>
-            <div className="shopConfirmShow">
-              <div className='pt-3 '  style={{ margin: '20px 24px 20px 0' }}>
-                <img
-                  src={image_url}
-                  className="w-20 h-auto object-cover " // Adjust size and add float/margin
-                  style={{ margin: '20px 24px 20px 0', width: '124px' }}
-                />
-              </div>
-              <CardDescription>
-                <div className=" ShopConfirmInfos " style={{ paddingTop: '50px' }}>
-                  <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
-                  <div>
-                    <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
+            !isRegistered &&
+            (
+              <>
+                <Label className="font-bold" style={{ padding: '20px 0', display: 'inline-block' }}>Please register a account first:</Label>&nbsp;&nbsp;
+                <div style={{}}>
+                  <div className="ShopMarkBottomInfo " style={{ paddingBottom: '20px' }} >
+                    <Label htmlFor="txtName" className="ShopConfirmLabelText">Email:</Label>&nbsp;
+                    <Input id="txtEmail" className={'registInput'} style={{}} value={txtEmail} onChange={handleEmail} required /> {/* Add required attribute */}
+                    {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
                   </div>
-                  <div>
-                    <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>¥{price}</span>
+                  <div className="ShopMarkTopInfo">
+                    <div style={{ marginRight: '16px' }}>
+                      <Label htmlFor="txtPassword" className="ShopConfirmLabelText">Password:</Label>&nbsp;
+                      <Input id="txtPassword" style={{}} value={txtPassword} onChange={handlePassword} required /> {/* Add required attribute */}
+                      {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
+
+                    </div>
+                    <div>
+                      <Label htmlFor="txtRepassword" className="ShopConfirmLabelText">Re-Password:</Label>&nbsp;
+                      <Input id="txtRepassword" style={{}} value={txtRepassword} onChange={handleRepassword} required /> {/* Add required attribute */}
+                      {errors.repassword && <p className="text-red-500 text-sm mt-1">{errors.repassword}</p>} {/* Display error */}
+
+                    </div>
                   </div>
+
                 </div>
-              </CardDescription>
-            </div>
-
-            <hr style={{ marginBottom: '20px' }} />
-            <CardDescription className='p-0'>
-              {!(isAddNew || isConfirm) && (
-                <div style={{ padding: ' 0' }}>
-                  <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
-                  &nbsp;&nbsp;
-                  <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
-                        {selectedLabel || "Pick up an address"}
-
-                        {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
-                      </Button>
-
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
-                      {/* <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel> */}
-                      {/* <DropdownMenuSeparator /> */}
-
-                      {options.length > 0 ? (
-
-                        <DropdownMenuGroup className='ShopDropContentDom'>
-
-                          {
-                            options.map((option) => (
-                              <DropdownMenuItem
-                                key={option.value}
-                                onSelect={() => handleSelect(option.value, option.label)}
-                                className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
-                              >
-                                {option.label}
-                              </DropdownMenuItem>
-                            ))
-                          }
-
-
-                        </DropdownMenuGroup>
-                      ) : (
-                        <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator className='DropLine' />
-                      <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
-                        <Plus />
-                        Add new
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-
-                  </DropdownMenu>
-                </div>
-              )}
-              {isAddNew && (
-                <>
-                  <div style={{ padding: '0' }}>
-                    <div className="ShopMarkTopInfo">
-                      <div className="mr-3" style={{ marginRight: '16px' }}>
-                        <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
-                        <Input id="txtName" className={{}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
-                        {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
-                      </div>
-
+                <Button onClick={handleRegister} className='buyButton w-[120px] h-[40px]' style={{ width: '120px', height: '40px', margin: '20px 0' }}>Register</Button>
+              </>
+            )}
+          {isRegistered && (
+            <>
+              <CardContent className='p-0 pt-3'>
+                <div className="shopConfirmShow">
+                  <div className='pt-3 ' style={{ margin: '20px 24px 20px 0' }}>
+                    <img
+                      src={image_url}
+                      className="w-20 h-auto object-cover " // Adjust size and add float/margin
+                      style={{ margin: '20px 24px 20px 0', width: '124px' }}
+                    />
+                  </div>
+                  <CardDescription>
+                    <div className=" ShopConfirmInfos " style={{ paddingTop: '50px' }}>
+                      <div>  <Label className="ShopLabelText">Product Name:</Label><span className='ShopLabelValueText'>{name}</span> </div>
                       <div>
-                        <Label htmlFor="txtMobile" className="ShopConfirmLabelText">Mobile Phone:</Label>&nbsp;
-                        <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
-                        {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
-
+                        <Label className="ShopLabelText">Quantity:</Label><span className='ShopLabelValueText'>1</span>
+                      </div>
+                      <div>
+                        <Label className="ShopLabelText">Amount:</Label><span className='ShopLabelValueText ShopLabelValuePriceText' style={{ "color": "var(--shopPrice)", fontSize: '20px' }}>¥{price}</span>
                       </div>
                     </div>
-                    <div className="ShopMarkBottomInfo  " style={{ paddingTop: '20px' }}>
-                      <Label htmlFor="txtAddress" className="ShopConfirmLabelText">Address:</Label>&nbsp;
-                      <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
-                      {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
+                  </CardDescription>
+                </div>
+
+                <hr style={{ marginBottom: '20px' }} />
+                <CardDescription className='p-0'>
+                  {!(isAddNew || isConfirm) && (
+                    <div style={{ padding: ' 0' }}>
+                      <Label className="ShopLabelText">Choose Recipient address or create one:</Label>
+                      &nbsp;&nbsp;
+                      <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" className='ShopMarkSelectLabel px-2 py-1' >
+                            {selectedLabel || "Pick up an address"}
+
+                            {isOpen ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
+                          </Button>
+
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className='ShopConfirmDropdownMenuContent'>
+                          {/* <DropdownMenuLabel>Reserved Addresses</DropdownMenuLabel> */}
+                          {/* <DropdownMenuSeparator /> */}
+
+                          {options.length > 0 ? (
+
+                            <DropdownMenuGroup className='ShopDropContentDom'>
+
+                              {
+                                options.map((option) => (
+                                  <DropdownMenuItem
+                                    key={option.value}
+                                    onSelect={() => handleSelect(option.value, option.label)}
+                                    className={selectedValue === option.value ? "activeItem DropItemMenu " : " DropItemMenu"}
+                                  >
+                                    {option.label}
+                                  </DropdownMenuItem>
+                                ))
+                              }
+
+
+                            </DropdownMenuGroup>
+                          ) : (
+                            <DropdownMenuItem disabled>No addresses available</DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator className='DropLine' />
+                          <DropdownMenuItem onSelect={handleAddNew} className='DropCenter flex items-center center justify-center DropItemMenuAdd' >
+                            <Plus />
+                            Add new
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+
+                      </DropdownMenu>
                     </div>
-                  </div>
+                  )}
+                  {isAddNew && (
+                    <>
+                      <div style={{ padding: '0' }}>
+                        <div className="ShopMarkTopInfo">
+                          <div className="mr-3" style={{ marginRight: '16px' }}>
+                            <Label htmlFor="txtName" className="ShopConfirmLabelText">Name:</Label>&nbsp;
+                            <Input id="txtName" className={{}} value={txtName} onChange={handleName} required /> {/* Add required attribute */}
+                            {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>} {/* Display error */}
+                          </div>
 
-                  <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '20px 0' }}>Save New Address</Button>
-                </>
-              )}
+                          <div>
+                            <Label htmlFor="txtMobile" className="ShopConfirmLabelText">Mobile Phone:</Label>&nbsp;
+                            <Input id="txtMobile" value={txtMobile} onChange={handleMobile} required /> {/* Add required attribute */}
+                            {errors.mobile && <p className="text-red-500 text-sm mt-1">{errors.mobile}</p>} {/* Display error */}
 
-              <br />
-
-              {!isAddNew && (
-                <>
-                  <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
-                  {selectedAddressDetails ? (
-                    <div style={{ padding: '16px 0 20px 0' }}>
-                      <div className="shopRecipientDom">
-                        <div className="userDom">
-                          <span>{selectedAddressDetails.consignee}</span>
-                          <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
+                          </div>
                         </div>
-                        <div className="addressDom">
-                          {selectedAddressDetails.addr}
+                        <div className="ShopMarkBottomInfo  " style={{ paddingTop: '20px' }}>
+                          <Label htmlFor="txtAddress" className="ShopConfirmLabelText">Address:</Label>&nbsp;
+                          <Input id="txtAddress" value={txtAddress} onChange={handleAddress} required /> {/* Add required attribute */}
+                          {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>} {/* Display error */}
                         </div>
                       </div>
-                      {/* <div className="ShopMarkTopInfo">
+
+                      <Button onClick={handleSave} className='buyButton w-[160px] h-[40px]' style={{ width: '160px', height: '40px', margin: '20px 0' }}>Save New Address</Button>
+                    </>
+                  )}
+
+                  <br />
+
+                  {!isAddNew && (
+                    <>
+                      <Label className="ShopLabelValueText   " style={{ padding: '14px 0 0 0' }} >Recipient information:</Label>
+                      {selectedAddressDetails ? (
+                        <div style={{ padding: '16px 0 20px 0' }}>
+                          <div className="shopRecipientDom">
+                            <div className="userDom">
+                              <span>{selectedAddressDetails.consignee}</span>
+                              <span>{truncateNumber(selectedAddressDetails.mobile)}</span>
+                            </div>
+                            <div className="addressDom">
+                              {selectedAddressDetails.addr}
+                            </div>
+                          </div>
+                          {/* <div className="ShopMarkTopInfo">
                         <div className="mr-3" style={{ marginRight: '1rem' }}>
                           <div className="ShopConfirmLabelText ">Name:</div>
                           <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.name}</div>
@@ -721,53 +637,53 @@ payment_type = "";
                         <div className="ShopConfirmLabelText ">Address:</div>
                         <div className="ShopMarkValueShow pl-3">{selectedAddressDetails.desc}</div>
                       </div> */}
-                    </div>
-                  ) : (
-                    <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
+                        </div>
+                      ) : (
+                        <p style={{ padding: '20px 0' }}>No address selected. Please choose one from the dropdown or add a new one.</p>
+                      )}
+                    </>
                   )}
+                </CardDescription>
+
+              </CardContent>
+              {isVisible ? (
+                <>
+                  <hr />
+                  <div className="ShopLabelValueText" style={{ padding: '20px 0' }}>Payment Method</div>
+                </>) : ""}
+
+              {isVisible ? (
+                <>
+                  <CardFooter className=' ShopConfirmFooterDom p-0 '>
+                    <div className=" clickButton payPalButton" onClick={(event) => handlePayPalCheckout(event, id)}>
+                      <img src="public/images/paypal-logo.png" className="mr-1 " />
+                      PayPal
+                    </div>
+                    <div className="clickButton usdcPayButton" onClick={(event) => handleUSDCCheckout(event, id)}>
+                      <img src="public/images/usdc-logo.png" className="mr-1 " />
+                      USDC
+                    </div>
+                    <div className="  clickButton wechatPayButton" onClick={(event) => handleWeChatCheckout(event, id)}>
+                      <img src="public/images/wechat-pay-logo.png" className="mr-1" />
+                      Wechat Pay
+                    </div>
+                    <div className="  clickButton aliPayButton" onClick={(event) => handleAliPayCheckout(event, id)}>
+                      <img src="public/images/alipay-logo.png" className="mr-1 " />
+                      Alipay
+                    </div>
+                  </CardFooter>
                 </>
-              )}
-            </CardDescription>
+              ) : ""}
 
-          </CardContent>
-          {isVisible ? (
-            <>
-              <hr />
-              <div className="ShopLabelValueText" style={{ padding: '20px 0' }}>Payment Method</div>
-            </>) : ""}
-
-          {isVisible ? (
-            <>
-              <CardFooter className=' ShopConfirmFooterDom p-0 '>
-                <div className=" clickButton payPalButton" onClick={(event) => handlePayPalCheckout(event, id)}>
-                  <img src="public/images/paypal-logo.png" className="mr-1 " />
-                  PayPal
-                </div>
-                <div className="clickButton usdcPayButton" onClick={(event) => handleUSDCCheckout(event, id)}>
-                  <img src="public/images/usdc-logo.png" className="mr-1 " />
-                  USDC
-                </div>
-                <div className="  clickButton wechatPayButton" onClick={(event) => handleWeChatCheckout(event, id)}>
-                  <img src="public/images/wechat-pay-logo.png" className="mr-1" />
-                  Wechat Pay
-                </div>
-                <div className="  clickButton aliPayButton" onClick={(event) => handleAliPayCheckout(event, id)}>
-                  <img src="public/images/alipay-logo.png" className="mr-1 " />
-                  Alipay
-                </div>
-              </CardFooter>
+              <div className="ShopMarktestText" >
+                <Info style={{ width: '12px', height: '12px', marginRight: "6px" }} />
+                <div className="text">Important: You are about to make a test payment! You will pay the actual amount but will not receive the goods.</div>
+              </div>
             </>
-          ) : ""}
+          )}
 
-          <div className="ShopMarktestText" >
-            <Info style={{ width: '12px', height: '12px', marginRight: "6px" }} />
-            <div className="text">Important: You are about to make a test payment! You will pay the actual amount but will not receive the goods.</div>
-          </div>
         </>
-      )}
-         
-         </>
       }
-      
+     
     </Card>)
 }

@@ -36,7 +36,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
     if len(tasks) > 0:
         tasks[0].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
-        logger.info(f"product_decision  start")
+        logger.info(f"product_decision  start user_id {user_id} session_id:{session_id} user_query:{user_query} payload:{payload}")
         chosen_product = await product_decision(user_id, session_id, user_query, payload)
         logger.info(f"product_decision  end chosen_product:{chosen_product}")
         tasks[0].status = cl.TaskStatus.DONE
@@ -47,7 +47,7 @@ async def execute_all_tasks(user_id: str, session_id: str, user_query: str, payl
         tasks[1].status = cl.TaskStatus.RUNNING
         await user_task_list.send()
         chosen_address = payload.get("user_select_address_info")
-        logger.info(f"submit_order  start chosen_address:{chosen_address}")
+        logger.info(f"submit_order  start chosen_address:{chosen_address} user_id:{user_id} chosen_product:{chosen_product}")
         order_id = await submit_order(user_id, chosen_product, chosen_address)
         logger.info(f"submit_order  end order_id:{order_id}")
         tasks[1].status = cl.TaskStatus.DONE
