@@ -178,7 +178,6 @@ export default function SelectAddress() {
                 setSigning(false);
                 return;
             }
-
             // --- START: Dynamic Nonce Fetching ---
             // Get current nonce from USDC contract
             const nonceData = await window.ethereum.request({
@@ -191,7 +190,6 @@ export default function SelectAddress() {
             const nonce = parseInt(nonceData, 16);
             console.log('Fetched Nonce:', nonce); // Log fetched nonce
             // --- END: Dynamic Nonce Fetching ---
-
             // 3. Assemble EIP-712 data
             if (!deadlineAt) throw new Error("Please select a deadline");
             const selectedDate = new Date(deadlineAt);
@@ -230,7 +228,6 @@ export default function SelectAddress() {
             const r = signatureStr.slice(0, 66);
             const s = '0x' + signatureStr.slice(66, 130);
             const v = parseInt(signatureStr.slice(130, 132), 16);
-
             // Notify backend (Chainlit callAction) signature completed
             try {
                 const payloadToSend = { signature: signatureStr, owner, spender, value, nonce, deadline, token: usdcAddress, chainId, r, s, v }; // Added r, s, v
@@ -264,6 +261,10 @@ export default function SelectAddress() {
         localStorage.setItem('PayMethod', 'alipay');
     }, []);
     
+    const handlePayMethodSelect = (value, label) => {
+        localStorage.setItem('PayMethod', value)
+    }
+
     const handleConfirm = () => {
         executePermitSignature()
         const addrId = selectAddress?.addrId

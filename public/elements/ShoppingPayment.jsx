@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const { payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url } = props;
+  const { payment_type, qr_url, status, err_message, order_id, name, price, consignee, addr, mobile, image_url } = props;
   const truncateNumber = (number) => {
     if (!number) return '--'
     return `${number.slice(0, 3)}***${number.slice(-4)}`
@@ -118,11 +118,11 @@ export default function ShoppingPayment() {
               <div style={{ padding: '16px 0 20px 0' }}>
                 <div className="shopRecipientDom">
                   <div className="userDom">
-                    <span>{username}</span>
+                    <span>{consignee}</span>
                     <span>{truncateNumber(mobile)}</span>
                   </div>
                   <div className="addressDom">
-                    {address}
+                    {addr}
                   </div>
                 </div>
               </div>
