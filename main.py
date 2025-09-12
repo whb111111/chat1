@@ -570,7 +570,7 @@ async def on_click_checkout(action: cl.Action):
             props = {"payment_type": payment_type, "status": status,
                      "name": item_selection["name"], "price": item_selection["price"], 
                      "image_url": item_selection["image_url"],
-                     "username": username, "address": address, "mobile": mobile}
+                     "consignee": username, "addr": address, "mobile": mobile}
         elif status == "failed":
             err_message = action.payload["err_message"]
             props = {"payment_type": payment_type, "status": status, "err_message": err_message }
@@ -585,7 +585,7 @@ async def on_click_checkout(action: cl.Action):
         props = {"payment_type": payment_type, "status": "init",
                  "name": item_selection["name"], "price": item_selection["price"], 
                  "image_url": item_selection["image_url"], "qr_url": pay_url, 
-                 "username": username, "address": address, "mobile": mobile}
+                 "consignee": username, "addr": address, "mobile": mobile}
         handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
         await handle_0.send()
 
@@ -618,7 +618,7 @@ async def on_click_checkout(action: cl.Action):
             props = {"status": "finish", "order_id": order_mall_id, "payment_type": payment_type,
                     "name": item_selection["name"], "price": item_selection["price"], 
                     "image_url": item_selection["image_url"],
-                    "username": username, "address": address, "mobile": mobile}
+                    "consignee": username, "addr": address, "mobile": mobile}
             logger.info(f"Status: {props["status"]}, Props: {props}")
             handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
             await handle_1.send()
@@ -662,7 +662,7 @@ async def on_click_checkout(action: cl.Action):
                         props = {"status": "finish", "order_id": order_mall_id, "payment_type": payment_type,
                                 "name": item_selection["name"], "price": item_selection["price"], 
                                 "image_url": item_selection["image_url"],
-                                "username": username, "address": address, "mobile": mobile}
+                                "consignee": username, "addr": address, "mobile": mobile}
                         logger.info(f"Status: {props["status"]}, Props: {props}")
                         handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
                         await handle_1.send()
