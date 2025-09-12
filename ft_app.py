@@ -239,31 +239,26 @@ async def get_frontcomp_status(request: Request):
         logger.error(f"Failed to get_frontcomp_status errors: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)
 
-@app.get("/front/search_products_by_props")
+@app.post("/front/search_products_by_props")
 async def search_products_by_props(request: Request):
     try:
         # 优先从 header 获取 wallet_address，如果没有则从 query 参数获取
+        query_data = await request.json()
         wallet_address = request.headers.get("Authorization")
         if not wallet_address:
             return JSONResponse({"error": "wallet_address is required"}, status_code=400)
-        prop = request.query_params.get("prop")
-        if not prop:
-            return JSONResponse({"error": "prop is required"}, status_code=400)
-        
-        value = request.query_params.get("value")
-        if not value:
-            return JSONResponse({"error": "value is required"}, status_code=400)
 
-        choisen_spu_ids = []
-        choisen_spu_ids_str = ""
+        chosen_spu_ids = []
+        chosen_spu_ids_str = ""
         if wallet_address:
-            choisen_spu_ids_str = await redis_client.get("choosen_spu_ids_" + wallet_address)
-            logger.info(f"search_products_by_props choisen_spu_ids_str: {choisen_spu_ids_str}")
-            choisen_spu_ids = json.loads(choisen_spu_ids_str) if choisen_spu_ids_str else []
+            logger.info(f"search_products_by_props wallet_address: chosen_spu_ids_{wallet_address}")
+            chosen_spu_ids_str = await redis_client.get("chosen_spu_ids_" + wallet_address)
+            logger.info(f"search_products_by_props chosen_spu_ids_str: {chosen_spu_ids_str}")
+            chosen_spu_ids = json.loads(chosen_spu_ids_str) if chosen_spu_ids_str else []
 
-        logger.info(f"search_products_by_props:spuids {choisen_spu_ids} prop {prop} value {value}")
-        items = await ShoppingMall.search_products_by_props(choisen_spu_ids, prop, value, field_list=["spuId", "spuName", "mainImgUrl", "priceFee", "props"])
-        logger.info(f"search_products_by_props choisen_spu_ids_str: {choisen_spu_ids_str}")
+        logger.info(f"search_products_by_props: spu_ids {chosen_spu_ids} query_data {query_data}")
+        items = await ShoppingMall.search_products_by_props(chosen_spu_ids, query_data, field_list=["spuId", "spuName", "mainImgUrl", "priceFee", "props"])
+        logger.info(f"search_products_by_props chosen_spu_ids_str: {chosen_spu_ids_str}")
         result_items = []
 
         for item in items:
@@ -281,7 +276,7 @@ async def search_products_by_props(request: Request):
 
         return JSONResponse(result)
     except Exception as e:
-        logger.error(f"Failed to get_frontcomp_status errors: {e}")
+        logger.error(f"Failed to search_products_by_props errors: {e}")
         return JSONResponse({"error": str(e)}, status_code=500)    
 
 mount_chainlit(app=app, target="main.py", path="/")

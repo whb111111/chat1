@@ -282,7 +282,8 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 user = cl.user_session.get("user")
                 if user and user.identifier:
                     user_id = user.identifier
-                    redis_client.set("choosen_spu_ids_" + user_id, json.dumps(spu_ids))
+                    logger.info(f"mainchosen_spu_ids_: chosen_spu_ids_{user_id}, spu_ids: {json.dumps(spu_ids)}")
+                    redis_client.set("chosen_spu_ids_" + user_id, json.dumps(spu_ids))
 
                 if not item_show_list:
                     logger.error("No valid items in product list")
@@ -418,12 +419,21 @@ async def start(m: cl.Message):
      # 保存当前用户的问题，待签名完成后继续
     cl.user_session.set("pending_buy_question", question)
     # 新增：如果用户输入包含buy关键字，显示预算组件
-    if "buy" in question.lower() or "买" in question:
+    if is_shopping_intent(question):
         user_memories["wallet_address"] = user_id
         await shopping(user_id)
         return
     await continue_chat()
-         
+
+SHOPPING_KEYWORDS = [
+    "buy", "购买", "买", "下单", "shopping", "shop", "purchase", "购", "订购", "我要买", "我要下单","颜色" ,"尺寸","规格","型号","款式","风格","材质","品牌","价格","优惠","折扣","促销","活动","包邮","小号","中号","大号","加大","加厚","儿童","成人","男士","女士","女款","男款","新款","限量","经典","时尚","潮流","复古","简约","商务","休闲","运动","户外","旅行","办公","电子产品","数码产品","手机配件","智能设备"
+]
+
+def is_shopping_intent(question: str) -> bool:
+    q = question.lower()
+    return any(keyword in q for keyword in SHOPPING_KEYWORDS)
+
+
 async def manual_shopping():
 
     question = cl.user_session.get("pending_buy_question")
@@ -642,8 +652,6 @@ async def on_budget_signed(action: cl.Action):
     except Exception as e:
         logger.error(f"Failed to save budget signature to Redis: {e}")
         # Handle error appropriately
-    
-
 
 
 @cl.action_callback("shopping_carousel")
@@ -832,80 +840,6 @@ async def on_click_checkout(action: cl.Action):
     except Exception as e:
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code: {e}")
-
-
-@cl.action_callback("show_shopping_payment_wx")
-async def on_click_checkout_wx(action: cl.Action):
-   payment_type = action.payload["payment_type"]
-
-   logger.info(f"Payload of shopping_checkout: {action.payload}")
-   payment_type = action.payload["payment_type"]
-   username = action.payload["username"]   
-   address = action.payload["address"]
-   mobile = action.payload["mobile"]
-
-   props = {"payment_type": payment_type, "qr_url": action.payload["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
-   handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
-   await handle_0.send()
-
-@cl.action_callback("shopping_checkout_wx")
-async def on_click_checkout_wx(action: cl.Action):
-   payment_type = action.payload["payment_type"]
-   pay_prefix_url = "https://sr007.com"
-   logger.info(f"Payload of shopping_checkout: {action.payload}")
-   payment_type = action.payload["payment_type"]
-   id = action.payload["id"]
-   username = action.payload["username"]   
-   address = action.payload["address"]
-   mobile = action.payload["mobile"]
-   order_id = action.payload["order_id"]
-
-   item_selection =  ShoppingMall.mart_item_adapter(id)
-
-   user = cl.user_session.get("user")
-   wallet_address = user.identifier
-   mall_address_name = f"{username.lower()}"
-   mall_address = address
-   mall_mobile = mobile
-   product_id = id
-   quantity = 1
-   retries = 60   
-   handle_1 = cl.Message(content="")
-   while retries > 0:
-        if payment_type == "alipay":
-            res_pay = requests.get(f"{pay_prefix_url}/alipay/get_order_payment/{order_id}")
-        else:
-            res_pay = requests.get(f"{pay_prefix_url}/get_order_payment/{order_id}")
-        if res_pay and res_pay.ok:
-            data_pay = res_pay.json()
-            payment_status = data_pay["payment_status"]
-            logger.info(f"Payment status: {payment_status}")
-            if payment_status == "SUCCESS":
-                ShoppingMall.session_aware(wallet_address=wallet_address).update_order(order_id=order_id)
-                props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
-                        "name": item_selection["name"], "price": item_selection["price"], 
-                        "image_url": item_selection["image_url"],
-                        "username": username, "address": address, "mobile": mobile}
-                logger.info(f"Status: {props["status"]}, Props: {props}")
-                handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
-                await handle_1.send()
-                break
-            elif payment_status == "FAILED":
-                props = {"status": "failed"}
-                logger.info(f"Status: {props["status"]}, Props: {props}")
-                handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
-                await handle_1.send()
-                break
-        else:
-            props = {"status": "failed"}
-            logger.info(f"Status: {props["status"]}, Props: {props}")
-            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
-            await handle_1.send()
-            break
-        await asyncio.sleep(2)
-        retries -= 1
-        logger.info(f"Wait for {retries} time(s)")
-
 
 
 @cl.action_callback("shopping_mode_change")
