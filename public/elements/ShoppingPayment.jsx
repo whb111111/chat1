@@ -8,7 +8,7 @@ import { ChevronRight } from 'lucide-react';
 
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
-  const { payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url } = props;
+  const { payment_type, qr_url, status, err_message, order_id, name, price, consignee, addr, mobile, image_url } = props;
   const truncateNumber = (number) => {
     if (!number) return '--'
     return `${number.slice(0, 3)}***${number.slice(-4)}`
@@ -121,9 +121,9 @@ export default function ShoppingPayment() {
               <div className="flex-1 flex justify-between ">
                 <AddressIcon className="mr-[6px] text-[var(--AddressTextColor1)]"></AddressIcon>
                 <div className="flex-1  ">
-                  <p className="addressText"> {address}</p>
+                  <p className="addressText"> {addr}</p>
                   <div className="flex addressText1">
-                    <p className="mr-[24px]">{username}</p>
+                    <p className="mr-[24px]">{consignee}</p>
                     <p className="">{truncateNumber(mobile)}</p>
                   </div>
                 </div>
