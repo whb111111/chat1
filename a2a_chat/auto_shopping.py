@@ -134,6 +134,9 @@ STRICT: Exactly one [[DECISION]] line; never request clarification; never wrap o
 				# ShoppingMall.mart_item_adapter returns a dict shaped for the ShoppingProduct component
 				# (keys: id, name, brand, price, image_url, shop, specs, description ...), so we can reuse it
 				payload = item_selection
+				chosen["name"] = item_selection.get("name", 0)
+				chosen["price"] = item_selection.get("price", 0)
+				chosen["image_url"] = item_selection.get("image_url", "")
 				chosen["sku_id"] = item_selection.get("skuId", 0)
 				chosen["shop_id"] = item_selection.get("shopId", 0)
 				cl.user_session.set("last_decision", {
