@@ -354,7 +354,6 @@ class ShoppingMall:
         count = chosen_product.get("count", 1)
         shop_id = chosen_product.get("shop_id", 0)
         token = token if token else self.token
-        wallet_address = cl.user_session.get("user").identifier
         logger.info(f"=== create_order: addrId={addrId}, address_name={address_name}, address={address}, mobile={mobile}, product_id={product_id}, sku_id={sku_id}, shop_id={shop_id}, token={token}")
         #resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
 
