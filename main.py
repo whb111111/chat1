@@ -532,7 +532,8 @@ async def on_click_show_details(action: cl.Action):
     mall_account_name = ""
     if mall_account_session:
        mall_account_name = mall_account_session["username"]
-    
+       cl.user_session.set("user_register_user_info", mall_account_session)
+
     props["mall_account_name"] = mall_account_name
     logger.info(f"Props of shopping_confirm: {props}")
     await cl.Message(content="", elements=[cl.CustomElement(name="ShoppingConfirm", props=props)]).send()        
@@ -695,77 +696,6 @@ async def on_click_checkout(action: cl.Action):
         await cl.Message(content="Failed to get QR code.").send()
         logger.error(f"Failed to get QR code: {e}")
 
-@cl.action_callback("show_shopping_payment_wx")
-async def on_click_checkout_wx(action: cl.Action):
-   payment_type = action.payload["payment_type"]
-
-   logger.info(f"Payload of shopping_checkout: {action.payload}")
-   payment_type = action.payload["payment_type"]
-   username = action.payload["username"]   
-   address = action.payload["address"]
-   mobile = action.payload["mobile"]
-
-   props = {"payment_type": payment_type, "qr_url": action.payload["qr_url"], "status": "init", "username": username, "address": address, "mobile": mobile}
-   handle_0 = cl.Message(content="", elements=[cl.CustomElement(name="ShoppingPayment", props=props)])
-   await handle_0.send()
-
-@cl.action_callback("shopping_checkout_wx")
-async def on_click_checkout_wx(action: cl.Action):
-   payment_type = action.payload["payment_type"]
-   pay_prefix_url = "https://sr007.com"
-   logger.info(f"Payload of shopping_checkout: {action.payload}")
-   payment_type = action.payload["payment_type"]
-   id = action.payload["id"]
-   username = action.payload["username"]   
-   address = action.payload["address"]
-   mobile = action.payload["mobile"]
-   order_id = action.payload["order_id"]
-
-   item_selection =  ShoppingMall.mart_item_adapter(id)
-
-   user = cl.user_session.get("user")
-   wallet_address = user.identifier
-   mall_address_name = f"{username.lower()}"
-   mall_address = address
-   mall_mobile = mobile
-   product_id = id
-   quantity = 1
-   retries = 60   
-   handle_1 = cl.Message(content="")
-   while retries > 0:
-        if payment_type == "alipay":
-            res_pay = requests.get(f"{pay_prefix_url}/alipay/get_order_payment/{order_id}")
-        else:
-            res_pay = requests.get(f"{pay_prefix_url}/get_order_payment/{order_id}")
-        if res_pay and res_pay.ok:
-            data_pay = res_pay.json()
-            payment_status = data_pay["payment_status"]
-            logger.info(f"Payment status: {payment_status}")
-            if payment_status == "SUCCESS":
-                ShoppingMall.session_aware(wallet_address=wallet_address).update_order(order_id=order_id)
-                props = {"status": "finish", "order_id": order_id, "payment_type": payment_type,
-                        "name": item_selection["name"], "price": item_selection["price"], 
-                        "image_url": item_selection["image_url"],
-                        "username": username, "address": address, "mobile": mobile}
-                logger.info(f"Status: {props["status"]}, Props: {props}")
-                handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
-                await handle_1.send()
-                break
-            elif payment_status == "FAILED":
-                props = {"status": "failed"}
-                logger.info(f"Status: {props["status"]}, Props: {props}")
-                handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
-                await handle_1.send()
-                break
-        else:
-            props = {"status": "failed"}
-            logger.info(f"Status: {props["status"]}, Props: {props}")
-            handle_1.elements = [cl.CustomElement(name="ShoppingPayment", props=props)]
-            await handle_1.send()
-            break
-        await asyncio.sleep(2)
-        retries -= 1
-        logger.info(f"Wait for {retries} time(s)")
 
 
 @cl.action_callback("shopping_mode_change")
