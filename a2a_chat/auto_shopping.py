@@ -21,8 +21,6 @@ import chainlit as cl  # type: ignore
 from shopping_mall import ShoppingMall  # type: ignore
 import redis
 from .ui_adapter import render_ui
-import asyncio
-import httpx
 
 DECISION_MODEL_NAME = os.getenv("MODEL_NAME")
 DECISION_MODEL_BASE_URL = os.getenv("MODEL_BASE_URL")
@@ -443,7 +441,7 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
 
 
 async def call_transfer_from(payment_base: str, owner: str, value: str, network: str) -> bool:
-    """调用 transferFrom API"""
+    """调用 transferFrom API（异步提交，轮询结果）"""
     try:
         transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from")
         transfer_payload = {
@@ -460,8 +458,54 @@ async def call_transfer_from(payment_base: str, owner: str, value: str, network:
             
             if transfer_res and transfer_res.status_code == 200:
                 transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
-                logger.info(f"[AutoShoppingPayment] TransferFrom success: {transfer_data}")
-                return True
+                logger.info(f"[AutoShoppingPayment] TransferFrom response: {transfer_data}")
+                
+                # 检查是否需要轮询
+                if transfer_data.get("polling_required", False):
+                    tx_hash = transfer_data.get("txHash")
+                    if tx_hash:
+                        logger.info(f"[AutoShoppingPayment] TransferFrom transaction submitted, txHash: {tx_hash}")
+                        
+                        # 轮询交易状态
+                        max_attempts = 30  # 最多轮询30次
+                        poll_interval = 10  # 每2秒轮询一次
+                        
+                        for attempt in range(max_attempts):
+                            await asyncio.sleep(poll_interval)
+                            
+                            # 查询交易状态
+                            status_url = urljoin(payment_base, f"/api/v1/permit/transaction-status/{tx_hash}")
+                            try:
+                                status_res = await transfer_client.get(status_url)
+                                if status_res and status_res.status_code == 200:
+                                    status_data = status_res.json()
+                                    logger.info(f"[AutoShoppingPayment] TransferFrom transaction status (attempt {attempt + 1}): {status_data}")
+                                    
+                                    if status_data.get("status") == "confirmed":
+                                        logger.info(f"[AutoShoppingPayment] TransferFrom transaction confirmed: {tx_hash}")
+                                        return True
+                                        
+                                    elif status_data.get("status") == "failed":
+                                        logger.error(f"[AutoShoppingPayment] TransferFrom transaction failed: {tx_hash}")
+                                        return False
+                                    
+                                    # 如果状态还是 pending，继续轮询
+                                else:
+                                    logger.warning(f"[AutoShoppingPayment] Failed to get TransferFrom transaction status: {status_res.status_code if status_res else 'No response'}")
+                                    
+                            except Exception as status_error:
+                                logger.warning(f"[AutoShoppingPayment] Error checking TransferFrom transaction status: {status_error}")
+                        
+                        # 轮询超时
+                        logger.error(f"[AutoShoppingPayment] TransferFrom transaction polling timeout: {tx_hash}")
+                        return False
+                    else:
+                        logger.error(f"[AutoShoppingPayment] No txHash in TransferFrom response: {transfer_data}")
+                        return False
+                else:
+                    # 如果不需要轮询，直接返回成功
+                    logger.info(f"[AutoShoppingPayment] TransferFrom completed without polling: {transfer_data}")
+                    return True
             else:
                 status_code = transfer_res.status_code if transfer_res else "No response"
                 transfer_error_msg = f"TransferFrom service failed: HTTP {status_code}"
