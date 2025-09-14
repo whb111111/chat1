@@ -9,6 +9,8 @@ from typing import Any
 import os
 import json
 import requests
+import asyncio
+import httpx
 from urllib.parse import urljoin
 
 from langchain_openai import OpenAI
@@ -356,51 +358,60 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
             
             logger.info(f"[AutoShoppingPayment] Request Payload={json.dumps(payload)}")
           
-            async with httpx.AsyncClient(timeout=300.0) as client:
+            async with httpx.AsyncClient(timeout=30.0) as client:
                 res = await client.post(url, json=payload)
                 
                 if res and res.status_code == 200:
                     data = res.json() if "application/json" in res.headers.get("content-type", "") else {"text": res.text}
+                    logger.info(f"[AutoShoppingPayment] Execute permit response: {data}")
                     
-                    # --- START: Auto-call transferFrom ---
-                    try:
-                        transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from")
-                        transfer_payload = {
-                            "owner": str(owner) if owner is not None else "",
-                            "amount": str(value) if value is not None else "",
-                            "network": str(network) if network is not None else "",
-                        }
-                        
-                        logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
-                        logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
-                        
-                        async with httpx.AsyncClient(timeout=300.0) as transfer_client:
-                            transfer_res = await transfer_client.post(transfer_url, json=transfer_payload)
+                    # 检查是否需要轮询
+                    if data.get("polling_required", False):
+                        tx_hash = data.get("txHash")
+                        if tx_hash:
+                            logger.info(f"[AutoShoppingPayment] Transaction submitted, txHash: {tx_hash}")
                             
+                            # 轮询交易状态
+                            max_attempts = 30  # 最多轮询30次
+                            poll_interval = 10  # 每2秒轮询一次
                             
-                            if transfer_res and transfer_res.status_code == 200:
-                                transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
-                                logger.info(f"transfer_data={transfer_data}")
-                                return True
-                            else:
-                                status_code = transfer_res.status_code if transfer_res else "No response"
-                                transfer_error_msg = f"TransferFrom service failed: HTTP {status_code}"
+                            for attempt in range(max_attempts):
+                                await asyncio.sleep(poll_interval)
                                 
-                                if transfer_res and "application/json" in transfer_res.headers.get("content-type", ""):
-                                    try:
-                                        transfer_error_data = transfer_res.json()
-                                        transfer_error_msg += f" - Details: {json.dumps(transfer_error_data)}"
-                                    except Exception:
-                                        transfer_error_msg += f" - Response text: {transfer_res.text}"
-                                elif transfer_res:
-                                    transfer_error_msg += f" - Response text: {transfer_res.text}"
-                                
-                                logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
-                                return False
-                    except Exception as tf_pe:
-                        logger.error(f"Auto transferFrom failed: {tf_pe}")
-                        return False
-                    # --- END: Auto-call transferFrom ---
+                                # 查询交易状态
+                                status_url = urljoin(payment_base, f"/api/v1/permit/transaction-status/{tx_hash}")
+                                try:
+                                    status_res = await client.get(status_url)
+                                    if status_res and status_res.status_code == 200:
+                                        status_data = status_res.json()
+                                        logger.info(f"[AutoShoppingPayment] Transaction status (attempt {attempt + 1}): {status_data}")
+                                        
+                                        if status_data.get("status") == "confirmed":
+                                            logger.info(f"[AutoShoppingPayment] Transaction confirmed: {tx_hash}")
+                                            
+                                            # 交易确认后调用 transferFrom
+                                            return await call_transfer_from(payment_base, owner, value, network)
+                                            
+                                        elif status_data.get("status") == "failed":
+                                            logger.error(f"[AutoShoppingPayment] Transaction failed: {tx_hash}")
+                                            return False
+                                        
+                                        # 如果状态还是 pending，继续轮询
+                                    else:
+                                        logger.warning(f"[AutoShoppingPayment] Failed to get transaction status: {status_res.status_code if status_res else 'No response'}")
+                                        
+                                except Exception as status_error:
+                                    logger.warning(f"[AutoShoppingPayment] Error checking transaction status: {status_error}")
+                            
+                            # 轮询超时
+                            logger.error(f"[AutoShoppingPayment] Transaction polling timeout: {tx_hash}")
+                            return False
+                        else:
+                            logger.error(f"[AutoShoppingPayment] No txHash in response: {data}")
+                            return False
+                    else:
+                        # 如果不需要轮询，直接调用 transferFrom
+                        return await call_transfer_from(payment_base, owner, value, network)
                 else:
                     status_code = res.status_code if res else "No response"
                     error_msg = f"Payment service failed: HTTP {status_code}"
@@ -428,4 +439,45 @@ async def auto_payment(user_id: str, order_id: str, chosen: dict[str, Any], chos
 
     except Exception as pe:
         logger.error(f"Auto execute-permit failed: {pe}")
+        return False
+
+
+async def call_transfer_from(payment_base: str, owner: str, value: str, network: str) -> bool:
+    """调用 transferFrom API"""
+    try:
+        transfer_url = urljoin(payment_base, "/api/v1/permit/transfer-from")
+        transfer_payload = {
+            "owner": str(owner) if owner is not None else "",
+            "amount": str(value) if value is not None else "",
+            "network": str(network) if network is not None else "",
+        }
+        
+        logger.info(f"[AutoShoppingPayment] TransferFrom URL={transfer_url}")
+        logger.info(f"[AutoShoppingPayment] TransferFrom Payload={json.dumps(transfer_payload)}")
+        
+        async with httpx.AsyncClient(timeout=30.0) as transfer_client:
+            transfer_res = await transfer_client.post(transfer_url, json=transfer_payload)
+            
+            if transfer_res and transfer_res.status_code == 200:
+                transfer_data = transfer_res.json() if "application/json" in transfer_res.headers.get("content-type", "") else {"text": transfer_res.text}
+                logger.info(f"[AutoShoppingPayment] TransferFrom success: {transfer_data}")
+                return True
+            else:
+                status_code = transfer_res.status_code if transfer_res else "No response"
+                transfer_error_msg = f"TransferFrom service failed: HTTP {status_code}"
+                
+                if transfer_res and "application/json" in transfer_res.headers.get("content-type", ""):
+                    try:
+                        transfer_error_data = transfer_res.json()
+                        transfer_error_msg += f" - Details: {json.dumps(transfer_error_data)}"
+                    except Exception:
+                        transfer_error_msg += f" - Response text: {transfer_res.text}"
+                elif transfer_res:
+                    transfer_error_msg += f" - Response text: {transfer_res.text}"
+                
+                logger.error(f"[AutoShoppingPayment] {transfer_error_msg}")
+                return False
+                
+    except Exception as tf_pe:
+        logger.error(f"Auto transferFrom failed: {tf_pe}")
         return False
