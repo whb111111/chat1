@@ -271,7 +271,6 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                     item_show_list.append({
                         "id": spuId,
                         "name": item.get("spuName", ""),
-                        "model": item.get("model", ""),
                         "image_url": item.get("mainImgUrl", ""),
                         "price": item.get("priceFee", ""),
                         "shopId": item.get("shopId", ""), 
