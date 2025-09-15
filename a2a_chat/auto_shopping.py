@@ -244,7 +244,7 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 			"order_id": order.get("order_id") or "",
 			"consignee": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
-			"addr": order.get("addr") or "",
+			"addr": order.get("address") or "",
 			"image_url": product.get("image_url") or "",
 			"name": product.get("name") or "",
 			"price": product.get("price") or ""

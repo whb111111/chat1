@@ -44,7 +44,7 @@ class ShoppingMall:
             item_info["shopId"] = payload["shopId"]
             item_info["brand"] = payload["brandName"]
             item_info["name"] = payload["spuName"]
-            item_info["model"] = payload["model"]
+            item_info["model"] = ''
             item_info["description"] = payload["spuName"]
             item_info["type"] = payload["brandName"]
             item_info["price"] = payload["priceFee"]
@@ -86,7 +86,7 @@ class ShoppingMall:
     def get_product_full_properties(cls, categoryId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/category_attr_index2/_search?q=category_id:{categoryId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/category_attr_index_v1/_search?q=category_id:{categoryId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
@@ -175,6 +175,7 @@ class ShoppingMall:
 
     @classmethod
     def _handle_request(cls, name: str, method: str, url_path: str, payload: dict[str, Any] = None, token: str = None, content_type: str = "application/json") -> dict[str, Any] | RuntimeError:
+        start_time =  time.time()
         request_url = urljoin(cls.base_url, url_path)
         headers = {"Content-Type": content_type}
         if token:
@@ -189,6 +190,9 @@ class ShoppingMall:
                 resp = requests.post(url=request_url, data=payload, headers=headers)
             elif content_type == "application/json":
                 resp = requests.post(url=request_url, json=payload, headers=headers)
+        end_time = time.time()
+        enumerated_time = end_time - start_time
+        logger.info(f"1111Request {url_path} took {enumerated_time:.2f} seconds)")       
         res = {}
         if resp.ok:
             raw_content = resp.content.decode("utf-8")
@@ -306,7 +310,6 @@ class ShoppingMall:
                 if session:
                     username = session["username"]
                     payload = {"user_id": user_id, "username": username, "token": token}
-                    key = f"{cls.prefix}{wallet_address}"
                     redis_client.set(key, json.dumps(payload))
                     logger.info(f"=== Got user_id: {user_id}, username: {username}, token: {token} for session aware.")
                     return session
@@ -342,7 +345,6 @@ class ShoppingMall:
     def list_user_address_v1(cls, wallet_address: str, token: str) -> list[dict[str, Any]]:
         # 先查用户信息
         user_info = cls.get_account_session(wallet_address)
-        cl.user_session.set("user_register_user_info", user_info)
         if not user_info or not user_info.get("user_id"):
             logger.error(f"Cannot get user_id for wallet_address: {wallet_address}")
             return []
@@ -358,33 +360,26 @@ class ShoppingMall:
     
     @classmethod
     def create_order(self, chosen_product: dict[str, Any], chosen_address: dict[str, Any], token: str) -> dict[str, Any]:
-        logger.info(f"=== create_order: chosen_product={chosen_product}, chosen_address={chosen_address}, token={token}")
         addrId = chosen_address.get("addrId")
         address_name = chosen_address.get("consignee")
         address = chosen_address.get("addr")
         mobile = chosen_address.get("mobile")
-        product_id = chosen_product.get("spuId")
+        product_id = chosen_product.get("id")
         sku_id = chosen_product.get("sku_id", 0)
         count = chosen_product.get("count", 1)
         shop_id = chosen_product.get("shop_id", 0)
         token = token if token else self.token
+        wallet_address = cl.user_session.get("user").identifier
         logger.info(f"=== create_order: addrId={addrId}, address_name={address_name}, address={address}, mobile={mobile}, product_id={product_id}, sku_id={sku_id}, shop_id={shop_id}, token={token}")
         #resp_spu = ShoppingMall._handle_request(name="prod_info", method="get", url_path="/mall4cloud_product/ua/spu/prod_info?spuId=" + str(product_id))
 
         #logger.info(f"=== resp_spu: {resp_spu}")
-        user_register_info = cl.user_session.get("user_register_user_info") 
-        logger.info(f"=== create_order: user_register_info={user_register_info}")
-        userId = None
-        if user_register_info and isinstance(user_register_info, dict):
-            userId = user_register_info.get("user_id")
+        userId = cl.user_session.get("user_register_user_info").get("userId")
         if not userId or not token:
-            user = cl.user_session.get("user")
-            if user and hasattr(user, "identifier"):
-                res = ShoppingMall.user_exists(user.identifier)
-                if res and res.get("status") == "success" and res.get("data"):
-                    user_data = res["data"]
-                    userId = user_data.get("id") or user_data.get("userId")
-                    token = user_data.get("token")
+             user = cl.user_session.get("user")
+             res = ShoppingMall.user_exists(user.identifier)
+             userId = res["data"]["id"] or res["data"]["userId"]
+             token = res["data"]["token"]
             
         payload = {
             "shopCartItem":{
@@ -397,7 +392,6 @@ class ShoppingMall:
             "dvyType": 1, 
             "addrId": addrId
         }
-        logger.info(f"create_order payload: {payload}")
         return ShoppingMall._handle_request(name="create_order", method="post", url_path="/mall4cloud_order/a/order/ua/confirm_submit", 
             payload=payload, content_type="application/json", token=token)
     
