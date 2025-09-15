@@ -161,8 +161,8 @@ async def render_orderinfo_ui(order: dict[str, Any], product: dict[str, Any]):
 					 "Product": product.get("name") or "",
 					 "Price": product.get("price") or "",
 					 "ImageUrl":product.get("image_url") or "",
-					 "consignee": order.get("consignee") or "",
-					 "addr":order.get("addr") or "",
+					 "consignee": order.get("username") or "",
+					 "addr":order.get("address") or "",
 					 "pay_method": cl.user_session.get("PayMethod") or "",
 					 "Mobile": order.get("mobile") or "",
 					}
@@ -179,9 +179,9 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 			"status": status,
 			"payment_type": cl.user_session.get("PayMethod", ""),	
 			"order_id": order.get("order_id") or "",
-			"consignee": order.get("consignee") or "",
+			"consignee": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
-            "addr":order.get("addr") or "",
+            "addr":order.get("address") or "",
 			"image_url": product.get("image_url") or "",
 			"name": product.get("name") or "",
 			"price": product.get("price") or ""
