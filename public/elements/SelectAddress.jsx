@@ -77,12 +77,6 @@ export default function SelectAddress() {
     const { token, wallet_address } = props;
     const [selectAddress, setselectAddress] = useState()
     const [currentView, setCurrentView] = useState('main');
-    useEffect(() => {
-        console.log(selectAddress, 'selectAddressselectAddressselectAddress');
-        return () => {
-        }
-    }, [selectAddress])
-
     //budget
     const [budget, setBudget] = useState("");
     // Use a datetime-local input for absolute expiry time
