@@ -75,7 +75,6 @@ async function switchToSepolia(ethereum) {
 
 export default function SelectAddress() {
     const { token, wallet_address } = props;
-    console.log(props, 'propsss');
     const [selectAddress, setselectAddress] = useState()
     const [currentView, setCurrentView] = useState('main');
     useEffect(() => {
@@ -331,7 +330,6 @@ export default function SelectAddress() {
                         <div className="w-[245px] flex-[1]">
                             <span>Set Budget</span>
                             <Input
-                                type="number"
                                 value={budget}
                                 onChange={e => setBudget(e.target.value)}
                                 className="w-[375px] h-[40px]"
