@@ -74,10 +74,10 @@ def _detect_ui_hint_from_output(output: Any) -> str | None:
     return None
 
 es_base_url = os.getenv("MALL_ES_BASE_URL")
-threshold = 0.35
+threshold = 15
 
 async def query_products(keyword: str, field_list: Optional[list[str]] = None):
-    url = f"{es_base_url}/product/_search"
+    url = f"{es_base_url}/products_full_index_v1/_search"
     params = {"q": keyword}
 
     try:
@@ -303,8 +303,13 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                     item_show_list.append({
                         "id": spu_id,
                         "name": item["spuName"],
+                        "model": item.get("model", ""),
                         "image_url": item["mainImgUrl"],
                         "price": item["priceFee"],
+                        "shopId": item.get("shopId", ""), 
+                        "shopName": item.get("shopName", ""),
+                        "sku_id": item.get("skuId", 0),
+                        "stock": item.get("stock", 0)
                     })
                     categoryId = item.get("categoryId")
                     if categoryId and categoryId not in category_ids:

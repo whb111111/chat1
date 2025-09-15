@@ -80,8 +80,8 @@
         },
         "messages": {
             "status": {
-                "using": "Executing",
-                "used": "Executed"
+                "using": "Using",
+                "used": "Used"
             },
             "actions": {
                 "copy": {
