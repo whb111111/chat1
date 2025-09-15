@@ -54,13 +54,26 @@ class ShoppingMall:
             item_info["stock"] = payload["skus"][0]["stock"] if "skus" in payload and len(payload["skus"]) > 0 else 0
             item_info["categoryId"] = payload["categoryId"] if "categoryId" in payload else None
             item_info["categoryName"] = payload["categoryName"] if "categoryName" in payload else None    
-            logger.info(f"item_attr_list sellingPoint: {payload['sellingPoint']}")
-            item_attr_list =  json.loads(payload['sellingPoint'])
+            logger.info(f"item_attr_list props: {payload['props']}")
+            item_attr_list = payload['props']
             specs = {}
-            for item_attr in item_attr_list:
-                key = item_attr["code"]
-                val = item_attr["value"]
-                specs[key] = val
+
+            # 如果是 dict（如 {'颜色': ['红', '蓝'], ...}），转为 name-value 结构
+            if isinstance(item_attr_list, dict):
+                for key, values in item_attr_list.items():
+                    # values 可能是列表或单个值
+                    if isinstance(values, list):
+                        specs[key] = ", ".join(str(v) for v in values)
+                    else:
+                        specs[key] = str(values)
+            elif isinstance(item_attr_list, list):
+                for item_attr in item_attr_list:
+                    key = item_attr.get("name")
+                    val = item_attr.get("value")
+                    specs[key] = val
+            else:
+                logger.warning(f"Unknown props type: {type(item_attr_list)}")
+
             item_info["specs"] = specs
             logger.info(f"item_info in mart_adapter: {item_info}")
             return item_info
