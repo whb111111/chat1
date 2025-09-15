@@ -242,8 +242,9 @@ async def render_payresult_ui(status: str, order: dict[str, Any], product: dict[
 			"status": status,
 			"payment_type": cl.user_session.get("PayMethod", ""),	
 			"order_id": order.get("order_id") or "",
-			"username": order.get("username") or "",
+			"consignee": order.get("username") or "",
 			"mobile": order.get("mobile") or "",
+			"addr": order.get("addr") or "",
 			"image_url": product.get("image_url") or "",
 			"name": product.get("name") or "",
 			"price": product.get("price") or ""
