@@ -232,8 +232,13 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                     item_show_list.append({
                         "id": spu_id,
                         "name": item["spuName"],
+                        "model": item.get("model", ""),
                         "image_url": item["mainImgUrl"],
                         "price": item["priceFee"],
+                        "shopId": item.get("shopId", ""), 
+                        "shopName": item.get("shopName", ""),
+                        "sku_id": item.get("skuId", 0),
+                        "stock": item.get("stock", 0)
                     })
                     categoryId = item.get("categoryId")
                     if categoryId and categoryId not in category_ids:
@@ -245,8 +250,8 @@ def resolve_shopping_mall_search_results(search_results: str) -> tuple[str, list
                 user_id = ""
                 if user and user.identifier:
                     user_id = user.identifier
-                    logger.info(f"choosen_spu_ids_spu_ids: {spu_ids}")
-                    redis_client.set("choosen_spu_ids_" + user_id, json.dumps(spu_ids))       
+                    logger.info(f"chosen_spu_ids_spu_ids: {spu_ids}")
+                    redis_client.set("chosen_spu_ids_" + user_id, json.dumps(spu_ids))       
 
                 category_props = ShoppingMall.get_category_props(category_ids)
                 logger.info(f"category_props {category_props}")
