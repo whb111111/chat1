@@ -32,7 +32,7 @@ class ShoppingMall:
     def mart_item_adapter(cls, spuId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/products_full_index/_search?q=spuId:{spuId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/products_full_index_v1/_search?q=spuId:{spuId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
@@ -54,13 +54,26 @@ class ShoppingMall:
             item_info["stock"] = payload["skus"][0]["stock"] if "skus" in payload and len(payload["skus"]) > 0 else 0
             item_info["categoryId"] = payload["categoryId"] if "categoryId" in payload else None
             item_info["categoryName"] = payload["categoryName"] if "categoryName" in payload else None    
-            logger.info(f"item_attr_list sellingPoint: {payload['sellingPoint']}")
-            item_attr_list =  json.loads(payload['sellingPoint'])
+            logger.info(f"item_attr_list props: {payload['props']}")
+            item_attr_list = payload['props']
             specs = {}
-            for item_attr in item_attr_list:
-                key = item_attr["code"]
-                val = item_attr["value"]
-                specs[key] = val
+
+            # 如果是 dict（如 {'颜色': ['红', '蓝'], ...}），转为 name-value 结构
+            if isinstance(item_attr_list, dict):
+                for key, values in item_attr_list.items():
+                    # values 可能是列表或单个值
+                    if isinstance(values, list):
+                        specs[key] = ", ".join(str(v) for v in values)
+                    else:
+                        specs[key] = str(values)
+            elif isinstance(item_attr_list, list):
+                for item_attr in item_attr_list:
+                    key = item_attr.get("name")
+                    val = item_attr.get("value")
+                    specs[key] = val
+            else:
+                logger.warning(f"Unknown props type: {type(item_attr_list)}")
+
             item_info["specs"] = specs
             logger.info(f"item_info in mart_adapter: {item_info}")
             return item_info
@@ -72,7 +85,7 @@ class ShoppingMall:
     def get_product_full_properties(cls, categoryId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/category_attr_index/_search?q=category_id:{categoryId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/category_attr_index_v1/_search?q=category_id:{categoryId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
@@ -87,7 +100,7 @@ class ShoppingMall:
 
     @classmethod
     async def search_products_by_props(cls, chosen_spu_ids, query_data: dict, field_list: Optional[list[str]] = None):
-        url = f"{MALL_ES_BASE_URL}/products_full_index/_search"
+        url = f"{MALL_ES_BASE_URL}/products_full_index_v1/_search"
         spu_id_query = " OR ".join([f"{spuId}" for spuId in chosen_spu_ids])
 
         # 构建 props 查询部分

@@ -426,8 +426,7 @@ async def start(m: cl.Message):
     await continue_chat()
 
 SHOPPING_KEYWORDS = [
-    "buy", "购买", "买", "下单", "shopping", "shop", "purchase", "购", "订购", "我要买", "我要下单","颜色" ,"尺寸","规格","型号","款式","风格","材质","品牌","价格","优惠","折扣","促销","活动","包邮","小号","中号","大号","加大","加厚","儿童","成人","男士","女士","女款","男款","新款","限量","经典","时尚","潮流","复古","简约","商务","休闲","运动","户外","旅行","办公","电子产品","数码产品","手机配件","智能设备"
-]
+    "buy", "购买", "买", "下单", "shopping", "shop", "purchase", "购", "订购", "我要买", "我要下单","颜色" ,"尺寸","规格","型号","款式","风格","材质","品牌","价格","优惠","折扣","促销","活动","包邮","小号","中号","大号","加大","加厚","儿童","成人","男士","女士","女款","男款","新款","限量","经典","时尚","潮流","复古","简约","商务","休闲","运动","户外","旅行","办公","电子产品","数码产品","手机配件","智能设备","宠物食品","猫粮","狗粮"]
 
 def is_shopping_intent(question: str) -> bool:
     q = question.lower()
@@ -573,8 +572,6 @@ async def shopping_method_confirm(action: cl.Action):
           await manual_shopping()
     except Exception as e:
        logger.error(f"shopping_method_confirm error: {e}")
-        
-
 
 async def auto_shopping(): 
     #await shopping(user_id)
