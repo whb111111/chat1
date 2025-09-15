@@ -9,6 +9,8 @@ import { ChevronRight } from 'lucide-react';
 export default function ShoppingPayment() {
   // Destructure the new props for image and updated description
   const { payment_type, qr_url, status, err_message, order_id, name, price, username, address, mobile, image_url } = props;
+console.log(props,'props-pay');
+
   const truncateNumber = (number) => {
     if (!number) return '--'
     return `${number.slice(0, 3)}***${number.slice(-4)}`
