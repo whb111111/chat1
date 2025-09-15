@@ -123,9 +123,9 @@ console.log(props,'props-pay');
               <div className="flex-1 flex justify-between ">
                 <AddressIcon className="mr-[6px] text-[var(--AddressTextColor1)]"></AddressIcon>
                 <div className="flex-1  ">
-                  <p className="addressText"> {address}</p>
+                  <p className="addressText"> {addr}</p>
                   <div className="flex addressText1">
-                    <p className="mr-[24px]">{username}</p>
+                    <p className="mr-[24px]">{consignee}</p>
                     <p className="">{truncateNumber(mobile)}</p>
                   </div>
                 </div>

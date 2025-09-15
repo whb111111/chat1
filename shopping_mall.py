@@ -32,7 +32,7 @@ class ShoppingMall:
     def mart_item_adapter(cls, spuId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/products_full_index/_search?q=spuId:{spuId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/products_full_index_v1/_search?q=spuId:{spuId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
@@ -72,7 +72,7 @@ class ShoppingMall:
     def get_product_full_properties(cls, categoryId: str) -> dict[str, Any]:
         base_url = MALL_API_BASE_URL
 
-        request_url = f"{MALL_ES_BASE_URL}/category_attr_index/_search?q=category_id:{categoryId}&pretty"
+        request_url = f"{MALL_ES_BASE_URL}/category_attr_index_v1/_search?q=category_id:{categoryId}&pretty"
         res = requests.get(request_url, auth=HTTPBasicAuth('elastic', 'zen7.0804'))
         #res = requests.get(request_url)
         logger.info(f"requested url: {request_url} with status: ")
@@ -87,7 +87,7 @@ class ShoppingMall:
 
     @classmethod
     async def search_products_by_props(cls, chosen_spu_ids, query_data: dict, field_list: Optional[list[str]] = None):
-        url = f"{MALL_ES_BASE_URL}/products_full_index/_search"
+        url = f"{MALL_ES_BASE_URL}/products_full_index_v1/_search"
         spu_id_query = " OR ".join([f"{spuId}" for spuId in chosen_spu_ids])
 
         # 构建 props 查询部分
